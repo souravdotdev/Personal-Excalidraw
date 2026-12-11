@@ -32,10 +32,29 @@ remember_folder() {
   } >.env
 }
 
+# Shows the macOS folder dialog and sets $folder, or exits if the user cancels.
+ask_for_folder() {
+  local errors
+  errors=$(mktemp)
+  if ! folder=$(osascript -e 'POSIX path of (choose folder with prompt "Choose the folder to keep your drawings in")' 2>"$errors"); then
+    # -128 is AppleScript's "the user pressed Cancel".
+    if grep -q -- '-128' "$errors"; then
+      rm -f "$errors"
+      echo "No folder chosen, so nothing was changed."
+      exit 0
+    fi
+    echo "Couldn't show the folder dialog:" >&2
+    cat "$errors" >&2
+    rm -f "$errors"
+    exit 1
+  fi
+  rm -f "$errors"
+  folder="${folder%/}"
+}
+
 folder=$(saved_folder)
 if $choose || [ -z "$folder" ]; then
-  folder=$(osascript -e 'POSIX path of (choose folder with prompt "Choose the folder to keep your drawings in")')
-  folder="${folder%/}"
+  ask_for_folder
   remember_folder "$folder"
 fi
 export DRAWINGS_DIR="$folder"

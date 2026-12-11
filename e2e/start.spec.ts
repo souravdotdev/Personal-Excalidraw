@@ -12,6 +12,9 @@ async function succeeds(starting: Promise<Run>) {
   return run;
 }
 
+const containers = (launcher: Launcher) =>
+  docker("ps", "-aq", "--filter", `name=${launcher.container}`);
+
 /** The app can only see `folder`: a drawing made in the app lands there. */
 async function expectDrawingsIn(launcher: Launcher, folder: string, name = "New.excalidraw") {
   const created = await fetch(`${launcher.url}/api/drawing?path=${name}`, {
@@ -45,6 +48,20 @@ test("later runs reuse the chosen folder", async ({ launcher }) => {
 
   expect(await launcher.dialogs()).toBe(1);
   await expectDrawingsIn(launcher, drawings);
+});
+
+test("cancelling the dialog starts nothing and exits cleanly", async ({ launcher }) => {
+  await launcher.willChoose(null);
+
+  const run = await succeeds(launcher.start());
+
+  expect(run.output.trim()).toBe("No folder chosen, so nothing was changed.");
+  expect(await containers(launcher)).toBe("");
+  expect(await launcher.opened()).toEqual([]);
+
+  // Nothing was remembered, so the next run asks again.
+  await succeeds(launcher.start());
+  expect(await launcher.dialogs()).toBe(2);
 });
 
 test("--choose-folder switches to a different folder, which is then remembered", async ({ launcher }) => {
