@@ -1,15 +1,24 @@
+import { ApiError } from "./api";
 import type { SaveStatus } from "./autosave";
 
-const LABEL: Record<SaveStatus, string> = {
-  saved: "Saved",
-  saving: "Saving…",
-  failed: "Failed to save. Retrying…",
-};
+export interface SaveState {
+  status: SaveStatus;
+  error?: unknown;
+}
 
-export function SaveIndicator({ status }: { status: SaveStatus }) {
+function label({ status, error }: SaveState): string {
+  if (status === "saved") return "Saved";
+  if (status === "saving") return "Saving…";
+  if (error instanceof ApiError && error.code === "stale") {
+    return "Failed to save: the file changed on disk. Reload to see that version.";
+  }
+  return "Failed to save. Retrying…";
+}
+
+export function SaveIndicator({ state }: { state: SaveState }) {
   return (
-    <div className="save-status" data-testid="save-status" data-status={status} role="status">
-      {LABEL[status]}
+    <div className="save-status" data-testid="save-status" data-status={state.status} role="status">
+      {label(state)}
     </div>
   );
 }

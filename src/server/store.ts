@@ -79,6 +79,30 @@ export function createStore(root: string) {
     return resolvePath(path);
   }
 
+  async function readBytes(file: string, path: string): Promise<Buffer> {
+    try {
+      return await readFile(file);
+    } catch (error) {
+      if (isErrno(error, "ENOENT")) throw new StoreError("not-found", `No drawing at ${path}`);
+      throw error;
+    }
+  }
+
+  /** The last write queued for each file. */
+  const queues = new Map<string, Promise<unknown>>();
+
+  /** Runs writes to the same file one at a time. */
+  function serialised<T>(file: string, write: () => Promise<T>): Promise<T> {
+    const result = (queues.get(file) ?? Promise.resolve()).then(write);
+    const settled = result
+      .catch(() => {})
+      .then(() => {
+        if (queues.get(file) === settled) queues.delete(file);
+      });
+    queues.set(file, settled);
+    return result;
+  }
+
   /** Writes the content to a staging file and flushes it to disk. */
   async function stage(content: string): Promise<string> {
     const dir = join(root, APP_DIR, "tmp");
@@ -112,14 +136,7 @@ export function createStore(root: string) {
 
   return {
     async read(path: string): Promise<{ content: string; hash: string }> {
-      const file = await resolveDrawing(path);
-      let bytes: Buffer;
-      try {
-        bytes = await readFile(file);
-      } catch (error) {
-        if (isErrno(error, "ENOENT")) throw new StoreError("not-found", `No drawing at ${path}`);
-        throw error;
-      }
+      const bytes = await readBytes(await resolveDrawing(path), path);
       const content = bytes.toString("utf8");
       // No hash is handed out for a damaged file, so it can't be saved over.
       if (!isDrawing(content)) {
@@ -128,37 +145,52 @@ export function createStore(root: string) {
       return { content, hash: hashOf(bytes) };
     },
 
-    /** Replaces an existing drawing in one step: readers see the old file or the new one. */
-    async save(path: string, content: string): Promise<{ hash: string }> {
+    /**
+     * Replaces an existing drawing in one step: readers see the old file or the
+     * new one. `baseHash` is the hash of the version the content was based on;
+     * if the file no longer has it, nothing is written.
+     */
+    async save(path: string, content: string, baseHash: string): Promise<{ hash: string }> {
       assertValid(content);
       const file = await resolveDrawing(path);
-      const staged = await stage(content);
-      try {
-        await rename(staged, file);
-      } finally {
-        await rm(staged, { force: true });
-      }
-      await syncDirectory(dirname(file));
-      return { hash: hashOf(content) };
+      return serialised(file, async () => {
+        const hash = hashOf(content);
+        const current = hashOf(await readBytes(file, path));
+        // Already there: a retry of a save whose response never arrived.
+        if (current === hash) return { hash };
+        if (current !== baseHash) {
+          throw new StoreError("stale", `${path} changed since it was loaded`);
+        }
+        const staged = await stage(content);
+        try {
+          await rename(staged, file);
+        } finally {
+          await rm(staged, { force: true });
+        }
+        await syncDirectory(dirname(file));
+        return { hash };
+      });
     },
 
     /** Creates a drawing. Never overwrites. */
     async create(path: string, content: string): Promise<{ hash: string }> {
       assertValid(content);
       const file = await resolveDrawing(path);
-      const staged = await stage(content);
-      try {
-        // Unlike rename, link fails if the target already exists.
-        await link(staged, file);
-      } catch (error) {
-        if (isErrno(error, "EEXIST")) throw new StoreError("exists", `${path} already exists`);
-        if (isErrno(error, "ENOENT")) throw new StoreError("not-found", `No folder for ${path}`);
-        throw error;
-      } finally {
-        await rm(staged, { force: true });
-      }
-      await syncDirectory(dirname(file));
-      return { hash: hashOf(content) };
+      return serialised(file, async () => {
+        const staged = await stage(content);
+        try {
+          // Unlike rename, link fails if the target already exists.
+          await link(staged, file);
+        } catch (error) {
+          if (isErrno(error, "EEXIST")) throw new StoreError("exists", `${path} already exists`);
+          if (isErrno(error, "ENOENT")) throw new StoreError("not-found", `No folder for ${path}`);
+          throw error;
+        } finally {
+          await rm(staged, { force: true });
+        }
+        await syncDirectory(dirname(file));
+        return { hash: hashOf(content) };
+      });
     },
   };
 }

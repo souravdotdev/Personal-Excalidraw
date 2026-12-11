@@ -4,8 +4,8 @@ import type { ExcalidrawProps } from "@excalidraw/excalidraw/types";
 import { useEffect, useState } from "react";
 import { DRAWING_EXTENSION } from "../shared/protocol";
 import { saveDrawing } from "./api";
-import { createAutosave, type SaveStatus } from "./autosave";
-import { SaveIndicator } from "./SaveIndicator";
+import { createAutosave } from "./autosave";
+import { SaveIndicator, type SaveState } from "./SaveIndicator";
 
 export interface OpenDrawing {
   path: string;
@@ -37,14 +37,14 @@ function fingerprint(...[elements, appState, files]: Scene): string {
 }
 
 /** Tracks one open drawing and writes it back to its file. */
-function createSession(drawing: OpenDrawing, onStatus: (status: SaveStatus) => void) {
+function createSession(drawing: OpenDrawing, onSaveState: (state: SaveState) => void) {
   let hash = drawing.hash;
   let scene: Scene;
   let seen: string | undefined;
 
   const autosave = createAutosave(async () => {
     ({ hash } = await saveDrawing(drawing.path, serializeAsJSON(...toFile(scene)), hash));
-  }, onStatus);
+  }, (status, error) => onSaveState({ status, error }));
 
   return {
     hasUnsaved: autosave.hasUnsaved,
@@ -62,8 +62,8 @@ function createSession(drawing: OpenDrawing, onStatus: (status: SaveStatus) => v
 const toFile = ([elements, appState, files]: Scene) => [elements, appState, files, "local"] as const;
 
 export function Editor({ drawing }: { drawing: OpenDrawing }) {
-  const [status, setStatus] = useState<SaveStatus>("saved");
-  const [session] = useState(() => createSession(drawing, setStatus));
+  const [saveState, setSaveState] = useState<SaveState>({ status: "saved" });
+  const [session] = useState(() => createSession(drawing, setSaveState));
   const name = drawing.path.split("/").pop()!.slice(0, -DRAWING_EXTENSION.length);
 
   useEffect(() => {
@@ -77,7 +77,7 @@ export function Editor({ drawing }: { drawing: OpenDrawing }) {
   return (
     <>
       <Excalidraw autoFocus initialData={drawing.data} name={name} onChange={session.onChange} />
-      <SaveIndicator status={status} />
+      <SaveIndicator state={saveState} />
     </>
   );
 }

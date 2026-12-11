@@ -13,7 +13,9 @@ const STATUS: Record<ErrorCode, ContentfulStatusCode> = {
   "invalid-content": 400,
   "not-found": 404,
   exists: 409,
+  stale: 412,
   damaged: 422,
+  "missing-base": 428,
 };
 
 const app = new Hono();
@@ -39,7 +41,14 @@ app.get("/api/drawing", async (c) => {
   });
 });
 
-app.put("/api/drawing", async (c) => c.json(await store.save(pathOf(c), await c.req.text())));
+app.put("/api/drawing", async (c) => {
+  const baseHash = c.req.header("If-Match")?.replaceAll('"', "");
+  if (!baseHash) {
+    const message = "A save must state the content hash it is based on, in If-Match";
+    return c.json({ error: "missing-base", message }, 428);
+  }
+  return c.json(await store.save(pathOf(c), await c.req.text(), baseHash));
+});
 
 app.post("/api/drawing",async (c) => c.json(await store.create(pathOf(c), await c.req.text()), 201));
 

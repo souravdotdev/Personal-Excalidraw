@@ -11,7 +11,11 @@ export type SaveStatus = "saved" | "saving" | "failed";
  * Decides when to save. Call `changed` after every change; `save` must write
  * the drawing as it is at the moment it's called. Saves never overlap.
  */
-export function createAutosave(save: () => Promise<void>, onStatus: (status: SaveStatus) => void) {
+export function createAutosave(
+  save: () => Promise<void>,
+  /** `error` is why the last save failed. */
+  onStatus: (status: SaveStatus, error?: unknown) => void,
+) {
   let idle: number | undefined;
   let maxWait: number | undefined;
   let retry: number | undefined;
@@ -55,7 +59,7 @@ export function createAutosave(save: () => Promise<void>, onStatus: (status: Sav
         failures++;
         clearTimers();
         retry = window.setTimeout(run, retryDelay(failures));
-        onStatus("failed");
+        onStatus("failed", error);
       },
     );
   }
