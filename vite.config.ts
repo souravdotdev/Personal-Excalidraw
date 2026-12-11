@@ -1,9 +1,24 @@
+import { cp } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
+
+const path = (relative: string) => fileURLToPath(new URL(relative, import.meta.url));
+
+/** The app serves the editor's fonts itself; without this it fetches them from a CDN. */
+const editorFonts: Plugin = {
+  name: "excalidraw-fonts",
+  apply: "build",
+  async closeBundle() {
+    await cp(path("./node_modules/@excalidraw/excalidraw/dist/prod/fonts"), path("./dist/web/fonts"), {
+      recursive: true,
+    });
+  },
+};
 
 export default defineConfig({
   root: "src/web",
-  plugins: [react()],
+  plugins: [react(), editorFonts],
   build: {
     outDir: "../../dist/web",
     emptyOutDir: true,
