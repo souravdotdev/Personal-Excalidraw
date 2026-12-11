@@ -214,6 +214,11 @@ body {
   font-size: 13px;
 }
 
+.notice-top {
+  top: 72px;
+  bottom: auto;
+}
+
 .notice button {
   flex: none;
   padding: 4px 10px;

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { DRAWING_EXTENSION, type TreeNode } from "../shared/protocol";
 import { ApiError, createDrawing, createFolder, move, readDrawing, readHash, readTree } from "./api";
 import type { EditorHandle, OpenDrawing } from "./Editor";
+import { toDrawing } from "./fileDrop";
 import { drawingName, fileName, flatten, isWithin, join, parentOf } from "./paths";
 
 /** Opened when there is nothing else to open. */
@@ -39,6 +40,8 @@ export interface Actions {
   moveInto(path: string, folder: string): Promise<void>;
   /** Writes the open drawing again after its file was removed. */
   saveAgain(): Promise<void>;
+  /** Adds each file as a new drawing next to the open one, and opens the last. */
+  importFiles(files: File[]): Promise<void>;
 }
 
 /** A name the user typed, as a file or folder name. */
@@ -51,6 +54,23 @@ function checkName(typed: string): string {
 }
 
 const emptyDrawing = () => serializeAsJSON([], {}, {}, "local");
+
+/** Creates a drawing called `name`, or "name 2" and so on if that is taken. */
+async function createUnderFreeName(folder: string, name: string, content: string): Promise<string> {
+  for (let number = 1; ; number++) {
+    const path = join(folder, (number === 1 ? name : `${name} ${number}`) + DRAWING_EXTENSION);
+    try {
+      await createDrawing(path, content);
+      return path;
+    } catch (error) {
+      if (!(error instanceof ApiError && error.code === "exists")) throw error;
+    }
+  }
+}
+
+/** What to call the drawing made from a file: "Plan.excalidraw.png" gives "Plan". */
+const nameFor = (file: File) =>
+  file.name.replace(/(\.excalidraw)?(\.(png|svg|json))?$/i, "").replace(/^[.\s]+/, "") || "Imported";
 
 let openings = 0;
 
@@ -218,6 +238,21 @@ export function useWorkspace() {
       }),
     moveInto: (path, folder) => andRefresh(() => relocate(path, join(folder, fileName(path)))),
     saveAgain: () => andRefresh(async () => editor.current?.saveAgain()),
+    importFiles: (files) =>
+      andRefresh(async () => {
+        const folder = parentOf(pathOf(current.current) ?? "");
+        const failures: string[] = [];
+        let imported: string | undefined;
+        for (const file of files) {
+          try {
+            imported = await createUnderFreeName(folder, nameFor(file), await toDrawing(file));
+          } catch (error) {
+            failures.push(`Couldn't import ${file.name}. ${(error as Error).message}`);
+          }
+        }
+        if (imported) await switchTo(imported);
+        if (failures.length > 0) throw new Error(failures.join(" "));
+      }),
   };
 
   return { tree, view, editor, actions };
