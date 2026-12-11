@@ -3,7 +3,7 @@
 import { McpServer, type CallToolResult, type ToolAnnotations } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import type { TreeNode } from "../shared/protocol";
-import type { Store } from "./store";
+import { StoreError, type Store } from "./store";
 import { summarise } from "./summary";
 
 /** What a tool works with. Only the app's own server has it. */
@@ -85,7 +85,8 @@ export async function runTool(name: string, args: unknown, context: ToolContext)
   try {
     return await found.run(parsed.data, context);
   } catch (error) {
-    console.error(error);
+    // A StoreError is an ordinary refusal, such as a path with no drawing.
+    if (!(error instanceof StoreError)) console.error(error);
     return failure(error instanceof Error ? error.message : "Something went wrong");
   }
 }

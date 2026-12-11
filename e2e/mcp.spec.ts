@@ -1,6 +1,7 @@
+import { readdir } from "node:fs/promises";
 import { createDrawing, createFolder, drawingWith } from "./api";
 import { expect, test } from "./fixtures";
-import { connectOverHttp, resultOf } from "./mcp";
+import { callTool, connectOverHttp, resultOf } from "./mcp";
 import { ARCHITECTURE } from "./seed";
 
 test("reading a drawing summarises its shapes, text and connections", async ({ app }) => {
@@ -33,6 +34,38 @@ test("the full content is there on request, without the bytes of embedded images
   expect(full.elements).toEqual(onDisk.elements);
   expect(full.appState).toEqual(onDisk.appState);
   expect(full.files).toEqual({ "red-dot": { id: "red-dot", mimeType: "image/png", created: 1 } });
+});
+
+const UNREADABLE = {
+  "that doesn't exist": ["Missing.excalidraw", "No drawing at Missing.excalidraw"],
+  "that is damaged": ["Damaged.excalidraw", "Damaged.excalidraw is damaged"],
+  "outside the drawings folder": ["../escaped.excalidraw", "Not a path in the drawings folder"],
+};
+
+for (const [what, [path, message]] of Object.entries(UNREADABLE)) {
+  test(`reading a drawing ${what} says why it can't`, async ({ app }) => {
+    await app.write("Damaged.excalidraw", "{ not a drawing");
+
+    const claude = await connectOverHttp(app);
+    const result = await callTool(claude, "read_drawing", { path });
+
+    expect(result.isError).toBe(true);
+    expect(result.text).toContain(message);
+  });
+}
+
+test("no tool offers to delete, move or rename, and reading changes nothing", async ({ app }) => {
+  await app.write("Work/Architecture.excalidraw", ARCHITECTURE);
+  const before = await app.fileStamp("Work/Architecture.excalidraw");
+
+  const claude = await connectOverHttp(app);
+  const { tools } = await claude.listTools();
+  await resultOf(claude, "list_drawings");
+  await resultOf(claude, "read_drawing", { path: "Work/Architecture.excalidraw" });
+
+  for (const { name } of tools) expect(name).not.toMatch(/delete|remove|trash|move|rename/);
+  expect(await app.fileStamp("Work/Architecture.excalidraw")).toBe(before);
+  expect(await readdir(app.dir, { recursive: true })).toEqual(["Work", "Work/Architecture.excalidraw"]);
 });
 
 test("Claude can list the folders and drawings", async ({ app }) => {
