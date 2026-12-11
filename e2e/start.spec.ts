@@ -1,4 +1,4 @@
-import { readdir, realpath } from "node:fs/promises";
+import { readdir, rm } from "node:fs/promises";
 import { drawingWith } from "./api";
 import { docker } from "./docker";
 import { expect, test, type Launcher, type Run } from "./launcher";
@@ -76,6 +76,21 @@ test("says so when Docker isn't running, before asking anything", async ({ launc
   );
   expect(await launcher.dialogs()).toBe(0);
   expect(await launcher.opened()).toEqual([]);
+});
+
+test("asks again when the remembered folder is gone", async ({ launcher }) => {
+  const old = await launcher.folder("Old");
+  await launcher.willChoose(old);
+  await succeeds(launcher.start());
+  await rm(old, { recursive: true });
+
+  const replacement = await launcher.folder("Replacement");
+  await launcher.willChoose(replacement);
+  const run = await succeeds(launcher.start());
+
+  expect(run.output).toContain(`Your drawings folder is no longer there: ${old}`);
+  expect(await launcher.dialogs()).toBe(2);
+  await expectDrawingsIn(launcher, replacement);
 });
 
 test("--choose-folder switches to a different folder, which is then remembered", async ({ launcher }) => {

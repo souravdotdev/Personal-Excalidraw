@@ -63,6 +63,10 @@ ask_for_folder() {
 }
 
 folder=$(saved_folder)
+if [ -n "$folder" ] && [ ! -d "$folder" ]; then
+  echo "Your drawings folder is no longer there: $folder"
+  choose=true
+fi
 if $choose || [ -z "$folder" ]; then
   ask_for_folder
   remember_folder "$folder"
