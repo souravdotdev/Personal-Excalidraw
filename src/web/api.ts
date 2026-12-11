@@ -35,6 +35,8 @@ export async function saveDrawing(path: string, content: string, baseHash: strin
     method: "PUT",
     headers: { "Content-Type": "application/json", "If-Match": `"${baseHash}"` },
     body: content,
+    // A request that hangs counts as a failed save, so it gets retried.
+    signal: AbortSignal.timeout(30_000),
   });
   return response.json();
 }
