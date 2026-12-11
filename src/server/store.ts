@@ -222,11 +222,49 @@ export function createStore(root: string) {
     }
   }
 
+  const iconDir = join(root, APP_DIR, "icons");
+  /** Encoded, so an id can't name a file anywhere else. */
+  const iconFile = (id: string) => join(iconDir, `${encodeURIComponent(id)}.json`);
+
   function assertValid(content: string) {
     if (!isDrawing(content)) throw new StoreError("invalid-content", "That isn't an Excalidraw drawing");
   }
 
   return {
+    /** Keeps a copy of an icon, replacing any earlier one. */
+    async saveIcon(id: string, content: string): Promise<void> {
+      return serialised(async () => {
+        await mkdir(iconDir, { recursive: true });
+        const staged = await stage(content);
+        try {
+          await rename(staged, iconFile(id));
+        } finally {
+          await rm(staged, { force: true });
+        }
+        await syncDirectory(iconDir);
+      });
+    },
+
+    /** The kept copy of an icon, or null if there is none. */
+    async readIcon(id: string): Promise<string | null> {
+      try {
+        return await readFile(iconFile(id), "utf8");
+      } catch (error) {
+        if (isErrno(error, "ENOENT") || isErrno(error, "ENAMETOOLONG")) return null;
+        throw error;
+      }
+    },
+
+    /** Every kept icon. */
+    async readIcons(): Promise<string[]> {
+      const names = await readdir(iconDir).catch((error) => {
+        if (isErrno(error, "ENOENT")) return [];
+        throw error;
+      });
+      const files = names.filter((name) => name.endsWith(".json")).sort();
+      return Promise.all(files.map((name) => readFile(join(iconDir, name), "utf8")));
+    },
+
     /** Everything the user can see in the drawings folder. */
     async tree(): Promise<TreeNode[]> {
       const realRoot = await realpath(root);

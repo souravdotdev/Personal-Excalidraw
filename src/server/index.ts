@@ -10,7 +10,7 @@ import { createStore, StoreError } from "./store";
 const port = Number(process.env.PORT ?? 3777);
 const store = createStore(process.env.DRAWINGS_DIR ?? "/drawings");
 const iconify = createIconify(process.env.ICONIFY_URL ?? "https://api.iconify.design");
-const icons = createIcons("./dist/icons", iconify);
+const icons = createIcons("./dist/icons", iconify, store);
 
 const STATUS: Record<ErrorCode, ContentfulStatusCode> = {
   "invalid-path": 400,
@@ -81,10 +81,17 @@ app.post("/api/move", async (c) => {
 const numberOf = (c: Context, name: string, fallback: number, max: number) =>
   Math.min(Math.max(Math.trunc(Number(c.req.query(name) ?? fallback)) || 0, 0), max);
 
+const noIcon = (c: Context, id: string) => c.json({ error: "not-found", message: `No icon called ${id}` }, 404);
+
+app.post("/api/icons/keep", async (c) => {
+  const id = c.req.query("id") ?? "";
+  return (await icons.keep(id)) ? c.body(null, 204) : noIcon(c, id);
+});
+
 app.get("/api/icons/svg", async (c) => {
   const id = c.req.query("id") ?? "";
   const svg = await icons.svg(id);
-  if (svg === null) return c.json({ error: "not-found", message: `No icon called ${id}` }, 404);
+  if (svg === null) return noIcon(c, id);
   return c.body(svg, 200, {
     "Content-Type": "image/svg+xml; charset=utf-8",
     // Icons only change when the app is rebuilt.

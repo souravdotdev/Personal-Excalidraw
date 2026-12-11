@@ -1,3 +1,5 @@
+import { readdir } from "node:fs/promises";
+import { join } from "node:path";
 import { searchIcons } from "./icons";
 import { expect, test, type App } from "./fixtures";
 
@@ -110,7 +112,65 @@ test("stripping leaves what an icon needs to look right", async ({ app, iconify 
   }
 });
 
-test("with Iconify out of reach, a search says so instead of failing", async ({ app, iconify }) => {
+const keepIcon = (app: App, id: string) =>
+  fetch(`${app.url}/api/icons/keep?id=${encodeURIComponent(id)}`, { method: "POST" });
+
+/** The contents of every file the app keeps for icons in the drawings folder. */
+async function keptFiles(app: App): Promise<string[]> {
+  const dir = ".excalidraw-app/icons";
+  const names = await readdir(join(app.dir, dir)).catch(() => []);
+  return Promise.all(names.map((name) => app.read(`${dir}/${name}`)));
+}
+
+test("a kept icon is saved in the drawings folder and found again with Iconify out of reach", async ({ app, iconify }) => {
+  const online = await (await getIcon(app, "mdi:narwhal")).text();
+  expect((await keepIcon(app, "mdi:narwhal")).status).toBe(204);
+
+  const files = await keptFiles(app);
+  expect(files).toHaveLength(1);
+  expect(files[0]).toContain("M22 5l-1 3v7h-6l-2 7H7l1-8l6-5z");
+  expect(files[0]).toContain("Apache 2.0");
+
+  await iconify.stop();
+
+  expect(await searchIcons(app, { q: "narwhal" })).toEqual({
+    icons: [
+      {
+        id: "mdi:narwhal",
+        name: "narwhal",
+        set: "Material Design Icons",
+        category: "iconify",
+        iconify: { licence: "Apache 2.0" },
+      },
+    ],
+    total: 1,
+    iconifyUnreachable: true,
+  });
+  const offline = await getIcon(app, "mdi:narwhal");
+  expect(offline.status).toBe(200);
+  expect(await offline.text()).toBe(online);
+  // Inserting it again works too.
+  expect((await keepIcon(app, "mdi:narwhal")).status).toBe(204);
+});
+
+test("a kept icon is listed once, ahead of the rest of Iconify's", async ({ app }) => {
+  await keepIcon(app, "game-icons:narwhal");
+
+  const { icons } = await searchIcons(app, { q: "narwhal" });
+
+  expect(icons.map((icon) => icon.id)).toEqual(["game-icons:narwhal", "mdi:narwhal"]);
+});
+
+test("only icons that need it are kept", async ({ app, iconify }) => {
+  expect((await keepIcon(app, "logos:kubernetes")).status).toBe(204);
+  expect((await keepIcon(app, "mdi:no-such-thing")).status).toBe(404);
+  await iconify.stop();
+  expect((await keepIcon(app, "mdi:narwhal")).status).toBe(502);
+
+  expect(await keptFiles(app)).toEqual([]);
+});
+
+test("with Iconify out of reach, a search says so instead of failing",async ({ app, iconify }) => {
   await iconify.stop();
 
   expect(await searchIcons(app, { q: "narwhal" })).toEqual({ icons: [], total: 0, iconifyUnreachable: true });

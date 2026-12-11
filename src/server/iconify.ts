@@ -21,7 +21,7 @@ interface Collection {
   license?: { title?: string; spdx?: string };
 }
 
-export function iconifyIcon(id: string, collection: Collection | undefined): Icon {
+function iconifyIcon(id: string, collection: Collection | undefined): Icon {
   const [prefix, name] = id.split(":");
   const { title, spdx } = collection?.license ?? {};
   return {
@@ -52,6 +52,13 @@ export function createIconify(baseUrl: string) {
       // An unknown set is answered with a bare 404 instead.
       const set = await get<IconifyJSON | 404>(`/${prefix}.json?icons=${name}`);
       return typeof set === "object" ? set : null;
+    },
+
+    /** The icon's name, set and licence, as a search would list it. */
+    async describe(id: string): Promise<Icon> {
+      const prefix = id.split(":")[0];
+      const collections = await get<Record<string, Collection>>(`/collections?${new URLSearchParams({ prefixes: prefix })}`);
+      return iconifyIcon(id, collections[prefix]);
     },
 
     async search(query: string): Promise<Icon[]> {
