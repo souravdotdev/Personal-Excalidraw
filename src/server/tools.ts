@@ -4,6 +4,7 @@ import { McpServer, type CallToolResult, type ToolAnnotations } from "@modelcont
 import { z } from "zod";
 import type { TreeNode } from "../shared/protocol";
 import type { Store } from "./store";
+import { summarise } from "./summary";
 
 /** What a tool works with. Only the app's own server has it. */
 export interface ToolContext {
@@ -44,6 +45,21 @@ const TOOLS: Record<string, Tool> = {
       const paths = (type: TreeNode["type"]) =>
         nodes.filter((node) => node.type === type).map((node) => node.path);
       return json({ folders: paths("folder"), drawings: paths("drawing") });
+    },
+  }),
+
+  read_drawing: tool({
+    description:
+      "Read a drawing. Returns a summary: its shapes with their labels, its free text, and its " +
+      "arrows with the ids of the elements they connect (`from` and `to`). Coordinates are in " +
+      "pixels, with y increasing downwards.",
+    input: z.object({
+      path: z.string().describe("The drawing's path, as returned by list_drawings"),
+    }),
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    async run({ path }, { store }) {
+      const { elements } = JSON.parse((await store.read(path)).content);
+      return json({ path, ...summarise(elements) });
     },
   }),
 };
