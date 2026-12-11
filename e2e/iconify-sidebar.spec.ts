@@ -17,15 +17,9 @@ test("an icon from Iconify is labelled with its licence, and still works offline
   app,
   iconify,
 }) => {
-  // Only the app's server may talk to Iconify.
-  const outside: string[] = [];
-  page.on("request", (request) => {
-    const url = new URL(request.url());
-    if (url.protocol.startsWith("http") && url.origin !== app.url) outside.push(url.href);
-  });
+  // That the browser itself never goes to Iconify is checked by the fixture,
+  // as for every browser test.
   await openApp(page, app);
-  await page.waitForLoadState("networkidle");
-  outside.length = 0;
   await search(page, "narwhal");
 
   await expect(page.getByText("Icons with a licence under them are from Iconify.")).toBeVisible();
@@ -34,7 +28,6 @@ test("an icon from Iconify is labelled with its licence, and still works offline
 
   await expect.poll(async () => (await images(app)).length).toBe(1);
   await expect.poll(async () => Object.keys((await app.drawing())!.files)).toHaveLength(1);
-  expect(outside).toEqual([]);
 
   await iconify.stop();
   await openApp(page, app);

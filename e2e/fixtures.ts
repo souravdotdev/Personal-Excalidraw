@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { test as base, expect } from "@playwright/test";
 import { docker, RUN_LABEL } from "./docker";
 import { startIconifyStub, type IconifyStub } from "./iconify-stub";
+import { watchForLeaks } from "./leaks";
 
 /** The drawing the app opens. */
 export const DEFAULT_DRAWING = "Untitled.excalidraw";
@@ -36,6 +37,12 @@ async function waitUntilHealthy(url: string, container: string) {
 }
 
 export const test = base.extend<{ app: App; iconify: IconifyStub }>({
+  // Every browser test also checks that nothing leaves the machine.
+  context: async ({ context }, use) => {
+    const leaks = await watchForLeaks(context);
+    await use(context);
+    expect([...new Set(leaks)], "the browser reached outside localhost").toEqual([]);
+  },
   /** The Iconify the test's container talks to. */
   iconify: async ({}, use) => {
     const stub = await startIconifyStub();
