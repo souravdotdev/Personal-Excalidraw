@@ -1,0 +1,20 @@
+FROM node:24-slim AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund && npm cache clean --force
+COPY tsconfig.json vite.config.ts ./
+COPY src ./src
+RUN npm run build
+
+# The server is bundled into one file, so the final image needs no node_modules.
+FROM node:24-slim
+WORKDIR /app
+ENV NODE_ENV=production PORT=3777 DRAWINGS_DIR=/drawings
+COPY package.json ./
+COPY --from=build /app/dist ./dist
+RUN mkdir /drawings && chown node:node /drawings
+USER node
+EXPOSE 3777
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --start-interval=1s \
+  CMD node -e "fetch('http://127.0.0.1:'+process.env.PORT+'/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+CMD ["node", "dist/index.js"]
