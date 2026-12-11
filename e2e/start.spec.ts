@@ -70,6 +70,18 @@ test("later runs reuse the chosen folder", async ({ launcher }) => {
   await expectDrawingsIn(launcher, drawings);
 });
 
+test("keeps other settings in .env, such as the port", async ({ launcher }) => {
+  await launcher.writeSettings(`APP_PORT=${new URL(launcher.url).port}\n`);
+  const fromFileOnly = { APP_PORT: undefined };
+  await launcher.willChoose(await launcher.folder("First"));
+  await succeeds(launcher.start([], fromFileOnly));
+
+  await launcher.willChoose(await launcher.folder("Second"));
+  await succeeds(launcher.start(["--choose-folder"], fromFileOnly));
+
+  expect(await launcher.opened()).toEqual([`ready ${launcher.url}`, `ready ${launcher.url}`]);
+});
+
 test("cancelling the dialog starts nothing and exits cleanly", async ({ launcher }) => {
   await launcher.willChoose(null);
 

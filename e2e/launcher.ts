@@ -60,7 +60,9 @@ export interface Launcher {
   folder(name: string): Promise<string>;
   /** What the user will pick in the next dialogs; null means they press Cancel. */
   willChoose(folder: string | null): Promise<void>;
-  start(args?: string[], env?: Record<string, string>): Promise<Run>;
+  start(args?: string[], env?: Record<string, string | undefined>): Promise<Run>;
+  /** Writes the project's .env file, as a user editing it would. */
+  writeSettings(content: string): Promise<void>;
   /** Runs `docker compose` in the project, as a user would by hand. */
   compose(...args: string[]): Promise<void>;
   /** How many times the folder dialog has appeared. */
@@ -150,6 +152,7 @@ export const test = base.extend<{ launcher: Launcher }>({
             );
           });
         },
+        writeSettings: (content) => writeFile(join(project, ".env"), content),
         async compose(...args) {
           await promisify(execFile)("docker", ["compose", ...args], { cwd: project, env });
         },
