@@ -2,7 +2,7 @@
 import { loadFromBlob, serializeAsJSON } from "@excalidraw/excalidraw";
 import { useEffect, useRef, useState } from "react";
 import { DRAWING_EXTENSION, type TreeNode } from "../shared/protocol";
-import { ApiError, createDrawing, createFolder, move, readDrawing, readTree } from "./api";
+import { ApiError, createDrawing, createFolder, move, moveToTrash, readDrawing, readTree } from "./api";
 import type { EditorHandle, OpenDrawing } from "./Editor";
 import { drawingName, fileName, flatten, isWithin, join, parentOf } from "./paths";
 
@@ -31,6 +31,8 @@ export interface Actions {
   rename(node: TreeNode, name: string): Promise<void>;
   /** Moves a drawing or folder into `folder`. */
   moveInto(path: string, folder: string): Promise<void>;
+  /** Sends a drawing or folder to the trash. If the open drawing goes too, another is opened. */
+  moveToTrash(path: string): Promise<void>;
 }
 
 /** A name the user typed, as a file or folder name. */
@@ -95,17 +97,38 @@ export function useWorkspace() {
     return result;
   }
 
-  async function switchTo(path: string) {
-    if (current.current.status === "open" && current.current.drawing.path === path) return;
-    const next = await load(path);
-    // Saved last, so nothing drawn while loading is left behind.
+  /** Resolves once the open drawing is on disk. `otherwise` says what didn't happen. */
+  async function saveOpen(otherwise: string) {
     try {
       await editor.current?.flush();
     } catch {
       const open = drawingName(pathOf(current.current)!);
-      throw new Error(`Couldn't save "${open}", so it is still open.`);
+      throw new Error(`Couldn't save "${open}", so ${otherwise}.`);
     }
+  }
+
+  async function switchTo(path: string) {
+    if (current.current.status === "open" && current.current.drawing.path === path) return;
+    const next = await load(path);
+    // Saved last, so nothing drawn while loading is left behind.
+    await saveOpen("it is still open");
     show(next);
+  }
+
+  async function trash(path: string) {
+    const open = pathOf(current.current);
+    if (open === undefined || !isWithin(open, path)) return moveToTrash(path);
+
+    // So that the trash gets the latest version.
+    await saveOpen("nothing was moved to the trash");
+    // Closed before the file goes, so that autosave can't follow it.
+    show({ status: "loading" });
+    try {
+      await moveToTrash(path);
+    } finally {
+      // If that failed, this opens the same drawing again.
+      show(await load(await startingPath(await readTree())));
+    }
   }
 
   /** Renames or moves `from` to `to`, taking the open drawing along if it's affected. */
@@ -153,6 +176,7 @@ export function useWorkspace() {
         await relocate(node.path, join(parentOf(node.path), checkName(name) + extension));
       }),
     moveInto: (path, folder) => andRefresh(() => relocate(path, join(folder, fileName(path)))),
+    moveToTrash: (path) => andRefresh(() => trash(path)),
   };
 
   return { tree, view, editor, actions };

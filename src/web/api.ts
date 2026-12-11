@@ -38,6 +38,10 @@ export async function move(from: string, to: string): Promise<void> {
   });
 }
 
+export async function moveToTrash(path: string): Promise<void> {
+  await request(`/api/trash?path=${encodeURIComponent(path)}`, { method: "POST" });
+}
+
 export async function readDrawing(path: string): Promise<{ content: string; hash: string }> {
   const response = await request(drawingUrl(path));
   return {

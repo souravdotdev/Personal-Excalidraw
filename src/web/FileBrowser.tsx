@@ -100,6 +100,9 @@ export function FileBrowser({ tree, openPath, actions }: Props) {
               {item.label}
             </button>
           ))}
+          <button role="menuitem" onClick={() => submit(() => actions.moveToTrash(node.path))}>
+            Move to trash
+          </button>
         </div>
       );
     }
