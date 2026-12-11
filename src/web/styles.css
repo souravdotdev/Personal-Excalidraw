@@ -166,6 +166,98 @@ body {
   background: #e0dfff;
 }
 
+.trash-button {
+  padding: 10px 12px;
+  border: 0;
+  border-top: 1px solid #0002;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.trash-button:hover {
+  background: #0000000a;
+}
+
+.trash {
+  width: min(560px, calc(100vw - 48px));
+  max-height: calc(100vh - 96px);
+  padding: 0 20px 16px;
+  border: 0;
+  border-radius: 12px;
+  box-shadow: 0 8px 40px #0004;
+  color: #1b1b1f;
+  font-size: 13px;
+}
+
+.trash::backdrop {
+  background: #0006;
+}
+
+.trash header,
+.trash li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.trash header {
+  justify-content: space-between;
+}
+
+.trash ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trash li {
+  padding: 10px 0;
+  border-top: 1px solid #0002;
+}
+
+.trash-item {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.trash-item span {
+  color: #666;
+}
+
+.trash footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid #0002;
+}
+
+.trash button {
+  padding: 4px 10px;
+  border: 1px solid #0003;
+  border-radius: 6px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.trash button.danger {
+  border-color: #a61e1e;
+  background: #a61e1e;
+  color: #fff;
+}
+
+.trash [role="alert"] {
+  color: #a61e1e;
+}
+
 .save-status {
   position: absolute;
   bottom: 16px;
