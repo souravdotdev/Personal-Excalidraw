@@ -22,6 +22,26 @@ test("a change is saved once editing pauses for 800 ms", async ({ page, app }) =
   expect(delay).toBeLessThan(2500);
 });
 
+test("a change to a canvas setting is saved", async ({ page, app }) => {
+  await openEmptyDrawing(page, app);
+
+  // Toggles the grid.
+  await page.keyboard.press("ControlOrMeta+Quote");
+
+  await expect.poll(async () => (await app.drawing())!.appState.gridModeEnabled).toBe(true);
+});
+
+test("deleting a shape is saved", async ({ page, app }) => {
+  await openEmptyDrawing(page, app);
+  await drawRectangle(page);
+  await expect.poll(() => elementCount(app)).toBe(1);
+
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("Delete");
+
+  await expect.poll(() => elementCount(app)).toBe(0);
+});
+
 test("continuous editing is saved at least every 5 seconds", async ({ page, app }) => {
   await openEmptyDrawing(page, app);
   const start = Date.now();
