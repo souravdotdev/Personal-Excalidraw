@@ -58,10 +58,13 @@ app.post("/api/drawing",async (c) => c.json(await store.create(pathOf(c), await 
 const numberOf = (c: Context, name: string, fallback: number, max: number) =>
   Math.min(Math.max(Math.trunc(Number(c.req.query(name) ?? fallback)) || 0, 0), max);
 
+app.get("/api/icons/categories", async (c) => c.json(await icons.categories()));
+
 app.get("/api/icons/search", async (c) =>
   c.json(
     await icons.search({
       query: c.req.query("q") ?? "",
+      category: c.req.query("category") ?? "",
       offset: numberOf(c, "offset", 0, Number.MAX_SAFE_INTEGER),
       limit: numberOf(c, "limit", 60, 200),
     }),

@@ -2,8 +2,14 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { IconifyJSON } from "@iconify/types";
-import type { Icon, IconSearchResult } from "../shared/protocol";
+import type { Icon, IconCategory, IconSearchResult } from "../shared/protocol";
 import { NICKNAMES } from "./icon-nicknames";
+
+/** In the order they are offered for browsing. */
+const CATEGORIES: IconCategory[] = [
+  { id: "tech", label: "Tech logos" },
+  { id: "gcp", label: "Google Cloud" },
+];
 
 /**
  * The bundled sets, best first: when two icons match equally well, the one from
@@ -41,6 +47,34 @@ function rank({ words }: Entry, query: string[]): number | null {
   return null;
 }
 
+/** The entries that match the words typed, or a nickname for them. */
+function bestFirst(entries: Entry[], typed: string[]): Entry[] {
+  const searches = [typed, ...(NICKNAMES[typed.join("")] ?? []).map(wordsOf)];
+  return entries
+    .flatMap((entry) => {
+      const scores = searches.map((words) => rank(entry, words)).filter((score) => score !== null);
+      return scores.length === 0 ? [] : [{ entry, score: Math.min(...scores) }];
+    })
+    .sort(
+      (a, b) =>
+        // The symbol and the plain name count as equally close, so sets stay in order.
+        Math.max(a.score, 1) - Math.max(b.score, 1) ||
+        a.entry.setOrder - b.entry.setOrder ||
+        a.score - b.score ||
+        a.entry.icon.name.length - b.entry.icon.name.length ||
+        a.entry.icon.name.localeCompare(b.entry.icon.name),
+    )
+    .map(({ entry }) => entry);
+}
+
+export interface IconQuery {
+  query: string;
+  /** A category id, or "" for all. */
+  category: string;
+  offset: number;
+  limit: number;
+}
+
 export function createIcons(dir: string) {
   async function load() {
     const sets = new Map<string, IconifyJSON>();
@@ -64,26 +98,18 @@ export function createIcons(dir: string) {
   const catalogue = () => (loaded ??= load());
 
   return {
-    async search({ query, offset, limit }: { query: string; offset: number; limit: number }): Promise<IconSearchResult> {
+    async categories(): Promise<IconCategory[]> {
+      return CATEGORIES;
+    },
+
+    /** Without a query, lists everything, so a category can be browsed. */
+    async search({ query, category, offset, limit }: IconQuery): Promise<IconSearchResult> {
       const { entries } = await catalogue();
+      const inCategory = category ? entries.filter((entry) => entry.icon.category === category) : entries;
       const typed = wordsOf(query);
-      const searches = [typed, ...(NICKNAMES[typed.join("")] ?? []).map(wordsOf)];
-      const matches = entries
-        .flatMap((entry) => {
-          const scores = searches.map((words) => rank(entry, words)).filter((score) => score !== null);
-          return scores.length === 0 ? [] : [{ entry, score: Math.min(...scores) }];
-        })
-        .sort(
-          (a, b) =>
-            // The symbol and the plain name count as equally close, so sets stay in order.
-            Math.max(a.score, 1) - Math.max(b.score, 1) ||
-            a.entry.setOrder - b.entry.setOrder ||
-            a.score - b.score ||
-            a.entry.icon.name.length - b.entry.icon.name.length ||
-            a.entry.icon.name.localeCompare(b.entry.icon.name),
-        );
+      const matches = typed.length ? bestFirst(inCategory, typed) : inCategory;
       return {
-        icons: matches.slice(offset, offset + limit).map(({ entry }) => entry.icon),
+        icons: matches.slice(offset, offset + limit).map(({ icon }) => icon),
         total: matches.length,
       };
     },

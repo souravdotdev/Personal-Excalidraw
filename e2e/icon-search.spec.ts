@@ -24,6 +24,31 @@ test("words can be typed with spaces or run together", async ({ app }) => {
   expect(ids(await searchIcons(app, { q: "node js" }))[0]).toBe("logos:nodejs-icon");
 });
 
+test("icons can be browsed by category, a page at a time", async ({ app }) => {
+  const response = await fetch(`${app.url}/api/icons/categories`);
+  expect(await response.json()).toEqual([
+    { id: "tech", label: "Tech logos" },
+    { id: "gcp", label: "Google Cloud" },
+  ]);
+
+  const first = await searchIcons(app, { category: "gcp", limit: 50 });
+  expect(first.total).toBeGreaterThan(200);
+  expect(first.icons).toHaveLength(50);
+  expect(first.icons.every((icon) => icon.id.startsWith("gcp:"))).toBe(true);
+
+  const second = await searchIcons(app, { category: "gcp", limit: 50, offset: 50 });
+  expect(ids(second).filter((id) => ids(first).includes(id))).toEqual([]);
+
+  const tech = await searchIcons(app, { category: "tech" });
+  expect(tech.icons.every((icon) => icon.category === "tech")).toBe(true);
+});
+
+test("a search can be limited to one category", async ({ app }) => {
+  expect(ids(await searchIcons(app, { q: "kubernetes", category: "gcp" }))).toEqual([
+    "gcp:google-kubernetes-engine",
+  ]);
+});
+
 test("common nicknames find what they stand for", async ({ app }) => {
   // What someone types, and an icon they expect near the top.
   const expected = {
