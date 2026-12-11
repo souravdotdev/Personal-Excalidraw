@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { DRAWING_EXTENSION } from "../shared/protocol";
 import { saveDrawing } from "./api";
 import { createAutosave } from "./autosave";
+import { LocalMainMenu, localOnlyProps } from "./localOnly";
 import { SaveIndicator, type SaveState } from "./SaveIndicator";
 
 export interface OpenDrawing {
@@ -76,7 +77,9 @@ export function Editor({ drawing }: { drawing: OpenDrawing }) {
 
   return (
     <>
-      <Excalidraw autoFocus initialData={drawing.data} name={name} onChange={session.onChange} />
+      <Excalidraw {...localOnlyProps} autoFocus initialData={drawing.data} name={name} onChange={session.onChange}>
+        <LocalMainMenu />
+      </Excalidraw>
       <SaveIndicator state={saveState} />
     </>
   );
