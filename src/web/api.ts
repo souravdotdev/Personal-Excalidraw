@@ -4,6 +4,7 @@ import type {
   IconCategory,
   IconSearchResult,
   MoveRequest,
+  TrashEntry,
   TreeNode,
   WriteResult,
 } from "../shared/protocol";
@@ -44,6 +45,30 @@ export async function move(from: string, to: string): Promise<void> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ from, to } satisfies MoveRequest),
   });
+}
+
+export async function moveToTrash(path: string): Promise<void> {
+  await request(`/api/trash?path=${encodeURIComponent(path)}`, { method: "POST" });
+}
+
+/** What is in the trash, newest first. */
+export async function readTrash(): Promise<TrashEntry[]> {
+  const response = await request("/api/trash", { cache: "no-store" });
+  return (await response.json()).entries;
+}
+
+/** Puts an item back and returns where it ended up. */
+export async function restoreFromTrash(id: string): Promise<string> {
+  const response = await request(`/api/trash/${encodeURIComponent(id)}/restore`, { method: "POST" });
+  return (await response.json()).path;
+}
+
+export async function deleteFromTrash(id: string): Promise<void> {
+  await request(`/api/trash/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+export async function emptyTrash(): Promise<void> {
+  await request("/api/trash", { method: "DELETE" });
 }
 
 export async function readDrawing(path: string): Promise<{ content: string; hash: string }> {
