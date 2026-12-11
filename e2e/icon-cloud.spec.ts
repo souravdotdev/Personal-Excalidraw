@@ -21,6 +21,25 @@ test("AWS services and resources are found by name and served as SVG", async ({ 
   await expectSvg(app, "aws:elastic-load-balancing-application-load-balancer");
 });
 
+test("the usual abbreviations find cloud services", async ({ app }) => {
+  // What someone types, and the icon they expect near the top of its category.
+  const expected = {
+    s3: "aws:amazon-simple-storage-service",
+    sqs: "aws:amazon-simple-queue-service",
+    sns: "aws:amazon-simple-notification-service",
+    eks: "aws:amazon-elastic-kubernetes-service",
+    ecs: "aws:amazon-elastic-container-service",
+    iam: "aws:aws-identity-and-access-management",
+    alb: "aws:elastic-load-balancing-application-load-balancer",
+    aks: "azure:kubernetes-services",
+  };
+  for (const [abbreviation, id] of Object.entries(expected)) {
+    const category = id.split(":")[0];
+    const found = ids(await searchIcons(app, { q: abbreviation, category, limit: 5 }));
+    expect.soft(found, `searching "${abbreviation}"`).toContain(id);
+  }
+});
+
 test("Azure services are found by name and served as SVG", async ({ app }) => {
   expect(ids(await searchIcons(app, { q: "cosmos db" }))).toContain("azure:azure-cosmos-db");
   const [vault] = (await searchIcons(app, { q: "key vaults", category: "azure" })).icons;

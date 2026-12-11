@@ -36,4 +36,13 @@ export const NICKNAMES: Record<string, string[]> = {
   gcs: ["cloud storage"],
   gcf: ["cloud functions"],
   bq: ["bigquery"],
+  s3: ["simple storage service"],
+  sqs: ["simple queue service"],
+  sns: ["simple notification service"],
+  eks: ["elastic kubernetes service"],
+  ecs: ["elastic container service"],
+  iam: ["identity and access management"],
+  alb: ["application load balancer"],
+  nlb: ["network load balancer"],
+  aks: ["kubernetes services"],
 };
