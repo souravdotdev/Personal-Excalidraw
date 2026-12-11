@@ -14,6 +14,16 @@ case "$*" in
     ;;
 esac
 
+fail() {
+  echo "$1" >&2
+  exit 1
+}
+
+command -v docker >/dev/null ||
+  fail "Docker isn't installed. Install Docker Desktop, open it, then run ./start.sh again."
+docker info >/dev/null 2>&1 ||
+  fail "Docker isn't running. Open Docker Desktop, wait for it to start, then run ./start.sh again."
+
 # The chosen folder is remembered in .env, which Docker Compose also reads, so
 # plain `docker compose` commands work too. Git ignores the file.
 saved_folder() {

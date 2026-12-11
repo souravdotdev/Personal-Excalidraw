@@ -64,6 +64,20 @@ test("cancelling the dialog starts nothing and exits cleanly", async ({ launcher
   expect(await launcher.dialogs()).toBe(2);
 });
 
+test("says so when Docker isn't running, before asking anything", async ({ launcher }) => {
+  await launcher.willChoose(await launcher.folder("Drawings"));
+
+  // Points the real Docker CLI at a daemon that isn't there.
+  const run = await launcher.start([], { DOCKER_HOST: "unix:///nonexistent/docker.sock" });
+
+  expect(run.code).toBe(1);
+  expect(run.output.trim()).toBe(
+    "Docker isn't running. Open Docker Desktop, wait for it to start, then run ./start.sh again.",
+  );
+  expect(await launcher.dialogs()).toBe(0);
+  expect(await launcher.opened()).toEqual([]);
+});
+
 test("--choose-folder switches to a different folder, which is then remembered", async ({ launcher }) => {
   const first = await launcher.folder("First");
   const second = await launcher.folder("Second");
