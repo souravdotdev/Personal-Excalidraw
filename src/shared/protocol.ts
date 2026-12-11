@@ -122,6 +122,44 @@ export const BRIDGE_PATH = "/ws";
 export interface TabRequests {
   /** Save any unsaved changes and stop editing: another tab is taking over. */
   release: { params: Record<string, never>; result: null };
+  /**
+   * Make a new drawing from `elements`, save it and open it. Fails, changing
+   * nothing, if there is a drawing at `path` or the user is busy drawing.
+   */
+  create_drawing: { params: { path: string; elements: ElementSpec[] }; result: { path: string; ids: string[] } };
+  /** A PNG (base64) of the drawing, or of just the elements `elementIds`. */
+  screenshot_drawing: { params: { path: string; elementIds?: string[] }; result: { png: string } };
+}
+
+/**
+ * An element as Claude describes it. The editor fills in whatever is left out,
+ * including the label's text element, and places an arrow between the shapes
+ * named in `start` and `end`.
+ */
+export interface ElementSpec {
+  type: "rectangle" | "ellipse" | "diamond" | "text" | "arrow" | "line";
+  /** Lets arrows refer to this element. Made up if left out. */
+  id?: string;
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+  /** The words in a shape or arrow. */
+  label?: string;
+  /** The content of a free `text` element. */
+  text?: string;
+  start?: { id: string };
+  end?: { id: string };
+  /** Of a line or arrow, relative to its x and y. */
+  points?: [number, number][];
+  strokeColor?: string;
+  backgroundColor?: string;
+  fillStyle?: "solid" | "hachure" | "cross-hatch";
+  strokeWidth?: number;
+  strokeStyle?: "solid" | "dashed" | "dotted";
+  roughness?: number;
+  opacity?: number;
+  fontSize?: number;
 }
 
 export type TabRequestName = keyof TabRequests;

@@ -105,7 +105,7 @@ export function createBridge(server: Server) {
       timeoutMs: number,
     ): Promise<TabRequests[N]["result"]> {
       await handovers;
-      if (!active) throw new TabError("No tab of the app is active. Ask the user to open the app.");
+      if (!active) throw new TabError("No tab of the app is active. Ask the user to open the app, or to press \"Use here\" in a tab that is already open.");
       return ask(active, name, params, timeoutMs);
     },
     close() {

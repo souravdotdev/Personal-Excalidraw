@@ -2,14 +2,20 @@
 // them deletes, moves or renames files, and none should.
 import { McpServer, type CallToolResult, type ToolAnnotations } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import type { TreeNode } from "../shared/protocol";
+import type { ElementSpec, TreeNode } from "../shared/protocol";
+import type { Bridge } from "./bridge";
 import { StoreError, type Store } from "./store";
 import { summarise } from "./summary";
 
 /** What a tool works with. Only the app's own server has it. */
 export interface ToolContext {
   store: Store;
+  /** The way to the open tab, which does the drawing. */
+  bridge: Bridge;
 }
+
+/** How long the tab gets to answer before Claude is told it didn't. */
+const TAB_MS = 15_000;
 
 interface Tool<Input extends z.ZodObject = z.ZodObject> {
   description: string;
@@ -32,6 +38,28 @@ export const failure = (message: string): CallToolResult => ({
 
 const flatten = (nodes: TreeNode[]): TreeNode[] =>
   nodes.flatMap((node) => [node, ...(node.type === "folder" ? flatten(node.children) : [])]);
+
+const Element: z.ZodType<ElementSpec> = z.strictObject({
+  type: z.enum(["rectangle", "ellipse", "diamond", "text", "arrow", "line"]),
+  id: z.string().optional().describe("Lets arrows refer to this element. Made up if left out."),
+  x: z.number().optional(),
+  y: z.number().optional(),
+  width: z.number().optional(),
+  height: z.number().optional(),
+  label: z.string().optional().describe("Words inside a shape, or on an arrow"),
+  text: z.string().optional().describe("The content of a free `text` element"),
+  start: z.strictObject({ id: z.string() }).optional().describe("Arrow: the element it starts at"),
+  end: z.strictObject({ id: z.string() }).optional().describe("Arrow: the element it ends at"),
+  points: z.array(z.tuple([z.number(), z.number()])).optional().describe("Line or arrow, relative to x and y"),
+  strokeColor: z.string().optional().describe('For example "#1e1e1e"'),
+  backgroundColor: z.string().optional().describe('For example "#a5d8ff", or "transparent"'),
+  fillStyle: z.enum(["solid", "hachure", "cross-hatch"]).optional(),
+  strokeWidth: z.number().optional(),
+  strokeStyle: z.enum(["solid", "dashed", "dotted"]).optional(),
+  roughness: z.number().optional().describe("0 is clean, 1 is hand-drawn"),
+  opacity: z.number().min(0).max(100).optional(),
+  fontSize: z.number().optional(),
+});
 
 const TOOLS: Record<string, Tool> = {
   list_drawings: tool({
@@ -66,6 +94,24 @@ const TOOLS: Record<string, Tool> = {
       const drawing = JSON.parse((await store.read(path)).content);
       if (detail === "summary") return json({ path, ...summarise(drawing.elements) });
       return json(withoutImageData(drawing));
+    },
+  }),
+
+  create_drawing: tool({
+    description:
+      "Make a new drawing and show it in the user's open tab. The app has to be open in a browser. " +
+      "Fails, changing nothing, if there is already a drawing at that path or the user is in the " +
+      "middle of drawing or typing (then try again in a moment). Missing folders are created. " +
+      "Coordinates are pixels, y increasing downwards. Give shapes an `id` and name them in an " +
+      "arrow's `start` and `end` to connect them; the arrow is placed for you. Take a " +
+      "screenshot afterwards to check how it looks.",
+    input: z.object({
+      path: z.string().describe('Where to put it, ending in .excalidraw, for example "Work/Auth flow.excalidraw"'),
+      elements: z.array(Element).max(1000).describe("What to draw"),
+    }),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    async run({ path, elements }, { bridge }) {
+      return json(await bridge.request("create_drawing", { path, elements }, TAB_MS));
     },
   }),
 };
