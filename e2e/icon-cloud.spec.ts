@@ -1,4 +1,5 @@
 // These need the image build to have reached AWS's and Microsoft's download servers.
+import { openApp } from "./editor";
 import { searchIcons } from "./icons";
 import { expect, test, type App } from "./fixtures";
 
@@ -19,6 +20,29 @@ test("AWS services and resources are found by name and served as SVG", async ({ 
   expect(lambda).toEqual({ id: "aws:aws-lambda", name: "aws lambda", set: "AWS", category: "aws" });
   await expectSvg(app, "aws:aws-lambda");
   await expectSvg(app, "aws:elastic-load-balancing-application-load-balancer");
+});
+
+test("AWS and Azure icons are inserted from the sidebar like any other", async ({ page, app }) => {
+  await openApp(page, app);
+  await page.getByTitle("Icons", { exact: true }).click();
+  const categories = page.getByRole("group", { name: "Icon category" });
+  const search = page.getByRole("searchbox", { name: "Search icons" });
+  const images = async () => (await app.drawing())?.elements.filter((e) => e.type === "image" && !e.isDeleted) ?? [];
+
+  await categories.getByRole("button", { name: "AWS" }).click();
+  await search.fill("lambda");
+  await page.getByRole("button", { name: "Insert aws lambda (AWS)", exact: true }).click();
+  await expect.poll(async () => (await images()).length).toBe(1);
+
+  await categories.getByRole("button", { name: "Azure" }).click();
+  await search.fill("key vaults");
+  await page.getByRole("button", { name: "Insert key vaults (Azure)", exact: true }).click();
+  await expect.poll(async () => (await images()).length).toBe(2);
+
+  // Both are embedded in the drawing's file.
+  await expect
+    .poll(async () => Object.values((await app.drawing())!.files).map((file) => file.mimeType))
+    .toEqual(["image/svg+xml", "image/svg+xml"]);
 });
 
 test("the usual abbreviations find cloud services", async ({ app }) => {
