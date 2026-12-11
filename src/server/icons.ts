@@ -5,6 +5,9 @@ import type { IconifyJSON } from "@iconify/types";
 import { getIconData, iconToHTML, iconToSVG } from "@iconify/utils";
 import type { Icon, IconCategory, IconSearchResult, IconShape } from "../shared/protocol";
 import { NICKNAMES } from "./icon-nicknames";
+import { IconifyUnreachable, type Iconify } from "./iconify";
+import { sanitiseSvg } from "./sanitise-svg";
+import type { Store } from "./store";
 
 /** In the order they are offered for browsing. */
 const CATEGORIES: IconCategory[] = [
@@ -74,6 +77,19 @@ function rank({ words, aliases = [] }: Entry, query: string[]): number | null {
 /** Length in pixels of the longer side of a served SVG. */
 const SVG_SIZE = 256;
 
+/** One icon of a set as a standalone SVG file, or null if the set doesn't have it. */
+function toSvg(set: IconifyJSON, name: string): string | null {
+  const data = getIconData(set, name);
+  if (!data) return null;
+  const { width = 16, height = 16 } = data;
+  const scale = SVG_SIZE / Math.max(width, height);
+  const { body, attributes } = iconToSVG(data, {
+    width: Math.round(width * scale),
+    height: Math.round(height * scale),
+  });
+  return iconToHTML(body, attributes);
+}
+
 /** The entries that match the words typed, or a nickname for them. */
 function bestFirst(entries: Entry[], typed: string[]): Entry[] {
   const searches = [typed, ...(NICKNAMES[typed.join("")] ?? []).map(wordsOf)];
@@ -102,7 +118,25 @@ export interface IconQuery {
   limit: number;
 }
 
-export function createIcons(dir: string) {
+/** An Iconify icon the user has used, as kept in the drawings folder. */
+interface KeptIcon {
+  icon: Icon;
+  svg: string;
+}
+
+/** Null for a file that has been damaged. */
+function parseKept(file: string): KeptIcon | null {
+  try {
+    const { icon, svg } = JSON.parse(file);
+    // The folder is the user's, so the file may have been changed since we wrote it.
+    const safe = sanitiseSvg(svg);
+    return typeof icon?.id === "string" && typeof icon.name === "string" && safe ? { icon, svg: safe } : null;
+  } catch {
+    return null;
+  }
+}
+
+export function createIcons(dir: string, iconify: Iconify, store: Store) {
   async function load() {
     const sets = new Map<string, IconifyJSON>();
     const entries: Entry[] = [];
@@ -138,21 +172,52 @@ export function createIcons(dir: string) {
   let loaded: ReturnType<typeof load> | undefined;
   const catalogue = () => (loaded ??= load());
 
+  async function builtInSvg(id: string): Promise<string | null> {
+    const [prefix, name = ""] = id.split(":");
+    const { sets } = await catalogue();
+    const set = sets.get(prefix);
+    return set ? toSvg(set, name) : null;
+  }
+
+  async function keptSvg(id: string): Promise<string | null> {
+    const file = await store.readIcon(id);
+    return file === null ? null : (parseKept(file)?.svg ?? null);
+  }
+
+  async function iconifySvg(id: string): Promise<string | null> {
+    const set = await iconify.icon(id);
+    const svg = set && toSvg(set, id.split(":")[1]);
+    return svg ? sanitiseSvg(svg) : null;
+  }
+
+  async function keptEntries(): Promise<Entry[]> {
+    return (await store.readIcons()).flatMap((file) => {
+      const kept = parseKept(file);
+      // After all the built-in sets.
+      return kept ? [{ icon: kept.icon, words: wordsOf(kept.icon.name), setOrder: SETS.length }] : [];
+    });
+  }
+
   return {
     /** The icon as a standalone SVG file, or null if there is no such icon. */
     async svg(id: string): Promise<string | null> {
-      const [prefix, name = ""] = id.split(":");
-      const { sets } = await catalogue();
-      const set = sets.get(prefix);
-      const data = set && getIconData(set, name);
-      if (!data) return null;
-      const { width = 16, height = 16 } = data;
-      const scale = SVG_SIZE / Math.max(width, height);
-      const { body, attributes } = iconToSVG(data, {
-        width: Math.round(width * scale),
-        height: Math.round(height * scale),
-      });
-      return iconToHTML(body, attributes);
+      // A shape is made of elements and has no SVG; Iconify needn't be asked.
+      if ((await catalogue()).shapes.has(id)) return null;
+      return (await builtInSvg(id)) ?? (await keptSvg(id)) ?? iconifySvg(id);
+    },
+
+    /**
+     * Makes sure an icon will still be there without a network, by saving a
+     * copy of it if it comes from Iconify. False if there is no such icon.
+     */
+    async keep(id: string): Promise<boolean> {
+      if ((await catalogue()).shapes.has(id)) return true;
+      if ((await builtInSvg(id)) !== null || (await keptSvg(id)) !== null) return true;
+      const svg = await iconifySvg(id);
+      if (svg === null) return false;
+      const kept: KeptIcon = { icon: await iconify.describe(id), svg };
+      await store.saveIcon(id, JSON.stringify(kept));
+      return true;
     },
 
     /** The shape's elements, or null if there is no such shape. */
@@ -168,14 +233,24 @@ export function createIcons(dir: string) {
 
     /** Without a query, lists everything, so a category can be browsed. */
     async search({ query, category, offset, limit }: IconQuery): Promise<IconSearchResult> {
-      const { entries } = await catalogue();
+      const entries = [...(await catalogue()).entries, ...(await keptEntries())];
       const inCategory = category ? entries.filter((entry) => entry.icon.category === category) : entries;
       const typed = wordsOf(query);
-      const matches = typed.length ? bestFirst(inCategory, typed) : inCategory;
-      return {
-        icons: matches.slice(offset, offset + limit).map(({ icon }) => icon),
-        total: matches.length,
-      };
+      const found = typed.length ? bestFirst(inCategory, typed) : inCategory;
+      const local = found.map(({ icon }) => icon);
+      const page = (matches: Icon[]) => ({ icons: matches.slice(offset, offset + limit), total: matches.length });
+
+      // Iconify is only for when nothing built in matches. Its icons are in no
+      // category, so choosing one rules them out.
+      if (!typed.length || category || found.some((entry) => entry.setOrder < SETS.length)) return page(local);
+      try {
+        const kept = new Set(local.map((icon) => icon.id));
+        const remote = await iconify.search(typed.join(" "));
+        return page([...local, ...remote.filter((icon) => !kept.has(icon.id))]);
+      } catch (error) {
+        if (!(error instanceof IconifyUnreachable)) throw error;
+        return { ...page(local), iconifyUnreachable: true };
+      }
     },
   };
 }
