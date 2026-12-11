@@ -1,0 +1,27 @@
+# Personal Excalidraw
+
+A single-user Excalidraw that runs in Docker on one Mac and keeps drawings as real files.
+
+## Language
+
+**Drawing**:
+One canvas, saved as one file.
+_Avoid_: Scene, board, document
+
+**Folder**:
+A named container for **Drawings** and other **Folders**.
+
+**Drawings folder**:
+The one folder on the user's Mac that holds everything the app knows about.
+
+**Trash**:
+Where deleted **Drawings**, deleted **Folders** and **Pre-edit copies** wait until the user empties it.
+
+**Pre-edit copy**:
+A **Drawing** as it was before Claude changed it, kept in the **Trash**. It is not a version history.
+
+**Icon**:
+A ready-made logo or symbol the user inserts into a **Drawing**.
+
+**Library**:
+The user's own saved, reusable shapes.
