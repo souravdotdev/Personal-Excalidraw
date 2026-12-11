@@ -3,6 +3,7 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono, type Context } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { ErrorCode } from "../shared/protocol";
+import { securityGuard } from "./security";
 import { createStore, StoreError } from "./store";
 
 const port = Number(process.env.PORT ?? 3777);
@@ -19,6 +20,9 @@ const STATUS: Record<ErrorCode, ContentfulStatusCode> = {
 };
 
 const app = new Hono();
+
+// First, so that every route is covered.
+app.use(securityGuard);
 
 app.onError((error, c) => {
   if (error instanceof StoreError) {
