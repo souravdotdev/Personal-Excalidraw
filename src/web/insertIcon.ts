@@ -5,7 +5,7 @@ import { iconUrl, readIcon } from "./api";
 /** Size of an inserted icon. Wide wordmarks are limited by width instead. */
 const HEIGHT = 80;
 const MAX_WIDTH = 240;
-/** Offset of an icon that would otherwise cover one exactly. */
+/** How far to shift an icon that would otherwise sit on top of another element. */
 const STEP = 24;
 
 /** An icon as the editor stores images: a file embedded in the drawing, plus the size to show it at. */
@@ -44,15 +44,19 @@ export async function insertIcon(api: ExcalidrawImperativeAPI, id: string) {
     appState,
   );
   const elements = api.getSceneElementsIncludingDeleted();
-  let x = centre.x - width / 2;
-  let y = centre.y - height / 2;
-  while (elements.some((e) => !e.isDeleted && Math.abs(e.x - x) < 1 && Math.abs(e.y - y) < 1)) {
+  // Step down and right past anything already centred there.
+  let { x, y } = centre;
+  const taken = () =>
+    elements.some(
+      (e) => !e.isDeleted && Math.abs(e.x + e.width / 2 - x) < 1 && Math.abs(e.y + e.height / 2 - y) < 1,
+    );
+  while (taken()) {
     x += STEP;
     y += STEP;
   }
 
   const [element] = convertToExcalidrawElements([
-    { type: "image", fileId: file.id, status: "saved", x, y, width, height },
+    { type: "image", fileId: file.id, status: "saved", x: x - width / 2, y: y - height / 2, width, height },
   ]);
   api.setActiveTool({ type: "selection" });
   api.updateScene({

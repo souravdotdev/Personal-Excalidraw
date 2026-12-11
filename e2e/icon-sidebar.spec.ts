@@ -87,12 +87,18 @@ test("icons inserted one after another don't hide each other", async ({ page, ap
   await expect.poll(async () => (await images(app)).length).toBe(1);
   await insertButton(page, "redis (SVG Logos)").click();
   await expect.poll(async () => (await images(app)).length).toBe(2);
-
-  const [first, second] = await images(app);
-  expect(second.x).toBeGreaterThan(first.x);
-  expect(second.y).toBeGreaterThan(first.y);
   // The artwork is stored once.
   expect(Object.keys((await app.drawing())!.files)).toHaveLength(1);
+  // A wider icon, which would cover the others if it only avoided their corners.
+  await searchBox(page).fill("mongodb");
+  await insertButton(page, "mongodb (SVG Logos)").click();
+  await expect.poll(async () => (await images(app)).length).toBe(3);
+
+  const centres = (await images(app)).map((e) => ({ x: e.x + e.width / 2, y: e.y + e.height / 2 }));
+  for (const [before, after] of [centres.slice(0, 2), centres.slice(1, 3)]) {
+    expect(after.x - before.x).toBeGreaterThan(10);
+    expect(after.y - before.y).toBeGreaterThan(10);
+  }
 });
 
 test("icons can be browsed by category", async ({ page, app }) => {
