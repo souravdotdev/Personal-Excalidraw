@@ -114,6 +114,12 @@ function createSession(
   };
 }
 
+/**
+ * No "Open" in the menu and no Cmd+O: it would load a file over this drawing.
+ * Files come in by being dragged in, as new drawings.
+ */
+const UI_OPTIONS = { canvasActions: { loadScene: false } };
+
 const toFile = ([elements, appState, files]: Scene) => [elements, appState, files, "local"] as const;
 
 interface Props {
@@ -143,7 +149,13 @@ export function Editor({ drawing, onSaveAgain, ref }: Props) {
 
   return (
     <>
-      <Excalidraw autoFocus initialData={drawing.data} name={name} onChange={session.onChange} />
+      <Excalidraw
+        autoFocus
+        UIOptions={UI_OPTIONS}
+        initialData={drawing.data}
+        name={name}
+        onChange={session.onChange}
+      />
       {removed && <RemovedNotice name={name} onSaveAgain={onSaveAgain} />}
       <SaveIndicator state={saveState} removed={removed} />
     </>
