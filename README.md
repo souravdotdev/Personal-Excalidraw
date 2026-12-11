@@ -65,9 +65,15 @@ server contacts it, and sends it only search words and icon ids.
 
 ## Connect Claude
 
-Claude Code and Claude Desktop can list your drawings and read what's in them,
-using your existing Claude plan. They can't delete, move or rename anything.
-The app has to be running. `./start.sh` prints these instructions with the right
+Claude Code and Claude Desktop can list your drawings, read what's in them,
+draw a new one and take a picture of a drawing to check how it looks, using your
+existing Claude plan. They can't delete, move or rename anything, and they never
+overwrite a drawing: asking for a drawing at a path that is taken fails.
+The app has to be running, and open in a browser tab: the tab does the drawing.
+Without one, Claude is told to ask you to open the app. If it can't reach the
+tab (for example because the browser has put it to sleep), bring the tab to the
+front. Claude doesn't switch drawings while you're drawing or typing; it is told
+to try again in a moment. `./start.sh` prints these instructions with the right
 values for your Mac.
 
 ### Claude Code
@@ -103,8 +109,8 @@ port, run `claude mcp remove --scope user excalidraw` and add it again.
    `which docker` prints.
 3. Quit Claude Desktop and open it again.
 
-Then ask either one something like "What drawings do I have?" or "Explain my
-auth flow diagram".
+Then ask either one something like "What drawings do I have?", "Explain my
+auth flow diagram" or "Draw the login flow as a new drawing in Work".
 
 ## AWS and Azure icons
 

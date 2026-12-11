@@ -31,6 +31,25 @@ export async function callTool(client: Client, name: string, args: Record<string
   return { text, isError: result.isError ?? false };
 }
 
+/** Calls a tool that is expected to return a PNG, and gives its width and height. */
+export async function pictureOf(client: Client, name: string, args: Record<string, unknown> = {}) {
+  const result = await client.callTool({ name, arguments: args });
+  const image = result.content.find((block) => block.type === "image");
+  if (result.isError || !image || image.type !== "image") {
+    throw new Error(`${name} gave no picture: ${JSON.stringify(result.content)}`);
+  }
+  const bytes = Buffer.from(image.data, "base64");
+  // A PNG starts with its signature, then the header chunk with the size.
+  const signature = bytes.subarray(0, 8).toString("hex");
+  return {
+    mimeType: image.mimeType,
+    bytes,
+    isPng: signature === "89504e470d0a1a0a",
+    width: bytes.readUInt32BE(16),
+    height: bytes.readUInt32BE(20),
+  };
+}
+
 /** Calls a tool that is expected to succeed, and parses the JSON it returns. */
 export async function resultOf(client: Client, name: string, args: Record<string, unknown> = {}) {
   const { text, isError } = await callTool(client, name, args);

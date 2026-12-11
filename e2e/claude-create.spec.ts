@@ -38,6 +38,12 @@ test("Claude's new drawing is saved, labelled and connected, and appears in the 
   const arrow = saved.elements.find((element) => element.type === "arrow");
   expect(arrow.startBinding.elementId).toBe("a");
   expect(arrow.endBinding.elementId).toBe("b");
+  // It runs from the first shape to the second, not from the corner of the canvas.
+  expect(arrow.x).toBeGreaterThan(255);
+  expect(arrow.x).toBeLessThan(285);
+  expect(arrow.x + arrow.points[1][0]).toBeGreaterThan(385);
+  expect(arrow.x + arrow.points[1][0]).toBeLessThan(405);
+  expect(arrow.y + arrow.points[1][1]).toBeCloseTo(140, -1);
   expect(byId("a")).toMatchObject({ type: "rectangle", x: 100, y: 100, width: 160, height: 80 });
   expect(byId("b").boundElements).toContainEqual({ type: "arrow", id: arrow.id });
 });

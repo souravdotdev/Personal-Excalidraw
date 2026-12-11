@@ -114,6 +114,22 @@ const TOOLS: Record<string, Tool> = {
       return json(await bridge.request("create_drawing", { path, elements }, TAB_MS));
     },
   }),
+
+  screenshot_drawing: tool({
+    description:
+      "Get a picture (PNG) of a drawing, drawn by the real editor in the user's open tab, so you can " +
+      "check how it looks. The app has to be open in a browser. Pass `elementIds` to look at only " +
+      "those elements (and their labels). Nothing is opened or changed in the app.",
+    input: z.object({
+      path: z.string().describe("The drawing's path, as returned by list_drawings"),
+      elementIds: z.array(z.string()).min(1).optional().describe("Show only these elements"),
+    }),
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    async run({ path, elementIds }, { bridge }) {
+      const { png } = await bridge.request("screenshot_drawing", { path, elementIds }, TAB_MS);
+      return { content: [{ type: "image", data: png, mimeType: "image/png" }] };
+    },
+  }),
 };
 
 /** Images are stored as base64, which is useless to read and can be megabytes long. */

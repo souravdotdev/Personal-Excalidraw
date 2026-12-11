@@ -300,6 +300,7 @@ export function useWorkspace() {
   /** Claude's requests. Each runs in its turn, then shows what is on disk now. */
   const claude = createClaudeRequests({
     editor: () => editor.current,
+    openPath: () => (current.current.status === "open" ? current.current.drawing.path : undefined),
     loading: () => current.current.status === "loading",
     open: switchTo,
     inTurn: (request) => inTurn(() => request().finally(refresh)),
