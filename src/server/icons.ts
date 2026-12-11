@@ -3,13 +3,15 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { IconifyJSON } from "@iconify/types";
 import { getIconData, iconToHTML, iconToSVG } from "@iconify/utils";
-import type { Icon, IconCategory, IconSearchResult } from "../shared/protocol";
+import type { Icon, IconCategory, IconSearchResult, IconShape } from "../shared/protocol";
 import { NICKNAMES } from "./icon-nicknames";
 
 /** In the order they are offered for browsing. */
 const CATEGORIES: IconCategory[] = [
   { id: "tech", label: "Tech logos" },
   { id: "gcp", label: "Google Cloud" },
+  { id: "system-design", label: "System design" },
+  { id: "wireframe", label: "Wireframe" },
 ];
 
 /**
@@ -27,13 +29,23 @@ interface Entry {
   icon: Icon;
   /** The name's words, e.g. ["google", "cloud", "run"]. */
   words: string[];
+  /** Other names it goes by, as words. */
+  aliases?: string[][];
   setOrder: number;
+}
+
+/** A hand-drawn shape as written by scripts/build-shapes.mjs to shapes.json. */
+interface Shape extends IconShape {
+  id: string;
+  name: string;
+  category: string;
+  aliases: string[];
 }
 
 const wordsOf = (text: string) => text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
 
-/** How well an icon matches the words typed; lower is better, null is no match. */
-function rank({ words }: Entry, query: string[]): number | null {
+/** How well a name matches the words typed; lower is better, null is no match. */
+function rankName(words: string[], query: string[]): number | null {
   const name = words.join("");
   const typed = query.join("");
   // "x-icon" is the symbol of x without its wordmark, which suits a diagram best.
@@ -46,6 +58,12 @@ function rank({ words }: Entry, query: string[]): number | null {
   if (typed.length > 2 && name.includes(typed)) return 4;
   if (query.length > 1 && query.every((word) => name.includes(word))) return 5;
   return null;
+}
+
+/** How well an icon matches, going by whichever of its names fits best. */
+function rank({ words, aliases = [] }: Entry, query: string[]): number | null {
+  const scores = [words, ...aliases].map((name) => rankName(name, query)).filter((score) => score !== null);
+  return scores.length === 0 ? null : Math.min(...scores);
 }
 
 /** Length in pixels of the longer side of a served SVG. */
@@ -90,11 +108,20 @@ export function createIcons(dir: string) {
         // Hidden icons were withdrawn from their set.
         if (hidden) continue;
         const words = wordsOf(name);
-        const icon = { id: `${prefix}:${name}`, name: words.join(" "), set: label, category };
+        const icon: Icon = { id: `${prefix}:${name}`, kind: "image", name: words.join(" "), set: label, category };
         entries.push({ icon, words, setOrder });
       }
     }
-    return { sets, entries };
+    const shapes = new Map<string, IconShape>();
+    const list: Shape[] = JSON.parse(await readFile(join(dir, "shapes.json"), "utf8"));
+    for (const { id, name, category, aliases, elements } of list) {
+      shapes.set(id, { elements });
+      const set = CATEGORIES.find((c) => c.id === category)!.label;
+      // A hand-drawn shape beats a logo that matches equally well.
+      const icon: Icon = { id, kind: "elements", name, set, category };
+      entries.push({ icon, words: wordsOf(name), aliases: aliases.map(wordsOf), setOrder: -1 });
+    }
+    return { sets, shapes, entries };
   }
 
   // Read once, on first use.
@@ -116,6 +143,11 @@ export function createIcons(dir: string) {
         height: Math.round(height * scale),
       });
       return iconToHTML(body, attributes);
+    },
+
+    /** The shape's elements, or null if there is no such shape. */
+    async shape(id: string): Promise<IconShape | null> {
+      return (await catalogue()).shapes.get(id) ?? null;
     },
 
     async categories(): Promise<IconCategory[]> {

@@ -89,6 +89,13 @@ app.get("/api/icons/svg", async (c) => {
   });
 });
 
+app.get("/api/icons/elements", async (c) => {
+  const id = c.req.query("id") ?? "";
+  const shape = await icons.shape(id);
+  if (shape === null) return c.json({ error: "not-found", message: `No shape called ${id}` }, 404);
+  return c.json(shape);
+});
+
 app.get("/api/icons/categories", async (c) => c.json(await icons.categories()));
 
 app.get("/api/icons/search", async (c) =>

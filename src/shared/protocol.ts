@@ -9,7 +9,8 @@
  * POST /api/folder?path=…    create a folder; never overwrites
  * POST /api/move             { from, to }: rename or move; never overwrites
  * GET  /api/icons/categories   IconCategory[]
- * GET  /api/icons/svg?id=…     one icon as an SVG file
+ * GET  /api/icons/svg?id=…     one image icon as an SVG file
+ * GET  /api/icons/elements?id=…  one shape as editor elements, IconShape
  * GET  /api/icons/search?q=…&category=…&offset=…&limit=…
  *      IconSearchResult, best match first; without q, everything in the category
  *
@@ -58,10 +59,17 @@ export interface IconCategory {
 export interface Icon {
   /** "<set prefix>:<name>", e.g. "logos:kubernetes". */
   id: string;
+  /** An image is inserted as a picture; elements are inserted as editable shapes. */
+  kind: "image" | "elements";
   name: string;
   /** The set it comes from, e.g. "Devicon". */
   set: string;
   category: string;
+}
+
+/** A shape's elements, as stored in the library it comes from. */
+export interface IconShape {
+  elements: { id: string; type: string }[];
 }
 
 export interface IconSearchResult {
