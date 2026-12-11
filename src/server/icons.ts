@@ -5,6 +5,7 @@ import type { IconifyJSON } from "@iconify/types";
 import { getIconData, iconToHTML, iconToSVG } from "@iconify/utils";
 import type { Icon, IconCategory, IconSearchResult } from "../shared/protocol";
 import { NICKNAMES } from "./icon-nicknames";
+import type { Iconify } from "./iconify";
 
 /** In the order they are offered for browsing. */
 const CATEGORIES: IconCategory[] = [
@@ -79,7 +80,7 @@ export interface IconQuery {
   limit: number;
 }
 
-export function createIcons(dir: string) {
+export function createIcons(dir: string, iconify: Iconify) {
   async function load() {
     const sets = new Map<string, IconifyJSON>();
     const entries: Entry[] = [];
@@ -127,11 +128,10 @@ export function createIcons(dir: string) {
       const { entries } = await catalogue();
       const inCategory = category ? entries.filter((entry) => entry.icon.category === category) : entries;
       const typed = wordsOf(query);
-      const matches = typed.length ? bestFirst(inCategory, typed) : inCategory;
-      return {
-        icons: matches.slice(offset, offset + limit).map(({ icon }) => icon),
-        total: matches.length,
-      };
+      const builtIn = (typed.length ? bestFirst(inCategory, typed) : inCategory).map(({ icon }) => icon);
+      // Iconify's icons are in no category, so choosing one rules them out.
+      const matches = builtIn.length || !typed.length || category ? builtIn : await iconify.search(typed.join(" "));
+      return { icons: matches.slice(offset, offset + limit), total: matches.length };
     },
   };
 }

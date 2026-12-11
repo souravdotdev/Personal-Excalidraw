@@ -3,12 +3,14 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono, type Context } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { ErrorCode, MoveRequest } from "../shared/protocol";
+import { createIconify } from "./iconify";
 import { createIcons } from "./icons";
 import { createStore, StoreError } from "./store";
 
 const port = Number(process.env.PORT ?? 3777);
 const store = createStore(process.env.DRAWINGS_DIR ?? "/drawings");
-const icons = createIcons("./dist/icons");
+const iconify = createIconify(process.env.ICONIFY_URL ?? "https://api.iconify.design");
+const icons = createIcons("./dist/icons", iconify);
 
 const STATUS: Record<ErrorCode, ContentfulStatusCode> = {
   "invalid-path": 400,

@@ -11,7 +11,8 @@
  * GET  /api/icons/categories   IconCategory[]
  * GET  /api/icons/svg?id=…     one icon as an SVG file
  * GET  /api/icons/search?q=…&category=…&offset=…&limit=…
- *      IconSearchResult, best match first; without q, everything in the category
+ *      IconSearchResult, best match first; without q, everything in the category.
+ *      If nothing built in matches and no category is given, Iconify is searched.
  *
  * Paths are relative to the drawings folder and use "/".
  */
@@ -62,6 +63,8 @@ export interface Icon {
   /** The set it comes from, e.g. "Devicon". */
   set: string;
   category: string;
+  /** Only on icons from Iconify rather than built in. */
+  iconify?: { licence: string };
 }
 
 export interface IconSearchResult {
