@@ -57,6 +57,8 @@ export interface Actions {
   moveInto(path: string, folder: string): Promise<void>;
   /** Writes the open drawing again after its file was removed. */
   saveAgain(): Promise<void>;
+  /** Throws away the open drawing's unsaved changes and shows what is on disk. */
+  discardChanges(): Promise<void>;
   /** Adds each file as a new drawing next to the open one, and opens the last. */
   importFiles(files: File[]): Promise<void>;
   /** Sends a drawing or folder to the trash. If the open drawing goes too, another is opened. */
@@ -228,6 +230,15 @@ export function useWorkspace() {
     }
   }
 
+  async function discard() {
+    const path = pathOf(current.current);
+    const found = await readTree();
+    const stillThere = flatten(found).some((node) => node.path === path);
+    // Closed first, so that autosave can't write what is being thrown away.
+    show({ status: "loading" });
+    show(await load(stillThere ? path! : await startingPath(found)));
+  }
+
   /** Renames or moves `from` to `to`, taking the open drawing along if it's affected. */
   async function relocate(from: string, to: string) {
     const view = current.current;
@@ -327,6 +338,7 @@ export function useWorkspace() {
       }),
     moveInto: (path, folder) => andRefresh(() => relocate(path, join(folder, fileName(path)))),
     saveAgain: () => andRefresh(async () => editor.current?.saveAgain()),
+    discardChanges: () => andRefresh(discard),
     importFiles: (files) =>
       andRefresh(async () => {
         const folder = parentOf(pathOf(current.current) ?? "");

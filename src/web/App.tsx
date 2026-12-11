@@ -8,11 +8,11 @@ import { pathOf, useWorkspace } from "./workspace";
 
 export function App() {
   const { tree, view, editor, actions, conflict, dismissConflict, onConflict } = useWorkspace();
-  const [importError, setImportError] = useState<string>();
+  const [error, setError] = useState<string>();
 
   useFileDrop((files) => {
-    setImportError(undefined);
-    actions.importFiles(files).catch((error: Error) => setImportError(error.message));
+    setError(undefined);
+    actions.importFiles(files).catch((error: Error) => setError(error.message));
   });
 
   return (
@@ -25,15 +25,15 @@ export function App() {
               conflict={conflict}
               onOpenCopy={() => {
                 dismissConflict();
-                actions.open(conflict.copy).catch((error: Error) => setImportError(error.message));
+                actions.open(conflict.copy).catch((error: Error) => setError(error.message));
               }}
               onDismiss={dismissConflict}
             />
           )}
-          {importError && (
+          {error && (
             <div className="notice" role="alert">
-              <span>{importError}</span>
-              <button onClick={() => setImportError(undefined)}>Dismiss</button>
+              <span>{error}</span>
+              <button onClick={() => setError(undefined)}>Dismiss</button>
             </div>
           )}
         </div>
@@ -53,6 +53,7 @@ export function App() {
             drawing={view.drawing}
             onSaveAgain={actions.saveAgain}
             onConflict={onConflict}
+            onDiscard={() => actions.discardChanges().catch((error: Error) => setError(error.message))}
           />
         )}
       </main>

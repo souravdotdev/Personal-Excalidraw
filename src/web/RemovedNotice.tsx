@@ -1,7 +1,13 @@
 import { useState } from "react";
+import { UnsavedActions, type Unsaved } from "./UnsavedActions";
+
+interface Props extends Unsaved {
+  name: string;
+  onSaveAgain: () => Promise<void>;
+}
 
 /** Shown over a drawing whose file was removed outside the app. */
-export function RemovedNotice({ name, onSaveAgain }: { name: string; onSaveAgain: () => Promise<void> }) {
+export function RemovedNotice({ name, onSaveAgain, ...unsaved }: Props) {
   const [error, setError] = useState<string>();
 
   async function saveAgain() {
@@ -20,6 +26,7 @@ export function RemovedNotice({ name, onSaveAgain }: { name: string; onSaveAgain
         {error && ` Couldn't save it: ${error}`}
       </span>
       <button onClick={saveAgain}>Save again</button>
+      <UnsavedActions {...unsaved} />
     </div>
   );
 }

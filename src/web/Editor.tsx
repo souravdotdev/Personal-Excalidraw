@@ -10,6 +10,7 @@ import { LocalMainMenu, localOnlyProps } from "./localOnly";
 import { drawingName, parentOf } from "./paths";
 import { RemovedNotice } from "./RemovedNotice";
 import { SaveIndicator, type SaveState } from "./SaveIndicator";
+import { UnsavedActions } from "./UnsavedActions";
 
 export interface OpenDrawing {
   path: string;
@@ -139,17 +140,28 @@ const UI_OPTIONS = { canvasActions: { loadScene: false } };
 
 const toFile = ([elements, appState, files]: Scene) => [elements, appState, files, "local"] as const;
 
+/** Hands the browser a file to put in Downloads. */
+function download(fileName: string, content: string) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([content], { type: "application/json" }));
+  link.download = fileName;
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
+
 interface Props {
   drawing: OpenDrawing;
   /** The user asked for the removed file to be written again. */
   onSaveAgain: () => Promise<void>;
   /** A save found that the file had changed on disk. Called again on each retry. */
   onConflict: (editor: EditorHandle) => void;
+  /** The user gave up on saving the changes. */
+  onDiscard: () => void;
   ref?: Ref<EditorHandle>;
 }
 
 /** Edits one drawing. Give it a new `key` to open another. */
-export function Editor({ drawing, onSaveAgain, onConflict, ref }: Props) {
+export function Editor({ drawing, onSaveAgain, onConflict, onDiscard, ref }: Props) {
   const [saveState, setSaveState] = useState<SaveState>({ status: "saved" });
   const [removed, setRemoved] = useState(false);
   const [session] = useState(() => createSession(drawing, setSaveState, setRemoved, onConflict));
@@ -168,6 +180,8 @@ export function Editor({ drawing, onSaveAgain, onConflict, ref }: Props) {
     return () => window.removeEventListener("beforeunload", warn);
   }, [session]);
 
+  const unsaved = { onDownload: () => download(`${name}.excalidraw`, session.content()), onDiscard };
+
   return (
     <>
       <Excalidraw
@@ -183,7 +197,16 @@ export function Editor({ drawing, onSaveAgain, onConflict, ref }: Props) {
         <LocalMainMenu />
         <IconSidebar api={api} />
       </Excalidraw>
-      {removed && <RemovedNotice name={name} onSaveAgain={onSaveAgain} />}
+      {removed ? (
+        <RemovedNotice name={name} onSaveAgain={onSaveAgain} {...unsaved} />
+      ) : (
+        saveState.status === "failed" && (
+          <div className="notice" role="alert">
+            <span>"{name}" has changes that can't be saved.</span>
+            <UnsavedActions {...unsaved} />
+          </div>
+        )
+      )}
       <SaveIndicator state={saveState} removed={removed} />
     </>
   );
