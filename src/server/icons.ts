@@ -128,8 +128,10 @@ export function createIcons(dir: string) {
       return iconToHTML(body, attributes);
     },
 
+    /** Categories that have icons: a downloaded set may be missing. */
     async categories(): Promise<IconCategory[]> {
-      return CATEGORIES;
+      const { entries } = await catalogue();
+      return CATEGORIES.filter(({ id }) => entries.some((entry) => entry.icon.category === id));
     },
 
     /** Without a query, lists everything, so a category can be browsed. */

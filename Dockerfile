@@ -5,6 +5,9 @@ RUN npm ci --no-audit --no-fund && npm cache clean --force
 # AWS and Azure icons. Fetched before the sources are copied, so editing the app
 # doesn't download them again.
 COPY scripts/fetch-cloud-icons.mjs ./scripts/
+# Override to download from a mirror. The checksum must still match.
+ARG AWS_ICONS_URL
+ARG AZURE_ICONS_URL
 RUN node scripts/fetch-cloud-icons.mjs
 COPY tsconfig.json vite.config.ts ./
 COPY scripts ./scripts

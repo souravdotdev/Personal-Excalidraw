@@ -44,7 +44,7 @@ const out = new URL("../dist/icons/", import.meta.url);
 
 const kebab = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-async function download({ url, sha256 }) {
+async function download(url, sha256) {
   const response = await fetch(url, { signal: AbortSignal.timeout(120_000) });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const archive = new Uint8Array(await response.arrayBuffer());
@@ -75,7 +75,8 @@ function iconsIn(archive, files) {
 await mkdir(out, { recursive: true });
 for (const set of SETS) {
   try {
-    const icons = iconsIn(await download(set), set.files);
+    const url = process.env[`${set.prefix.toUpperCase()}_ICONS_URL`] || set.url;
+    const icons = iconsIn(await download(url, set.sha256), set.files);
     const count = Object.keys(icons).length;
     if (count === 0) throw new Error("no icons found in the archive");
     await writeFile(new URL(`${set.prefix}.json`, out), JSON.stringify({ prefix: set.prefix, icons }));
