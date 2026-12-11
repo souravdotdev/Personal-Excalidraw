@@ -2,7 +2,7 @@
 // them deletes, moves or renames files, and none should.
 import { McpServer, type CallToolResult, type ToolAnnotations } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import type { ElementSpec, TreeNode } from "../shared/protocol";
+import type { ElementChange, ElementSpec, TreeNode } from "../shared/protocol";
 import type { Bridge } from "./bridge";
 import { StoreError, type Store } from "./store";
 import { summarise } from "./summary";
@@ -61,6 +61,24 @@ const Element: z.ZodType<ElementSpec> = z.strictObject({
   fontSize: z.number().optional(),
 });
 
+const Change: z.ZodType<ElementChange> = z.strictObject({
+  id: z.string().describe("The element to change, as read_drawing gives it"),
+  x: z.number().optional(),
+  y: z.number().optional(),
+  width: z.number().optional(),
+  height: z.number().optional(),
+  label: z.string().optional().describe('New words in a shape or on an arrow; "" removes them'),
+  text: z.string().optional().describe("New content of a free `text` element"),
+  strokeColor: z.string().optional(),
+  backgroundColor: z.string().optional(),
+  fillStyle: z.enum(["solid", "hachure", "cross-hatch"]).optional(),
+  strokeWidth: z.number().optional(),
+  strokeStyle: z.enum(["solid", "dashed", "dotted"]).optional(),
+  roughness: z.number().optional(),
+  opacity: z.number().min(0).max(100).optional(),
+  fontSize: z.number().optional(),
+});
+
 const TOOLS: Record<string, Tool> = {
   list_drawings: tool({
     description:
@@ -112,6 +130,35 @@ const TOOLS: Record<string, Tool> = {
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     async run({ path, elements }, { bridge }) {
       return json(await bridge.request("create_drawing", { path, elements }, TAB_MS));
+    },
+  }),
+
+  edit_drawing: tool({
+    description:
+      "Change a drawing that exists: add elements, update elements by id, remove elements by id. It " +
+      "is applied at once in the user's open tab (which switches to that drawing) and saved. The app " +
+      "has to be open in a browser. The user can undo the whole edit with one Cmd+Z, and a copy of the " +
+      "drawing as it was goes to the trash first. Everything is checked before anything changes: if an " +
+      "id doesn't exist, or the user is in the middle of drawing or typing (then try again in a " +
+      "moment), nothing is changed. Elements in `add` are described as for create_drawing, and an " +
+      "arrow's `start` and `end` may name elements already in the drawing; the arrow is placed for " +
+      "you. `update` changes only the properties given; moving a shape moves its label and keeps " +
+      "arrows attached. Removing a shape unhooks its arrows but leaves them. Use read_drawing first " +
+      "to get ids, and take a screenshot afterwards to check how it looks.",
+    input: z.object({
+      path: z.string().describe("The drawing's path, as returned by list_drawings"),
+      add: z.array(Element).max(1000).optional().describe("New elements"),
+      update: z.array(Change).max(1000).optional().describe("Changes to existing elements"),
+      remove: z.array(z.string()).max(1000).optional().describe("Ids of elements to delete"),
+    }),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    async run({ path, add, update, remove }, { bridge, store }) {
+      if (!add?.length && !update?.length && !remove?.length) {
+        throw new Error("There is nothing to do: give at least one of `add`, `update` and `remove`.");
+      }
+      const result = await bridge.request("edit_drawing", { path, add, update, remove }, TAB_MS);
+      await store.noteClaudeEdit(path);
+      return json(result);
     },
   }),
 

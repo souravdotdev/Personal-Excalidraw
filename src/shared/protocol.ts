@@ -129,6 +129,50 @@ export interface TabRequests {
   create_drawing: { params: { path: string; elements: ElementSpec[] }; result: { path: string; ids: string[] } };
   /** A PNG (base64) of the drawing, or of just the elements `elementIds`. */
   screenshot_drawing: { params: { path: string; elementIds?: string[] }; result: { png: string } };
+  /**
+   * Change a drawing that exists: opens it, then applies `remove`, `update`
+   * and `add` as one undo step. Fails, changing nothing, if an id isn't in the
+   * drawing, the user is busy drawing, or the pre-edit copy can't be made.
+   */
+  edit_drawing: { params: { path: string } & DrawingEdit; result: EditResult };
+}
+
+/** What Claude changes in one edit. */
+export interface DrawingEdit {
+  /** New elements. Arrows may start or end at elements already in the drawing. */
+  add?: ElementSpec[];
+  update?: ElementChange[];
+  /** Ids of elements to delete. Their labels go with them. */
+  remove?: string[];
+}
+
+/** New values for an element that is in the drawing. Only what is given changes. */
+export interface ElementChange {
+  id: string;
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+  /** Replaces the words in a shape or on an arrow; "" removes them. */
+  label?: string;
+  /** Replaces the content of a free `text` element. */
+  text?: string;
+  strokeColor?: string;
+  backgroundColor?: string;
+  fillStyle?: "solid" | "hachure" | "cross-hatch";
+  strokeWidth?: number;
+  strokeStyle?: "solid" | "dashed" | "dotted";
+  roughness?: number;
+  opacity?: number;
+  fontSize?: number;
+}
+
+export interface EditResult {
+  path: string;
+  /** Ids of the new elements (labels aren't listed). */
+  added: string[];
+  updated: string[];
+  removed: string[];
 }
 
 /**
