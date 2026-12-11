@@ -66,9 +66,10 @@ server contacts it, and sends it only search words and icon ids.
 ## Connect Claude
 
 Claude Code and Claude Desktop can list your drawings, read what's in them,
-draw a new one and take a picture of a drawing to check how it looks, using your
-existing Claude plan. They can't delete, move or rename anything, and they never
-overwrite a drawing: asking for a drawing at a path that is taken fails.
+draw a new one, change an existing one (add, change and remove elements) and
+take a picture of a drawing to check how it looks, using your existing Claude
+plan. They can't delete, move or rename anything. A new drawing never replaces
+one: asking for a path that is taken fails.
 The app has to be running, and open in a browser tab: the tab does the drawing.
 Without one, Claude is told to ask you to open the app. If it can't reach the
 tab (for example because the browser has put it to sleep), bring the tab to the
@@ -111,6 +112,27 @@ port, run `claude mcp remove --scope user excalidraw` and add it again.
 
 Then ask either one something like "What drawings do I have?", "Explain my
 auth flow diagram" or "Draw the login flow as a new drawing in Work".
+
+## Getting back from a Claude edit
+
+A change from Claude appears in the open tab at once and is saved. Two ways back:
+
+- **Undo.** One Cmd+Z reverses one edit. This lasts only while the drawing stays
+  open: switching to another drawing, reloading the page or closing the tab
+  forgets it.
+- **The pre-edit copy.** Before every edit, your unsaved changes are saved and a
+  copy of the drawing as it was goes to the trash (open Trash in the sidebar;
+  it is marked "as it was before Claude's edit"). If the copy can't be made,
+  the edit is refused. Restoring it never overwrites the current drawing: it
+  comes back beside it as "Name (restored)". This is the way back once undo is
+  gone.
+
+Several edits in a row make one copy: if the drawing is unchanged since Claude's
+last edit and that was under 10 minutes ago, no new copy is made. Anything you
+change in between, or a longer pause, brings a new copy. The copies stay in the
+trash until you empty it. Claude doesn't edit while you're in the middle of
+drawing or typing, and an edit naming an element that isn't in the drawing
+changes nothing.
 
 ## AWS and Azure icons
 
