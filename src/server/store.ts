@@ -15,7 +15,8 @@ import {
   unlink,
 } from "node:fs/promises";
 import { basename, dirname, join, relative, sep } from "node:path";
-import { DRAWING_EXTENSION, type ErrorCode, type TreeNode } from "../shared/protocol";
+import { DRAWING_EXTENSION, type ErrorCode, type TrashEntry, type TreeNode } from "../shared/protocol";
+import { createTrash } from "./trash";
 
 /** The app's own hidden directory inside the drawings folder. */
 const APP_DIR = ".excalidraw-app";
@@ -56,6 +57,8 @@ function isDrawing(content: string): boolean {
 }
 
 export function createStore(root: string) {
+  const trash = createTrash(join(root, APP_DIR, "trash"));
+
   /**
    * Turns a path relative to the drawings folder into an absolute one. Rejects
    * absolute paths, parent traversal, hidden segments and symlinks that leave
@@ -195,6 +198,17 @@ export function createStore(root: string) {
     }
   }
 
+  /** What is at a path returned by `resolveEntry`, which `path` names. */
+  async function inspect(entry: string, path: string) {
+    const info = await lstat(entry).catch((error) => {
+      if (isErrno(error, "ENOENT")) throw new StoreError("not-found", `Nothing at ${path}`);
+      throw error;
+    });
+    // A symlink counts as what it points to, but is moved as what it is.
+    const isFolder = info.isSymbolicLink() ? (await stat(entry)).isDirectory() : info.isDirectory();
+    return { isFolder, isDirectory: info.isDirectory() };
+  }
+
   /** Writes the content to a staging file and flushes it to disk. */
   async function stage(content: string): Promise<string> {
     const dir = join(root, APP_DIR, "tmp");
@@ -290,11 +304,7 @@ export function createStore(root: string) {
       const source = await resolveEntry(from);
       const target = await resolveEntry(to);
       return serialised(async () => {
-        const info = await lstat(source).catch((error) => {
-          if (isErrno(error, "ENOENT")) throw new StoreError("not-found", `Nothing at ${from}`);
-          throw error;
-        });
-        const isFolder = info.isSymbolicLink() ? (await stat(source)).isDirectory() : info.isDirectory();
+        const { isFolder, isDirectory } = await inspect(source, from);
         if (!isFolder && !(from.endsWith(DRAWING_EXTENSION) && to.endsWith(DRAWING_EXTENSION))) {
           throw new StoreError("invalid-path", `A drawing's name ends in ${DRAWING_EXTENSION}`);
         }
@@ -303,7 +313,7 @@ export function createStore(root: string) {
           throw new StoreError("invalid-path", "A folder can't be moved into itself");
         }
         try {
-          await moveWithoutOverwriting(source, target, info.isDirectory());
+          await moveWithoutOverwriting(source, target, isDirectory);
         } catch (error) {
           if (isErrno(error, "EEXIST")) throw new StoreError("exists", `${to} already exists`);
           if (isErrno(error, "ENOENT")) throw new StoreError("not-found", `No folder for ${to}`);
@@ -313,6 +323,25 @@ export function createStore(root: string) {
         if (dirname(source) !== dirname(target)) await syncDirectory(dirname(source));
       });
     },
+
+    /** Moves a drawing or a folder, with everything in it, to the trash. */
+    async moveToTrash(path: string): Promise<TrashEntry> {
+      const source = await resolveEntry(path);
+      return serialised(async () => {
+        const { isFolder } = await inspect(source, path);
+        if (!isFolder && !path.endsWith(DRAWING_EXTENSION)) {
+          throw new StoreError("invalid-path", "Only drawings and folders go to the trash");
+        }
+        const kind = isFolder ? "folder" : "drawing";
+        const entry = await trash.add({ originalPath: path, kind, reason: "deleted" }, (payload) =>
+          rename(source, payload),
+        );
+        await syncDirectory(dirname(source));
+        return entry;
+      });
+    },
+
+    listTrash: () => trash.list(),
 
     /** Creates a drawing. Never overwrites. */
     async create(path: string, content: string): Promise<{ hash: string }> {
