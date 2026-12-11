@@ -1,6 +1,6 @@
 // The only code that touches the drawings folder.
 import { createHash, randomUUID } from "node:crypto";
-import { link, lstat, mkdir, open, readFile, realpath, rm } from "node:fs/promises";
+import { link, lstat, mkdir, open, readFile, realpath, rename, rm } from "node:fs/promises";
 import { dirname, join, sep } from "node:path";
 import { DRAWING_EXTENSION, type ErrorCode } from "../shared/protocol";
 
@@ -119,6 +119,20 @@ export function createStore(root: string) {
         throw new StoreError("damaged", `${path} is damaged or isn't an Excalidraw drawing`);
       }
       return { content, hash: hashOf(bytes) };
+    },
+
+    /** Replaces an existing drawing in one step: readers see the old file or the new one. */
+    async save(path: string, content: string): Promise<{ hash: string }> {
+      assertValid(content);
+      const file = await resolveDrawing(path);
+      const staged = await stage(content);
+      try {
+        await rename(staged, file);
+      } finally {
+        await rm(staged, { force: true });
+      }
+      await syncDirectory(dirname(file));
+      return { hash: hashOf(content) };
     },
 
     /** Creates a drawing. Never overwrites. */

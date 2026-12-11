@@ -29,6 +29,16 @@ export async function readDrawing(path: string): Promise<{ content: string; hash
   };
 }
 
+/** Saves over the version identified by `baseHash`. */
+export async function saveDrawing(path: string, content: string, baseHash: string): Promise<WriteResult> {
+  const response = await request(drawingUrl(path), {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", "If-Match": `"${baseHash}"` },
+    body: content,
+  });
+  return response.json();
+}
+
 export async function createDrawing(path: string, content: string): Promise<WriteResult> {
   const response = await request(drawingUrl(path), {
     method: "POST",

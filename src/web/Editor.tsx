@@ -1,6 +1,10 @@
-import { Excalidraw } from "@excalidraw/excalidraw";
+import { Excalidraw, serializeAsJSON } from "@excalidraw/excalidraw";
 import type { ImportedDataState } from "@excalidraw/excalidraw/data/types";
+import type { ExcalidrawProps } from "@excalidraw/excalidraw/types";
+import { useState } from "react";
 import { DRAWING_EXTENSION } from "../shared/protocol";
+import { saveDrawing } from "./api";
+import { createAutosave } from "./autosave";
 
 export interface OpenDrawing {
   path: string;
@@ -9,7 +13,54 @@ export interface OpenDrawing {
   data: ImportedDataState;
 }
 
+type Scene = Parameters<NonNullable<ExcalidrawProps["onChange"]>>;
+
+/**
+ * Changes exactly when something that goes into the file changes: elements,
+ * the images they use, or canvas settings. Selecting, scrolling and zooming
+ * leave it alone.
+ */
+function fingerprint(...[elements, appState, files]: Scene): string {
+  const parts: unknown[] = [
+    appState.viewBackgroundColor,
+    appState.gridModeEnabled,
+    appState.gridSize,
+    appState.gridStep,
+  ];
+  for (const element of elements) {
+    if (element.isDeleted) continue;
+    parts.push(element.id, element.version, element.versionNonce);
+    if (element.type === "image" && element.fileId) parts.push(element.fileId in files);
+  }
+  return parts.join();
+}
+
+/** Tracks one open drawing and writes it back to its file. */
+function createSession(drawing: OpenDrawing) {
+  let hash = drawing.hash;
+  let scene: Scene;
+  let seen: string | undefined;
+
+  const autosave = createAutosave(async () => {
+    ({ hash } = await saveDrawing(drawing.path, serializeAsJSON(...toFile(scene)), hash));
+  });
+
+  return {
+    onChange(...next: Scene) {
+      scene = next;
+      const print = fingerprint(...next);
+      // The first call is the drawing as loaded, which is already on disk.
+      const changed = seen !== undefined && print !== seen;
+      seen = print;
+      if (changed) autosave.changed();
+    },
+  };
+}
+
+const toFile = ([elements, appState, files]: Scene) => [elements, appState, files, "local"] as const;
+
 export function Editor({ drawing }: { drawing: OpenDrawing }) {
+  const [session] = useState(() => createSession(drawing));
   const name = drawing.path.split("/").pop()!.slice(0, -DRAWING_EXTENSION.length);
-  return <Excalidraw initialData={drawing.data} name={name} />;
+  return <Excalidraw autoFocus initialData={drawing.data} name={name} onChange={session.onChange} />;
 }

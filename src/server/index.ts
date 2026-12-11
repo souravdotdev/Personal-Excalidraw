@@ -39,7 +39,9 @@ app.get("/api/drawing", async (c) => {
   });
 });
 
-app.post("/api/drawing", async (c) => c.json(await store.create(pathOf(c), await c.req.text()), 201));
+app.put("/api/drawing", async (c) => c.json(await store.save(pathOf(c), await c.req.text())));
+
+app.post("/api/drawing",async (c) => c.json(await store.create(pathOf(c), await c.req.text()), 201));
 
 app.use("/*", serveStatic({ root: "./dist/web" }));
 
