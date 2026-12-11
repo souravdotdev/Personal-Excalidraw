@@ -50,7 +50,7 @@ test("continuous editing is saved at least every 5 seconds", async ({ page, app 
 
   // A shape every 300 ms or so, so editing never pauses for 800 ms.
   for (let i = 0; Date.now() - start < 12_000; i++) {
-    await drawRectangle(page, 200 + (i % 8) * 100, 200 + (Math.floor(i / 8) % 5) * 80, 60, 40);
+    await drawRectangle(page, 500 + (i % 8) * 90, 200 + (Math.floor(i / 8) % 5) * 80, 60, 40);
     await page.waitForTimeout(300);
     const next = await app.fileStamp();
     if (next !== stamp) writes.push(Date.now() - start);

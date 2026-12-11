@@ -7,8 +7,29 @@ export async function openApp(page: Page, app: App) {
   await expect(page.locator("canvas.excalidraw__canvas.interactive")).toBeVisible();
 }
 
-/** Draws a rectangle with the mouse, like a user. */
-export async function drawRectangle(page: Page, x = 400, y = 300, width = 160, height = 100) {
+/** The file browser. */
+export const sidebar = (page: Page) => page.getByRole("navigation", { name: "Drawings" });
+
+/** The sidebar's button for the drawing or folder at `path`. */
+export const entry = (page: Page, path: string) =>
+  sidebar(page).locator(`[data-path="${path}"] > .entry > .entry-name`);
+
+export async function expectOpen(page: Page, path: string) {
+  await expect(entry(page, path)).toHaveAttribute("aria-current", "page");
+}
+
+/** Switches to a drawing from the sidebar and waits until it's ready. */
+export async function openDrawing(page: Page, path: string) {
+  await entry(page, path).click();
+  await expectOpen(page, path);
+  await expect(page.locator("canvas.excalidraw__canvas.interactive")).toBeVisible();
+}
+
+/**
+ * Draws a rectangle with the mouse, like a user. The default position is clear
+ * of the sidebar and of the editor's properties panel.
+ */
+export async function drawRectangle(page: Page, x = 640, y = 300, width = 160, height = 100) {
   await page.keyboard.press("r");
   await page.mouse.move(x, y);
   await page.mouse.down();

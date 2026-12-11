@@ -9,8 +9,83 @@ body {
   font-family: system-ui, sans-serif;
 }
 
+.layout {
+  display: flex;
+  height: 100%;
+}
+
+.layout > main {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.file-browser {
+  display: flex;
+  flex-direction: column;
+  width: 240px;
+  border-right: 1px solid #0002;
+  background: #f8f9fa;
+  color: #1b1b1f;
+  font-size: 13px;
+}
+
+.file-browser [role="alert"] {
+  margin: 0;
+  padding: 8px 12px;
+  background: #ffe3e3;
+  color: #a61e1e;
+}
+
+.file-tree {
+  flex: 1;
+  overflow: auto;
+  padding: 4px;
+}
+
+.file-tree ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.file-tree ul ul {
+  padding-left: 14px;
+}
+
+.entry {
+  display: flex;
+  align-items: center;
+  border-radius: 6px;
+}
+
+.entry:hover {
+  background: #0000000a;
+}
+
+.entry-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.entry-name[aria-current="page"] {
+  background: #e0dfff;
+  font-weight: 600;
+}
+
 .save-status {
-  position: fixed;
+  position: absolute;
   bottom: 16px;
   left: 50%;
   transform: translateX(-50%);
