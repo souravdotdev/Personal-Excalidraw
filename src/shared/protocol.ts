@@ -5,6 +5,7 @@
  * GET  /api/drawing?path=…   the file's content, its content hash in ETag
  * PUT  /api/drawing?path=…   save the body over the version named in If-Match
  * POST /api/drawing?path=…   create from the body; never overwrites
+ * GET  /api/icons/search?q=…&offset=…&limit=…   IconSearchResult, best match first
  *
  * Paths are relative to the drawings folder and use "/".
  */
@@ -30,3 +31,18 @@ export interface WriteResult {
 }
 
 export const DRAWING_EXTENSION = ".excalidraw";
+
+export interface Icon {
+  /** "<set prefix>:<name>", e.g. "logos:kubernetes". */
+  id: string;
+  name: string;
+  /** The set it comes from, e.g. "Devicon". */
+  set: string;
+  category: string;
+}
+
+export interface IconSearchResult {
+  icons: Icon[];
+  /** Number of matches, of which `icons` is one page. */
+  total: number;
+}

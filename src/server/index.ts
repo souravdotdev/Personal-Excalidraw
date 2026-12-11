@@ -3,10 +3,12 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono, type Context } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { ErrorCode } from "../shared/protocol";
+import { createIcons } from "./icons";
 import { createStore, StoreError } from "./store";
 
 const port = Number(process.env.PORT ?? 3777);
 const store = createStore(process.env.DRAWINGS_DIR ?? "/drawings");
+const icons = createIcons("./dist/icons");
 
 const STATUS: Record<ErrorCode, ContentfulStatusCode> = {
   "invalid-path": 400,
@@ -51,6 +53,20 @@ app.put("/api/drawing", async (c) => {
 });
 
 app.post("/api/drawing",async (c) => c.json(await store.create(pathOf(c), await c.req.text()), 201));
+
+/** A whole number from the query string, within bounds. */
+const numberOf = (c: Context, name: string, fallback: number, max: number) =>
+  Math.min(Math.max(Math.trunc(Number(c.req.query(name) ?? fallback)) || 0, 0), max);
+
+app.get("/api/icons/search", async (c) =>
+  c.json(
+    await icons.search({
+      query: c.req.query("q") ?? "",
+      offset: numberOf(c, "offset", 0, Number.MAX_SAFE_INTEGER),
+      limit: numberOf(c, "limit", 60, 200),
+    }),
+  ),
+);
 
 app.use("/*", serveStatic({ root: "./dist/web" }));
 
