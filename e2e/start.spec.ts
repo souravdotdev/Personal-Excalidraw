@@ -1,7 +1,10 @@
 import { readdir, rm } from "node:fs/promises";
+import { isAbsolute } from "node:path";
+import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { drawingWith } from "./api";
 import { docker } from "./docker";
 import { expect, test, type Launcher, type Run } from "./launcher";
+import { connect, resultOf } from "./mcp";
 
 // Each start builds and runs a container.
 test.setTimeout(180_000);
@@ -36,6 +39,23 @@ test("the first run asks for a folder, starts the app and opens the browser", as
   expect(await launcher.dialogs()).toBe(1);
   expect(await launcher.opened()).toEqual([`ready ${launcher.url}`]);
   await expectDrawingsIn(launcher, drawings);
+});
+
+test("says how to connect Claude Code and Claude Desktop", async ({ launcher }) => {
+  await launcher.willChoose(await launcher.folder("Drawings"));
+
+  const { output } = await succeeds(launcher.start());
+
+  expect(output).toContain(`claude mcp add --transport http --scope user excalidraw ${launcher.url}/mcp`);
+
+  // The Claude Desktop settings work exactly as printed.
+  const settings = JSON.parse(output.match(/^\{\n {2}"mcpServers"[\s\S]*?^\}$/m)![0]);
+  const { command, args } = settings.mcpServers.excalidraw;
+  // Claude Desktop doesn't search the shell's PATH.
+  expect(isAbsolute(command)).toBe(true);
+  const claude = await connect(new StdioClientTransport({ command, args, env: process.env as Record<string, string> }));
+  expect(await resultOf(claude, "list_drawings")).toEqual({ folders: [], drawings: [] });
+  await claude.close();
 });
 
 test("the app is set to come back after Docker restarts", async ({ launcher }) => {

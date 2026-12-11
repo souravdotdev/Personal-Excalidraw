@@ -81,4 +81,26 @@ address=$(docker compose port app 3777)
 url="http://localhost:${address##*:}"
 echo "Personal Excalidraw is running at $url"
 echo "Drawings folder: $DRAWINGS_DIR"
+
+# Claude Desktop doesn't search the shell's PATH, so it needs Docker's full path.
+container=$(docker compose ps --format '{{.Name}}' app)
+cat <<EOF
+
+To let Claude read your drawings:
+
+Claude Code: run this once.
+  claude mcp add --transport http --scope user excalidraw $url/mcp
+
+Claude Desktop: open Settings > Developer > Edit Config, add this, then restart Claude Desktop.
+{
+  "mcpServers": {
+    "excalidraw": {
+      "command": "$(command -v docker)",
+      "args": ["exec", "-i", "$container", "node", "/app/dist/mcp-stdio.js"]
+    }
+  }
+}
+
+EOF
+
 open "$url" || echo "Open that address in your browser."
