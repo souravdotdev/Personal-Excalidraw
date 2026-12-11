@@ -25,7 +25,7 @@ const json = (value: unknown): CallToolResult => ({
   content: [{ type: "text", text: JSON.stringify(value) }],
 });
 
-const failure = (message: string): CallToolResult => ({
+export const failure = (message: string): CallToolResult => ({
   content: [{ type: "text", text: message }],
   isError: true,
 });

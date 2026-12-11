@@ -8,6 +8,8 @@
  * POST /api/drawing?path=…   create from the body; never overwrites
  * POST /api/folder?path=…    create a folder; never overwrites
  * POST /api/move             { from, to }: rename or move; never overwrites
+ * POST /mcp                  MCP over HTTP, for Claude Code
+ * POST /api/tool/:name       run one of Claude's tools; the body is its arguments
  *
  * Paths are relative to the drawings folder and use "/".
  */

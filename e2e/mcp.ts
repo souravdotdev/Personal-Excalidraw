@@ -1,5 +1,6 @@
 // Connects to the app the way Claude does, with the MCP client SDK.
 import { Client, StreamableHTTPClientTransport, type Transport } from "@modelcontextprotocol/client";
+import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import type { App } from "./fixtures";
 
 export async function connect(transport: Transport): Promise<Client> {
@@ -11,6 +12,17 @@ export async function connect(transport: Transport): Promise<Client> {
 /** As Claude Code connects: HTTP on localhost. */
 export const connectOverHttp = (app: App) =>
   connect(new StreamableHTTPClientTransport(new URL(`${app.url}/mcp`)));
+
+/** As Claude Desktop connects: stdio, to a program run inside the container. */
+export const connectOverStdio = (app: App) =>
+  connect(
+    new StdioClientTransport({
+      command: "docker",
+      args: ["exec", "-i", app.container, "node", "/app/dist/mcp-stdio.js"],
+      // Which Docker to talk to can depend on the environment.
+      env: process.env as Record<string, string>,
+    }),
+  );
 
 /** Calls a tool and returns its text, with whether the tool reported an error. */
 export async function callTool(client: Client, name: string, args: Record<string, unknown> = {}) {

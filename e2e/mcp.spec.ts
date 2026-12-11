@@ -1,8 +1,26 @@
 import { readdir } from "node:fs/promises";
 import { createDrawing, createFolder, drawingWith } from "./api";
 import { expect, test } from "./fixtures";
-import { callTool, connectOverHttp, resultOf } from "./mcp";
+import { callTool, connectOverHttp, connectOverStdio, resultOf } from "./mcp";
 import { ARCHITECTURE } from "./seed";
+
+test("over stdio, Claude gets the same tools and results as over HTTP", async ({ app }) => {
+  await app.write("Work/Architecture.excalidraw", ARCHITECTURE);
+
+  const overHttp = await connectOverHttp(app);
+  const overStdio = await connectOverStdio(app);
+
+  expect((await overStdio.listTools()).tools).toEqual((await overHttp.listTools()).tools);
+  const calls: [string, Record<string, unknown>][] = [
+    ["list_drawings", {}],
+    ["read_drawing", { path: "Work/Architecture.excalidraw" }],
+    ["read_drawing", { path: "Missing.excalidraw" }],
+  ];
+  for (const [name, args] of calls) {
+    expect(await callTool(overStdio, name, args)).toEqual(await callTool(overHttp, name, args));
+  }
+  await overStdio.close();
+});
 
 test("reading a drawing summarises its shapes, text and connections", async ({ app }) => {
   await app.write("Work/Architecture.excalidraw", ARCHITECTURE);

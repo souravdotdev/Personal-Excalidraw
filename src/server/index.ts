@@ -76,6 +76,12 @@ app.post("/api/move", async (c) => {
 const mcp = createMcpHandler(() => createMcpServer((name, args) => runTool(name, args, { store })));
 app.all("/mcp", (c) => mcp.fetch(c.req.raw));
 
+// The stdio program Claude Desktop runs forwards its tool calls here.
+app.post("/api/tool/:name", async (c) => {
+  const args = await c.req.json().catch(() => null);
+  return c.json(await runTool(c.req.param("name"), args, { store }));
+});
+
 app.use("/*", serveStatic({ root: "./dist/web" }));
 
 const server = serve({ fetch: app.fetch, port }, () => console.log(`Listening on port ${port}`));
