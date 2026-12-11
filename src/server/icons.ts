@@ -5,7 +5,7 @@ import type { IconifyJSON } from "@iconify/types";
 import { getIconData, iconToHTML, iconToSVG } from "@iconify/utils";
 import type { Icon, IconCategory, IconSearchResult } from "../shared/protocol";
 import { NICKNAMES } from "./icon-nicknames";
-import type { Iconify } from "./iconify";
+import { IconifyUnreachable, type Iconify } from "./iconify";
 import { sanitiseSvg } from "./sanitise-svg";
 
 /** In the order they are offered for browsing. */
@@ -145,9 +145,15 @@ export function createIcons(dir: string, iconify: Iconify) {
       const inCategory = category ? entries.filter((entry) => entry.icon.category === category) : entries;
       const typed = wordsOf(query);
       const builtIn = (typed.length ? bestFirst(inCategory, typed) : inCategory).map(({ icon }) => icon);
+      const page = (matches: Icon[]) => ({ icons: matches.slice(offset, offset + limit), total: matches.length });
       // Iconify's icons are in no category, so choosing one rules them out.
-      const matches = builtIn.length || !typed.length || category ? builtIn : await iconify.search(typed.join(" "));
-      return { icons: matches.slice(offset, offset + limit), total: matches.length };
+      if (builtIn.length || !typed.length || category) return page(builtIn);
+      try {
+        return page(await iconify.search(typed.join(" ")));
+      } catch (error) {
+        if (!(error instanceof IconifyUnreachable)) throw error;
+        return { ...page([]), iconifyUnreachable: true };
+      }
     },
   };
 }

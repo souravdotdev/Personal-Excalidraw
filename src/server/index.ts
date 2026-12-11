@@ -3,7 +3,7 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono, type Context } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { ErrorCode, MoveRequest } from "../shared/protocol";
-import { createIconify } from "./iconify";
+import { createIconify, IconifyUnreachable } from "./iconify";
 import { createIcons } from "./icons";
 import { createStore, StoreError } from "./store";
 
@@ -20,6 +20,7 @@ const STATUS: Record<ErrorCode, ContentfulStatusCode> = {
   stale: 412,
   damaged: 422,
   "missing-base": 428,
+  unreachable: 502,
 };
 
 const app = new Hono();
@@ -27,6 +28,9 @@ const app = new Hono();
 app.onError((error, c) => {
   if (error instanceof StoreError) {
     return c.json({ error: error.code, message: error.message }, STATUS[error.code]);
+  }
+  if (error instanceof IconifyUnreachable) {
+    return c.json({ error: "unreachable", message: error.message }, STATUS.unreachable);
   }
   console.error(error);
   return c.json({ message: "Something went wrong on the server" }, 500);

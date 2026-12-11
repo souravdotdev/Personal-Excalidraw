@@ -25,7 +25,8 @@ export type ErrorCode =
   | "exists"
   | "stale"
   | "damaged"
-  | "missing-base";
+  | "missing-base"
+  | "unreachable";
 
 export interface ErrorBody {
   error: ErrorCode;
@@ -71,4 +72,6 @@ export interface IconSearchResult {
   icons: Icon[];
   /** Number of matches, of which `icons` is one page. */
   total: number;
+  /** Iconify should have been searched too, but couldn't be. */
+  iconifyUnreachable?: boolean;
 }

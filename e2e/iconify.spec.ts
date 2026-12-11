@@ -109,3 +109,19 @@ test("stripping leaves what an icon needs to look right", async ({ app, iconify 
     expect.soft(svg).toContain(kept);
   }
 });
+
+test("with Iconify out of reach, a search says so instead of failing", async ({ app, iconify }) => {
+  await iconify.stop();
+
+  expect(await searchIcons(app, { q: "narwhal" })).toEqual({ icons: [], total: 0, iconifyUnreachable: true });
+
+  // Built-in icons are unaffected.
+  expect((await searchIcons(app, { q: "kubernetes" })).total).toBeGreaterThan(0);
+
+  const response = await getIcon(app, "mdi:narwhal");
+  expect(response.status).toBe(502);
+  expect(await response.json()).toEqual({
+    error: "unreachable",
+    message: "Iconify can't be reached. Check your internet connection.",
+  });
+});
