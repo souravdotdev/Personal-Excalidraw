@@ -68,8 +68,9 @@ test("converting a Mermaid diagram works without links to the outside", async ({
 
 test("the library works without a way to browse or publish online", async ({ page, app }) => {
   await openApp(page, app);
-  await drawRectangle(page);
-  await page.mouse.click(400, 350, { button: "right" });
+  await drawRectangle(page, 600, 300, 160, 100);
+  // On its right edge, clear of the panel of shape settings.
+  await page.mouse.click(760, 350, { button: "right" });
   await page.getByText("Add to library").click();
 
   await page.getByRole("checkbox", { name: "Library" }).check({ force: true });
