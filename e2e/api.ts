@@ -31,6 +31,9 @@ export async function getTree(app: App) {
   return (await (await fetch(`${app.url}/api/tree`)).json()).children;
 }
 
+export const createFolder = (app: App, path: string) =>
+  fetch(`${app.url}/api/folder?path=${encodeURIComponent(path)}`, { method: "POST" });
+
 export async function etagOf(app: App, path = DEFAULT_DRAWING): Promise<string> {
   return (await getDrawing(app, path)).headers.get("ETag")!;
 }

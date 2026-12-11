@@ -6,6 +6,7 @@
  * GET  /api/drawing?path=…   the file's content, its content hash in ETag
  * PUT  /api/drawing?path=…   save the body over the version named in If-Match
  * POST /api/drawing?path=…   create from the body; never overwrites
+ * POST /api/folder?path=…    create a folder; never overwrites
  *
  * Paths are relative to the drawings folder and use "/".
  */

@@ -54,6 +54,11 @@ app.put("/api/drawing", async (c) => {
 
 app.post("/api/drawing",async (c) => c.json(await store.create(pathOf(c), await c.req.text()), 201));
 
+app.post("/api/folder", async (c) => {
+  await store.createFolder(pathOf(c));
+  return c.body(null, 201);
+});
+
 app.use("/*", serveStatic({ root: "./dist/web" }));
 
 const server = serve({ fetch: app.fetch, port }, () => console.log(`Listening on port ${port}`));

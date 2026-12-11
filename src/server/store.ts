@@ -213,6 +213,21 @@ export function createStore(root: string) {
       });
     },
 
+    /** Creates a folder inside an existing one. */
+    async createFolder(path: string): Promise<void> {
+      const folder = await resolvePath(path);
+      return serialised(folder, async () => {
+        try {
+          await mkdir(folder);
+        } catch (error) {
+          if (isErrno(error, "EEXIST")) throw new StoreError("exists", `${path} already exists`);
+          if (isErrno(error, "ENOENT")) throw new StoreError("not-found", `No folder for ${path}`);
+          throw error;
+        }
+        await syncDirectory(dirname(folder));
+      });
+    },
+
     /** Creates a drawing. Never overwrites. */
     async create(path: string, content: string): Promise<{ hash: string }> {
       assertValid(content);
