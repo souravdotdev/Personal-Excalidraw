@@ -1,9 +1,11 @@
 import { Excalidraw, serializeAsJSON } from "@excalidraw/excalidraw";
 import type { ImportedDataState } from "@excalidraw/excalidraw/data/types";
-import type { ExcalidrawProps } from "@excalidraw/excalidraw/types";
+import type { ExcalidrawImperativeAPI, ExcalidrawProps } from "@excalidraw/excalidraw/types";
 import { useEffect, useImperativeHandle, useState, type Ref } from "react";
 import { ApiError, createDrawing, ensureFolder, saveDrawing } from "./api";
 import { createAutosave } from "./autosave";
+import { IconSidebar, IconSidebarTrigger } from "./IconSidebar";
+import { LocalMainMenu, localOnlyProps } from "./localOnly";
 import { drawingName, parentOf } from "./paths";
 import { RemovedNotice } from "./RemovedNotice";
 import { SaveIndicator, type SaveState } from "./SaveIndicator";
@@ -134,6 +136,7 @@ export function Editor({ drawing, onSaveAgain, ref }: Props) {
   const [saveState, setSaveState] = useState<SaveState>({ status: "saved" });
   const [removed, setRemoved] = useState(false);
   const [session] = useState(() => createSession(drawing, setSaveState, setRemoved));
+  const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null);
   const name = drawingName(drawing.path);
 
   useImperativeHandle(ref, () => session, [session]);
@@ -150,12 +153,18 @@ export function Editor({ drawing, onSaveAgain, ref }: Props) {
   return (
     <>
       <Excalidraw
+        {...localOnlyProps}
         autoFocus
         UIOptions={UI_OPTIONS}
         initialData={drawing.data}
         name={name}
         onChange={session.onChange}
-      />
+        excalidrawAPI={setApi}
+        renderTopRightUI={() => <IconSidebarTrigger />}
+      >
+        <LocalMainMenu />
+        <IconSidebar api={api} />
+      </Excalidraw>
       {removed && <RemovedNotice name={name} onSaveAgain={onSaveAgain} />}
       <SaveIndicator state={saveState} removed={removed} />
     </>

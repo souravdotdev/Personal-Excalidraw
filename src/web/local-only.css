@@ -1,0 +1,17 @@
+/*
+ * Online features the editor offers no option to remove. These selectors belong
+ * to @excalidraw/excalidraw 0.18.1; e2e/online-features.spec.ts checks them.
+ */
+
+/* Help dialog: documentation, blog, GitHub and YouTube links. */
+.excalidraw .HelpDialog__header,
+/* Library: "Browse libraries". */
+.excalidraw .library-menu-browse-button,
+/* Library menu: "Publish". The editor gave it this id by mistake. */
+.excalidraw [data-testid="lib-dropdown--remove"],
+/* Toolbar: "Web Embed". Mermaid has the same id, so go by what follows it. */
+.excalidraw [data-testid="toolbar-embeddable"]:has(+ [data-testid="toolbar-laser"]),
+/* Mermaid dialog: the introduction is mostly links to mermaid.js.org. */
+.excalidraw .ttd-dialog-desc {
+  display: none !important;
+}
