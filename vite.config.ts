@@ -16,9 +16,20 @@ const editorFonts: Plugin = {
   },
 };
 
+/** SVG export subsets fonts with code that calls eval, which the app's policy forbids. */
+const noFontSubsetting: Plugin = {
+  name: "excalidraw-no-font-subsetting",
+  enforce: "pre",
+  resolveId(source, importer) {
+    if (source.endsWith("/subset-shared.chunk.js") && importer?.includes("@excalidraw/excalidraw")) {
+      return path("./src/web/no-subset.js");
+    }
+  },
+};
+
 export default defineConfig({
   root: "src/web",
-  plugins: [react(), editorFonts],
+  plugins: [react(), noFontSubsetting, editorFonts],
   build: {
     outDir: "../../dist/web",
     emptyOutDir: true,

@@ -28,11 +28,36 @@ function refusal(readOnly: boolean, host: string | undefined, origin: string | u
   }
 }
 
+/**
+ * Sent with every response: a page from this app can load nothing from anywhere
+ * else. The editor needs inline styles, data: images for its own icons, data:
+ * and blob: URLs for images in drawings, and WebAssembly to resize them
+ * ('wasm-unsafe-eval' allows that without allowing eval).
+ */
+const HEADERS = {
+  "Content-Security-Policy": [
+    "default-src 'self'",
+    "script-src 'self' 'wasm-unsafe-eval'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self' data:",
+    "connect-src 'self'",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join("; "),
+  // Links the user follows don't say where they came from.
+  "Referrer-Policy": "no-referrer",
+  "X-Content-Type-Options": "nosniff",
+};
+
 /** Register before any route, so it applies to all of them. */
 export const securityGuard: MiddlewareHandler = async (c, next) => {
   const message = refusal(READ_ONLY.has(c.req.method), c.req.header("Host"), c.req.header("Origin"));
   if (message) return c.json({ message }, 403);
   await next();
+  for (const [name, value] of Object.entries(HEADERS)) c.res.headers.set(name, value);
 };
 
 /**
