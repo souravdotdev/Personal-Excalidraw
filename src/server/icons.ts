@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { IconifyJSON } from "@iconify/types";
 import type { Icon, IconSearchResult } from "../shared/protocol";
+import { NICKNAMES } from "./icon-nicknames";
 
 /**
  * The bundled sets, best first: when two icons match equally well, the one from
@@ -66,10 +67,11 @@ export function createIcons(dir: string) {
     async search({ query, offset, limit }: { query: string; offset: number; limit: number }): Promise<IconSearchResult> {
       const { entries } = await catalogue();
       const typed = wordsOf(query);
+      const searches = [typed, ...(NICKNAMES[typed.join("")] ?? []).map(wordsOf)];
       const matches = entries
         .flatMap((entry) => {
-          const score = rank(entry, typed);
-          return score === null ? [] : [{ entry, score }];
+          const scores = searches.map((words) => rank(entry, words)).filter((score) => score !== null);
+          return scores.length === 0 ? [] : [{ entry, score: Math.min(...scores) }];
         })
         .sort(
           (a, b) =>
