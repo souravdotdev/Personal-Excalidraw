@@ -58,8 +58,11 @@ function IconBrowser({ api }: { api: ExcalidrawImperativeAPI }) {
 
   return (
     <div className="icons">
+      {/* Not type="search": the editor would treat Delete and Backspace in it as
+          meant for the drawing. */}
       <input
-        type="search"
+        type="text"
+        role="searchbox"
         className="icons-search"
         aria-label="Search icons"
         placeholder="Search icons"

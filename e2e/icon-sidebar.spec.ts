@@ -59,6 +59,25 @@ test("one undo takes an inserted icon out again", async ({ page, app }) => {
   await expect.poll(async () => (await images(app)).length).toBe(0);
 });
 
+test("editing the search leaves the drawing alone", async ({ page, app }) => {
+  await openApp(page, app);
+  await openIcons(page);
+  await searchBox(page).fill("redis");
+  await insertButton(page, "redis (SVG Logos)").click();
+  await expect.poll(async () => (await images(app)).length).toBe(1);
+
+  // The new icon is still selected, and these keys delete a selection.
+  await searchBox(page).click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Backspace");
+  await expect(searchBox(page)).toHaveValue("redi");
+  await searchBox(page).fill("");
+  await expect(searchBox(page)).toHaveValue("");
+
+  await expect(saveStatus(page)).toHaveText("Saved");
+  expect(await images(app)).toHaveLength(1);
+});
+
 test("icons inserted one after another don't hide each other", async ({ page, app }) => {
   await openApp(page, app);
   await openIcons(page);
