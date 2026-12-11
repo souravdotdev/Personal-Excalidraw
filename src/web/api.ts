@@ -1,4 +1,4 @@
-import type { ErrorBody, ErrorCode, IconSearchResult, WriteResult } from "../shared/protocol";
+import type { ErrorBody, ErrorCode, IconCategory, IconSearchResult, WriteResult } from "../shared/protocol";
 
 export class ApiError extends Error {
   constructor(
@@ -48,8 +48,15 @@ export async function readIcon(id: string): Promise<string> {
   return (await request(iconUrl(id))).text();
 }
 
-export async function searchIcons({ query }: { query: string }, signal?: AbortSignal): Promise<IconSearchResult> {
-  const params = new URLSearchParams({ q: query });
+export async function readIconCategories(): Promise<IconCategory[]> {
+  return (await request("/api/icons/categories")).json();
+}
+
+export async function searchIcons(
+  { query, category, offset = 0 }: { query: string; category: string; offset?: number },
+  signal?: AbortSignal,
+): Promise<IconSearchResult> {
+  const params = new URLSearchParams({ q: query, category, offset: String(offset) });
   return (await request(`/api/icons/search?${params}`, { signal })).json();
 }
 

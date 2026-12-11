@@ -47,8 +47,37 @@ body {
   font: inherit;
 }
 
+.icons-categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.icons-categories button,
+.icons-more {
+  padding: 4px 10px;
+  border: 1px solid var(--default-border-color, #ddd);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.icons-categories button[aria-pressed="true"] {
+  border-color: var(--color-primary, #6965db);
+  background: var(--color-primary, #6965db);
+  color: #fff;
+}
+
 .icons-results {
   overflow-y: auto;
+}
+
+.icons-more {
+  display: block;
+  margin: 10px auto 2px;
 }
 
 .icons-grid {

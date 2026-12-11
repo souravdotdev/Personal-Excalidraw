@@ -46,3 +46,65 @@ test("one click on a search result adds the icon to the drawing, embedded in its
   await expect(saveStatus(page)).toHaveText("Saved");
   expect(await images(app)).toHaveLength(1);
 });
+
+test("one undo takes an inserted icon out again", async ({ page, app }) => {
+  await openApp(page, app);
+  await openIcons(page);
+  await searchBox(page).fill("redis");
+  await insertButton(page, "redis (SVG Logos)").click();
+  await expect.poll(async () => (await images(app)).length).toBe(1);
+
+  await page.keyboard.press("ControlOrMeta+z");
+
+  await expect.poll(async () => (await images(app)).length).toBe(0);
+});
+
+test("icons inserted one after another don't hide each other", async ({ page, app }) => {
+  await openApp(page, app);
+  await openIcons(page);
+  await searchBox(page).fill("redis");
+
+  await insertButton(page, "redis (SVG Logos)").click();
+  await expect.poll(async () => (await images(app)).length).toBe(1);
+  await insertButton(page, "redis (SVG Logos)").click();
+  await expect.poll(async () => (await images(app)).length).toBe(2);
+
+  const [first, second] = await images(app);
+  expect(second.x).toBeGreaterThan(first.x);
+  expect(second.y).toBeGreaterThan(first.y);
+  // The artwork is stored once.
+  expect(Object.keys((await app.drawing())!.files)).toHaveLength(1);
+});
+
+test("icons can be browsed by category", async ({ page, app }) => {
+  await openApp(page, app);
+  await openIcons(page);
+  const categories = page.getByRole("group", { name: "Icon category" });
+  const results = page.getByRole("button", { name: /^Insert / });
+
+  await categories.getByRole("button", { name: "Google Cloud" }).click();
+
+  await expect(categories.getByRole("button", { name: "Google Cloud" })).toHaveAttribute("aria-pressed", "true");
+  await expect(results.first()).toHaveAccessibleName(/\(Google Cloud\)$/);
+  await expect(results).toHaveCount(60);
+
+  await page.getByRole("button", { name: "Show more" }).click();
+  await expect(results).toHaveCount(120);
+
+  // A search stays inside the chosen category.
+  await searchBox(page).fill("kubernetes");
+  await expect(results).toHaveCount(1);
+  await expect(results).toHaveAccessibleName("Insert google kubernetes engine (Google Cloud)");
+
+  await categories.getByRole("button", { name: "All" }).click();
+  await expect(insertButton(page, "kubernetes (SVG Logos)")).toBeVisible();
+});
+
+test("a search with no matches says so", async ({ page, app }) => {
+  await openApp(page, app);
+  await openIcons(page);
+
+  await searchBox(page).fill("zzzznothing");
+
+  await expect(page.getByText("No icons match “zzzznothing”")).toBeVisible();
+});
