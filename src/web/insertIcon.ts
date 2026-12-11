@@ -1,12 +1,11 @@
-import { CaptureUpdateAction, convertToExcalidrawElements, viewportCoordsToSceneCoords } from "@excalidraw/excalidraw";
+import { CaptureUpdateAction, convertToExcalidrawElements } from "@excalidraw/excalidraw";
 import type { BinaryFileData, DataURL, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { iconUrl, readIcon } from "./api";
+import { freeSpot } from "./placement";
 
 /** Size of an inserted icon. Wide wordmarks are limited by width instead. */
 const HEIGHT = 80;
 const MAX_WIDTH = 240;
-/** How far to shift an icon that would otherwise sit on top of another element. */
-const STEP = 24;
 
 /** An icon as the editor stores images: a file embedded in the drawing, plus the size to show it at. */
 export async function loadIcon(id: string): Promise<{ file: BinaryFileData; width: number; height: number }> {
@@ -38,29 +37,14 @@ export async function loadIcon(id: string): Promise<{ file: BinaryFileData; widt
 export async function insertIcon(api: ExcalidrawImperativeAPI, id: string) {
   const { file, width, height } = await loadIcon(id);
 
-  const appState = api.getAppState();
-  const centre = viewportCoordsToSceneCoords(
-    { clientX: appState.offsetLeft + appState.width / 2, clientY: appState.offsetTop + appState.height / 2 },
-    appState,
-  );
-  const elements = api.getSceneElementsIncludingDeleted();
-  // Step down and right past anything already centred there.
-  let { x, y } = centre;
-  const taken = () =>
-    elements.some(
-      (e) => !e.isDeleted && Math.abs(e.x + e.width / 2 - x) < 1 && Math.abs(e.y + e.height / 2 - y) < 1,
-    );
-  while (taken()) {
-    x += STEP;
-    y += STEP;
-  }
+  const { x, y } = freeSpot(api);
 
   const [element] = convertToExcalidrawElements([
     { type: "image", fileId: file.id, status: "saved", x: x - width / 2, y: y - height / 2, width, height },
   ]);
   api.setActiveTool({ type: "selection" });
   api.updateScene({
-    elements: [...elements, element],
+    elements: [...api.getSceneElementsIncludingDeleted(), element],
     appState: { selectedElementIds: { [element.id]: true } },
     captureUpdate: CaptureUpdateAction.IMMEDIATELY,
   });

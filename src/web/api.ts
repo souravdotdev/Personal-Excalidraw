@@ -3,6 +3,7 @@ import type {
   ErrorCode,
   IconCategory,
   IconSearchResult,
+  IconShape,
   MoveRequest,
   TreeNode,
   WriteResult,
@@ -71,6 +72,11 @@ export const iconUrl = (id: string) => `/api/icons/svg?id=${encodeURIComponent(i
 /** The icon's SVG source. */
 export async function readIcon(id: string): Promise<string> {
   return (await request(iconUrl(id))).text();
+}
+
+/** The elements of a hand-drawn shape. */
+export async function readShape(id: string): Promise<IconShape> {
+  return (await request(`/api/icons/elements?id=${encodeURIComponent(id)}`)).json();
 }
 
 export async function readIconCategories(): Promise<IconCategory[]> {
