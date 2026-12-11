@@ -29,6 +29,15 @@ const SETS = [
       [/^Resource-Icons[^/]*\/(?:[^/]+\/)+Res_(.+)_48(?:_Light)?\.svg$/, (name) => name],
     ],
   },
+  {
+    prefix: "azure",
+    label: "Azure",
+    // From https://learn.microsoft.com/en-us/azure/architecture/icons/
+    url: "https://arch-center.azureedge.net/icons/Azure_Public_Service_Icons_V25.zip",
+    sha256: "f293d99252b3638557dd08ccbff9f2529083473d39b373fb2af29a7200351339",
+    // File names start with a number, and one icon can be in several folders.
+    files: [[/\/\d+\s*-icon-service-([^/]+)\.svg$/, (name) => name]],
+  },
 ];
 
 const out = new URL("../dist/icons/", import.meta.url);

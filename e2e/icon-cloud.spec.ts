@@ -20,3 +20,11 @@ test("AWS services and resources are found by name and served as SVG", async ({ 
   await expectSvg(app, "aws:aws-lambda");
   await expectSvg(app, "aws:elastic-load-balancing-application-load-balancer");
 });
+
+test("Azure services are found by name and served as SVG", async ({ app }) => {
+  expect(ids(await searchIcons(app, { q: "cosmos db" }))).toContain("azure:azure-cosmos-db");
+  const [vault] = (await searchIcons(app, { q: "key vaults", category: "azure" })).icons;
+  expect(vault).toEqual({ id: "azure:key-vaults", name: "key vaults", set: "Azure", category: "azure" });
+  await expectSvg(app, "azure:azure-cosmos-db");
+  await expectSvg(app, "azure:key-vaults");
+});

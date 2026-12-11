@@ -11,6 +11,7 @@ const CATEGORIES: IconCategory[] = [
   { id: "tech", label: "Tech logos" },
   { id: "gcp", label: "Google Cloud" },
   { id: "aws", label: "AWS" },
+  { id: "azure", label: "Azure" },
 ];
 
 /**
@@ -24,6 +25,7 @@ const SETS: { prefix: string; label: string; category: string; optional?: boolea
   { prefix: "simple-icons", label: "Simple Icons", category: "tech" },
   { prefix: "gcp", label: "Google Cloud", category: "gcp" },
   { prefix: "aws", label: "AWS", category: "aws", optional: true },
+  { prefix: "azure", label: "Azure", category: "azure", optional: true },
 ];
 
 interface Entry {
