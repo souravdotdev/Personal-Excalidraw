@@ -9,6 +9,12 @@ import { drawingName, fileName, flatten, isWithin, join, parentOf } from "./path
 /** Opened when there is nothing else to open. */
 const DEFAULT_DRAWING = "Untitled.excalidraw";
 
+/**
+ * How often the drawings folder is checked for changes made outside the app.
+ * Polled, because file events through Docker on macOS are unreliable.
+ */
+const POLL_MS = 2000;
+
 /** Where the browser remembers the open drawing, to return to it on reload. */
 const REMEMBERED = "open-drawing";
 
@@ -86,7 +92,11 @@ export function useWorkspace() {
     if (path) localStorage.setItem(REMEMBERED, path);
   }
 
-  const refresh = async () => setTree(await readTree());
+  async function refresh() {
+    const next = await readTree();
+    // Usually nothing has changed, and then nothing needs to be drawn again.
+    setTree((last) => (JSON.stringify(last) === JSON.stringify(next) ? last : next));
+  }
 
   /** Runs actions one at a time, so that two quick clicks can't interleave. */
   function inTurn(action: () => Promise<void>): Promise<void> {
@@ -133,6 +143,25 @@ export function useWorkspace() {
       show(await load(await startingPath(found)));
       await refresh();
     }).catch((error: Error) => show({ status: "error", message: error.message }));
+  }, []);
+
+  useEffect(() => {
+    let timer: number;
+    let stopped = false;
+    function poll() {
+      // In turn, so it never sees an action of our own half done.
+      inTurn(refresh)
+        // The server may be restarting; the next poll tries again.
+        .catch(() => {})
+        .finally(() => {
+          if (!stopped) timer = window.setTimeout(poll, POLL_MS);
+        });
+    }
+    timer = window.setTimeout(poll, POLL_MS);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
   }, []);
 
   /** Runs an action in turn, then shows what is on disk now, even if it failed. */

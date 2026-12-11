@@ -22,7 +22,7 @@ async function request(url: string, init?: RequestInit): Promise<Response> {
 const drawingUrl = (path: string) => `/api/drawing?path=${encodeURIComponent(path)}`;
 
 export async function readTree(): Promise<TreeNode[]> {
-  const response = await request("/api/tree", { cache: "no-store" });
+  const response = await request("/api/tree", { cache: "no-store", signal: AbortSignal.timeout(10_000) });
   return (await response.json()).children;
 }
 
