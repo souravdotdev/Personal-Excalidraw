@@ -38,6 +38,10 @@ function fingerprint(...[elements, appState, files]: Scene): string {
 
 /** What the rest of the app can ask of the open editor. */
 export interface EditorHandle {
+  /** Content hash of the file as last loaded or saved. */
+  hash(): string;
+  /** True until every change is on disk. */
+  hasUnsaved(): boolean;
   /** Resolves once every change is on disk; rejects if it can't be saved. */
   flush(): Promise<void>;
   /**
@@ -59,6 +63,7 @@ function createSession(drawing: OpenDrawing, onSaveState: (state: SaveState) => 
   }, (status, error) => onSaveState({ status, error }));
 
   return {
+    hash: () => hash,
     hasUnsaved: autosave.hasUnsaved,
     flush: autosave.flush,
     stop: autosave.stop,

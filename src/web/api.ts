@@ -21,6 +21,8 @@ async function request(url: string, init?: RequestInit): Promise<Response> {
 
 const drawingUrl = (path: string) => `/api/drawing?path=${encodeURIComponent(path)}`;
 
+const hashIn = (response: Response) => response.headers.get("ETag")!.replaceAll('"', "");
+
 export async function readTree(): Promise<TreeNode[]> {
   const response = await request("/api/tree", { cache: "no-store", signal: AbortSignal.timeout(10_000) });
   return (await response.json()).children;
@@ -40,10 +42,15 @@ export async function move(from: string, to: string): Promise<void> {
 
 export async function readDrawing(path: string): Promise<{ content: string; hash: string }> {
   const response = await request(drawingUrl(path));
-  return {
-    content: await response.text(),
-    hash: response.headers.get("ETag")!.replaceAll('"', ""),
-  };
+  return { content: await response.text(), hash: hashIn(response) };
+}
+
+/**
+ * The content hash of the drawing's file as it is now, without fetching it.
+ * Rejects if there is no file, or it can't be read as a drawing.
+ */
+export async function readHash(path: string): Promise<string> {
+  return hashIn(await request(drawingUrl(path), { method: "HEAD", signal: AbortSignal.timeout(10_000) }));
 }
 
 /** Saves over the version identified by `baseHash`. */

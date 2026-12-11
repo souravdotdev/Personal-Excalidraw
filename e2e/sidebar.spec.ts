@@ -71,8 +71,9 @@ test("a drawing whose changes can't be saved stays open", async ({ page, app }) 
   await app.write(DEFAULT_DRAWING, drawingWith("a"));
   await app.write("Other.excalidraw", drawingWith("b"));
   await openApp(page, app);
-  await app.write(DEFAULT_DRAWING, drawingWith("changed-elsewhere"));
   await drawRectangle(page);
+  // Before autosave runs. With nothing unsaved, the app would just reload.
+  await app.write(DEFAULT_DRAWING, drawingWith("changed-elsewhere"));
 
   await entry(page, "Other.excalidraw").click();
 

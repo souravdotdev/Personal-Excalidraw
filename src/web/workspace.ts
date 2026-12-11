@@ -2,7 +2,7 @@
 import { loadFromBlob, serializeAsJSON } from "@excalidraw/excalidraw";
 import { useEffect, useRef, useState } from "react";
 import { DRAWING_EXTENSION, type TreeNode } from "../shared/protocol";
-import { ApiError, createDrawing, createFolder, move, readDrawing, readTree } from "./api";
+import { ApiError, createDrawing, createFolder, move, readDrawing, readHash, readTree } from "./api";
 import type { EditorHandle, OpenDrawing } from "./Editor";
 import { drawingName, fileName, flatten, isWithin, join, parentOf } from "./paths";
 
@@ -145,12 +145,34 @@ export function useWorkspace() {
     }).catch((error: Error) => show({ status: "error", message: error.message }));
   }, []);
 
+  /** Brings what is shown in line with the file, in case it changed outside the app. */
+  async function followFile() {
+    const view = current.current;
+    if (view.status === "error" && view.path) {
+      const next = await load(view.path);
+      if (next.status === "open") show(next);
+      return;
+    }
+    const open = editor.current;
+    if (view.status !== "open" || !open) return;
+
+    // Unsaved changes are never replaced: saving them finds the file changed.
+    const differs = (hash: string) => hash !== open.hash() && !open.hasUnsaved();
+    if (!differs(await readHash(view.drawing.path))) return;
+    const next = await load(view.drawing.path);
+    // Asked again: something may have been drawn or saved while it loaded.
+    if (next.status === "open" && differs(next.drawing.hash)) show(next);
+  }
+
   useEffect(() => {
     let timer: number;
     let stopped = false;
     function poll() {
       // In turn, so it never sees an action of our own half done.
-      inTurn(refresh)
+      inTurn(async () => {
+        await refresh();
+        await followFile();
+      })
         // The server may be restarting; the next poll tries again.
         .catch(() => {})
         .finally(() => {

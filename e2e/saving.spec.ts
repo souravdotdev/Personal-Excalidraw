@@ -92,9 +92,9 @@ test("content that isn't a drawing is refused", async ({ app }) => {
 test("the editor doesn't overwrite a file that changed under it", async ({ page, app }) => {
   await openApp(page, app);
   await expect(saveStatus(page)).toHaveText("Saved");
-  await app.write(DEFAULT_DRAWING, drawingWith("changed-elsewhere"));
-
   await drawRectangle(page);
+  // Before autosave runs. With nothing unsaved, the app would just reload.
+  await app.write(DEFAULT_DRAWING, drawingWith("changed-elsewhere"));
 
   await expect(saveStatus(page)).toContainText("the file changed on disk");
   expect(await app.read()).toBe(drawingWith("changed-elsewhere"));
