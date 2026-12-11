@@ -46,3 +46,18 @@ test("later runs reuse the chosen folder", async ({ launcher }) => {
   expect(await launcher.dialogs()).toBe(1);
   await expectDrawingsIn(launcher, drawings);
 });
+
+test("--choose-folder switches to a different folder, which is then remembered", async ({ launcher }) => {
+  const first = await launcher.folder("First");
+  const second = await launcher.folder("Second");
+  await launcher.willChoose(first);
+  await succeeds(launcher.start());
+
+  await launcher.willChoose(second);
+  await succeeds(launcher.start(["--choose-folder"]));
+  await expectDrawingsIn(launcher, second, "In-second.excalidraw");
+
+  await succeeds(launcher.start());
+  expect(await launcher.dialogs()).toBe(2);
+  await expectDrawingsIn(launcher, second, "Still-second.excalidraw");
+});

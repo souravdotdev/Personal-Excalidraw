@@ -3,6 +3,17 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
+usage="Usage: ./start.sh [--choose-folder]"
+choose=false
+case "$*" in
+  "") ;;
+  --choose-folder) choose=true ;;
+  *)
+    echo "$usage" >&2
+    exit 2
+    ;;
+esac
+
 # The chosen folder is remembered in .env, which Docker Compose also reads, so
 # plain `docker compose` commands work too. Git ignores the file.
 saved_folder() {
@@ -22,7 +33,7 @@ remember_folder() {
 }
 
 folder=$(saved_folder)
-if [ -z "$folder" ]; then
+if $choose || [ -z "$folder" ]; then
   folder=$(osascript -e 'POSIX path of (choose folder with prompt "Choose the folder to keep your drawings in")')
   folder="${folder%/}"
   remember_folder "$folder"
