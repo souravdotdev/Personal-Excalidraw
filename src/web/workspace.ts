@@ -1,10 +1,10 @@
 // Which drawing is open, and what is in the drawings folder.
 import { loadFromBlob, serializeAsJSON } from "@excalidraw/excalidraw";
 import { useEffect, useRef, useState } from "react";
-import type { TreeNode } from "../shared/protocol";
-import { ApiError, createDrawing, readDrawing, readTree } from "./api";
+import { DRAWING_EXTENSION, type TreeNode } from "../shared/protocol";
+import { ApiError, createDrawing, createFolder, move, readDrawing, readTree } from "./api";
 import type { EditorHandle, OpenDrawing } from "./Editor";
-import { drawingName, flatten } from "./paths";
+import { drawingName, fileName, flatten, isWithin, join, parentOf } from "./paths";
 
 /** Opened when there is nothing else to open. */
 const DEFAULT_DRAWING = "Untitled.excalidraw";
@@ -25,6 +25,21 @@ export const pathOf = (view: View) =>
 export interface Actions {
   /** Switches to a drawing, once the open one is saved. */
   open(path: string): Promise<void>;
+  /** Creates an empty drawing in `folder` ("" for the top level) and opens it. */
+  createDrawing(folder: string, name: string): Promise<void>;
+  createFolder(folder: string, name: string): Promise<void>;
+  rename(node: TreeNode, name: string): Promise<void>;
+  /** Moves a drawing or folder into `folder`. */
+  moveInto(path: string, folder: string): Promise<void>;
+}
+
+/** A name the user typed, as a file or folder name. */
+function checkName(typed: string): string {
+  const name = typed.trim();
+  if (name === "" || name.includes("/") || name.startsWith(".")) {
+    throw new Error('A name can\'t be empty, contain "/" or start with a dot.');
+  }
+  return name;
 }
 
 const emptyDrawing = () => serializeAsJSON([], {}, {}, "local");
@@ -93,6 +108,25 @@ export function useWorkspace() {
     show(next);
   }
 
+  /** Renames or moves `from` to `to`, taking the open drawing along if it's affected. */
+  async function relocate(from: string, to: string) {
+    const view = current.current;
+    const open = pathOf(view);
+    if (open === undefined || !isWithin(open, from)) return move(from, to);
+
+    const path = to + open.slice(from.length);
+    if (view.status === "open") {
+      await editor.current!.relocate(async () => {
+        await move(from, to);
+        return path;
+      });
+      show({ ...view, drawing: { ...view.drawing, path } });
+    } else if (view.status === "error") {
+      await move(from, to);
+      show({ ...view, path });
+    }
+  }
+
   useEffect(() => {
     inTurn(async () => {
       const found = await readTree();
@@ -101,12 +135,24 @@ export function useWorkspace() {
     }).catch((error: Error) => show({ status: "error", message: error.message }));
   }, []);
 
+  /** Runs an action in turn, then shows what is on disk now, even if it failed. */
+  const andRefresh = (action: () => Promise<void>) => inTurn(() => action().finally(refresh));
+
   const actions: Actions = {
-    open: (path) =>
-      inTurn(async () => {
+    open: (path) => andRefresh(() => switchTo(path)),
+    createDrawing: (folder, name) =>
+      andRefresh(async () => {
+        const path = join(folder, checkName(name) + DRAWING_EXTENSION);
+        await createDrawing(path, emptyDrawing());
         await switchTo(path);
-        await refresh();
       }),
+    createFolder: (folder, name) => andRefresh(async () => createFolder(join(folder, checkName(name)))),
+    rename: (node, name) =>
+      andRefresh(async () => {
+        const extension = node.type === "drawing" ? DRAWING_EXTENSION : "";
+        await relocate(node.path, join(parentOf(node.path), checkName(name) + extension));
+      }),
+    moveInto: (path, folder) => andRefresh(() => relocate(path, join(folder, fileName(path)))),
   };
 
   return { tree, view, editor, actions };

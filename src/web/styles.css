@@ -84,6 +84,88 @@ body {
   font-weight: 600;
 }
 
+.file-toolbar {
+  display: flex;
+  gap: 6px;
+  padding: 8px;
+  border-bottom: 1px solid #0002;
+}
+
+.file-toolbar button,
+.inline-form button,
+.inline-form input,
+.inline-form select {
+  padding: 4px 8px;
+  border: 1px solid #0003;
+  border-radius: 6px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+
+.file-toolbar button,
+.inline-form button {
+  cursor: pointer;
+}
+
+.inline-form button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px 8px;
+}
+
+.inline-form input,
+.inline-form select {
+  width: 100%;
+}
+
+.entry-actions {
+  padding: 3px 7px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: #666;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.entry:hover .entry-actions,
+.entry-actions:focus-visible,
+.entry-actions[aria-expanded="true"] {
+  opacity: 1;
+}
+
+.entry-menu {
+  display: flex;
+  flex-direction: column;
+  margin: 2px 8px 4px;
+  padding: 4px;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 0 0 1px #0002;
+}
+
+.entry-menu button {
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.entry-menu button:hover {
+  background: #e0dfff;
+}
+
 .save-status {
   position: absolute;
   bottom: 16px;

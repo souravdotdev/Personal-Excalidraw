@@ -25,6 +25,22 @@ export async function openDrawing(page: Page, path: string) {
   await expect(page.locator("canvas.excalidraw__canvas.interactive")).toBeVisible();
 }
 
+/** Picks an item from the actions menu of a drawing or folder. */
+export async function chooseAction(page: Page, path: string, action: "New drawing" | "New folder" | "Rename" | "Move") {
+  const name = path.split("/").pop()!.replace(/\.excalidraw$/, "");
+  await sidebar(page)
+    .locator(`[data-path="${path}"] > .entry`)
+    .getByRole("button", { name: `Actions for ${name}` })
+    .click();
+  await sidebar(page).getByRole("menuitem", { name: action }).click();
+}
+
+/**
+ * Clicks an empty spot on the canvas, so keyboard shortcuts reach the editor
+ * again after the sidebar was used.
+ */
+export const focusEditor = (page: Page) => page.mouse.click(1100, 700);
+
 /**
  * Draws a rectangle with the mouse, like a user. The default position is clear
  * of the sidebar and of the editor's properties panel.
