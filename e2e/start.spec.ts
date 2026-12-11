@@ -1,23 +1,48 @@
-import { readdir } from "node:fs/promises";
+import { readdir, realpath } from "node:fs/promises";
 import { drawingWith } from "./api";
-import { expect, test } from "./launcher";
+import { docker } from "./docker";
+import { expect, test, type Launcher, type Run } from "./launcher";
 
 // Each start builds and runs a container.
 test.setTimeout(180_000);
+
+async function succeeds(starting: Promise<Run>) {
+  const run = await starting;
+  expect(run.code, run.output).toBe(0);
+  return run;
+}
+
+/** The app can only see `folder`: a drawing made in the app lands there. */
+async function expectDrawingsIn(launcher: Launcher, folder: string, name = "New.excalidraw") {
+  const created = await fetch(`${launcher.url}/api/drawing?path=${name}`, {
+    method: "POST",
+    body: drawingWith("box"),
+  });
+  expect(created.status).toBe(201);
+  expect(await readdir(folder)).toContain(name);
+  const mounts = JSON.parse(await docker("inspect", "--format", "{{json .Mounts}}", launcher.container));
+  expect(mounts).toHaveLength(1);
+}
 
 test("the first run asks for a folder, starts the app and opens the browser", async ({ launcher }) => {
   const drawings = await launcher.folder("Drawings");
   await launcher.willChoose(drawings);
 
-  const run = await launcher.start();
+  await succeeds(launcher.start());
 
-  expect(run.code, run.output).toBe(0);
   expect(await launcher.dialogs()).toBe(1);
   expect(await launcher.opened()).toEqual([`ready ${launcher.url}`]);
-  const created = await fetch(`${launcher.url}/api/drawing?path=New.excalidraw`, {
-    method: "POST",
-    body: drawingWith("box"),
-  });
-  expect(created.status).toBe(201);
-  expect(await readdir(drawings)).toContain("New.excalidraw");
+  await expectDrawingsIn(launcher, drawings);
+});
+
+test("later runs reuse the chosen folder", async ({ launcher }) => {
+  const drawings = await launcher.folder("Drawings");
+  await launcher.willChoose(drawings);
+  await succeeds(launcher.start());
+
+  await launcher.willChoose(null);
+  await succeeds(launcher.start());
+
+  expect(await launcher.dialogs()).toBe(1);
+  await expectDrawingsIn(launcher, drawings);
 });
