@@ -1,21 +1,11 @@
 // The open drawing has changes that can't be saved. The user isn't stuck with it.
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { drawingWith } from "./api";
 import { drawRectangle, entry, expectOpen, openApp, openDrawing, saveStatus, sidebar } from "./editor";
 import { DEFAULT_DRAWING, expect, test, type App } from "./fixtures";
-
-/** Makes every save fail by putting a file where the staging directory goes. */
-async function breakSaving(app: App) {
-  const staging = join(app.dir, ".excalidraw-app", "tmp");
-  await rm(staging, { recursive: true, force: true });
-  await writeFile(staging, "").catch(async () => {
-    const { mkdir } = await import("node:fs/promises");
-    await mkdir(join(app.dir, ".excalidraw-app"), { recursive: true });
-    await writeFile(staging, "");
-  });
-}
+import { breakSaving } from "./saving-failure";
 
 const OTHER = "Other.excalidraw";
 

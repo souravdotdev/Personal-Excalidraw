@@ -1,17 +1,8 @@
-import { rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
 import { drawRectangle, openApp, saveStatus } from "./editor";
 import { expect, test, type App } from "./fixtures";
+import { breakSaving } from "./saving-failure";
 
 const elementCount = async (app: App) => (await app.drawing())?.elements.length;
-
-/** Makes every save fail by putting a file where the staging directory goes. */
-async function breakSaving(app: App) {
-  const staging = join(app.dir, ".excalidraw-app", "tmp");
-  await rm(staging, { recursive: true, force: true });
-  await writeFile(staging, "");
-  return () => rm(staging);
-}
 
 test("the indicator shows whether the drawing is saved", async ({ page, app }) => {
   await openApp(page, app);
