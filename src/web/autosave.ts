@@ -27,6 +27,8 @@ export function createAutosave(
   let lastError: unknown;
   /** No save may start for now. */
   let held = false;
+  /** There is no file to save to, until `resume`. */
+  let suspended = false;
 
   function schedule() {
     clearTimeout(idle);
@@ -44,7 +46,7 @@ export function createAutosave(
   function run() {
     clearTimers();
     // A save in progress picks this up when it finishes.
-    if (held || saving || !pending) return;
+    if (held || suspended || saving || !pending) return;
     pending = false;
     saving = save().then(
       () => {
@@ -73,13 +75,14 @@ export function createAutosave(
     hasUnsaved: () => pending || saving !== undefined,
     changed() {
       pending = true;
-      if (failures > 0) return;
+      if (suspended || failures > 0) return;
       onStatus("saving");
       schedule();
     },
     /** Saves now. Resolves once every change is on disk; rejects if a save fails. */
     async flush() {
       while (pending || saving) {
+        if (suspended && !saving) throw new Error("There is no file to save to");
         run();
         await saving;
         if (failures > 0) throw lastError;
@@ -98,6 +101,17 @@ export function createAutosave(
         held = false;
         run();
       }
+    },
+    /** Stops saving until `resume`. Changes made meanwhile are kept. */
+    suspend() {
+      suspended = true;
+      clearTimers();
+    },
+    resume() {
+      suspended = false;
+      failures = 0;
+      onStatus(pending ? "saving" : "saved");
+      run();
     },
     /** Stops all timers, for good. */
     stop() {

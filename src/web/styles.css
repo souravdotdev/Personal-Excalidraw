@@ -368,3 +368,38 @@ body {
   padding: 0 24px;
   text-align: center;
 }
+
+.notice {
+  position: absolute;
+  bottom: 52px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: 80%;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #fff3bf;
+  box-shadow: 0 0 0 1px #0002;
+  color: #1b1b1f;
+  font-size: 13px;
+}
+
+.notice-top {
+  top: 72px;
+  bottom: auto;
+}
+
+.notice button {
+  flex: none;
+  padding: 4px 10px;
+  border: 1px solid #0003;
+  border-radius: 6px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}

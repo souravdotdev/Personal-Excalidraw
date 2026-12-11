@@ -2,12 +2,13 @@ import { Excalidraw, serializeAsJSON, useHandleLibrary } from "@excalidraw/excal
 import type { ImportedDataState } from "@excalidraw/excalidraw/data/types";
 import type { ExcalidrawImperativeAPI, ExcalidrawProps } from "@excalidraw/excalidraw/types";
 import { useEffect, useImperativeHandle, useState, type Ref } from "react";
-import { saveDrawing } from "./api";
+import { ApiError, createDrawing, ensureFolder, saveDrawing } from "./api";
 import { createAutosave } from "./autosave";
 import { IconSidebar, IconSidebarTrigger } from "./IconSidebar";
 import { library } from "./library";
 import { LocalMainMenu, localOnlyProps } from "./localOnly";
-import { drawingName } from "./paths";
+import { drawingName, parentOf } from "./paths";
+import { RemovedNotice } from "./RemovedNotice";
 import { SaveIndicator, type SaveState } from "./SaveIndicator";
 
 export interface OpenDrawing {
@@ -41,6 +42,10 @@ function fingerprint(...[elements, appState, files]: Scene): string {
 
 /** What the rest of the app can ask of the open editor. */
 export interface EditorHandle {
+  /** Content hash of the file as last loaded or saved. */
+  hash(): string;
+  /** True until every change is on disk. */
+  hasUnsaved(): boolean;
   /** Resolves once every change is on disk; rejects if it can't be saved. */
   flush(): Promise<void>;
   /**
@@ -48,20 +53,52 @@ export interface EditorHandle {
    * saving waits meanwhile and continues there.
    */
   relocate(move: () => Promise<string>): Promise<void>;
+  /** Says whether the file is missing. While it is, nothing is saved. */
+  setRemoved(removed: boolean): void;
+  /** Writes the drawing back to where its removed file was. */
+  saveAgain(): Promise<void>;
 }
 
 /** Tracks one open drawing and writes it back to its file. */
-function createSession(drawing: OpenDrawing, onSaveState: (state: SaveState) => void) {
+function createSession(
+  drawing: OpenDrawing,
+  onSaveState: (state: SaveState) => void,
+  onRemoved: (removed: boolean) => void,
+) {
   let path = drawing.path;
   let hash = drawing.hash;
   let scene: Scene;
   let seen: string | undefined;
+  let removed = false;
+
+  const content = () => serializeAsJSON(...toFile(scene));
 
   const autosave = createAutosave(async () => {
-    ({ hash } = await saveDrawing(path, serializeAsJSON(...toFile(scene)), hash));
+    try {
+      ({ hash } = await saveDrawing(path, content(), hash));
+    } catch (error) {
+      if (error instanceof ApiError && error.code === "not-found") setRemoved(true);
+      throw error;
+    }
   }, (status, error) => onSaveState({ status, error }));
 
+  function setRemoved(next: boolean) {
+    if (next === removed) return;
+    removed = next;
+    onRemoved(next);
+    if (next) autosave.suspend();
+    else autosave.resume();
+  }
+
   return {
+    setRemoved,
+    async saveAgain() {
+      await ensureFolder(parentOf(path));
+      // Fails rather than overwrite, if a file has turned up there meanwhile.
+      ({ hash } = await createDrawing(path, content()));
+      setRemoved(false);
+    },
+    hash: () => hash,
     hasUnsaved: autosave.hasUnsaved,
     flush: autosave.flush,
     stop: autosave.stop,
@@ -80,12 +117,26 @@ function createSession(drawing: OpenDrawing, onSaveState: (state: SaveState) => 
   };
 }
 
+/**
+ * No "Open" in the menu and no Cmd+O: it would load a file over this drawing.
+ * Files come in by being dragged in, as new drawings.
+ */
+const UI_OPTIONS = { canvasActions: { loadScene: false } };
+
 const toFile = ([elements, appState, files]: Scene) => [elements, appState, files, "local"] as const;
 
+interface Props {
+  drawing: OpenDrawing;
+  /** The user asked for the removed file to be written again. */
+  onSaveAgain: () => Promise<void>;
+  ref?: Ref<EditorHandle>;
+}
+
 /** Edits one drawing. Give it a new `key` to open another. */
-export function Editor({ drawing, ref }: { drawing: OpenDrawing; ref?: Ref<EditorHandle> }) {
+export function Editor({ drawing, onSaveAgain, ref }: Props) {
   const [saveState, setSaveState] = useState<SaveState>({ status: "saved" });
-  const [session] = useState(() => createSession(drawing, setSaveState));
+  const [removed, setRemoved] = useState(false);
+  const [session] = useState(() => createSession(drawing, setSaveState, setRemoved));
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null);
   const name = drawingName(drawing.path);
 
@@ -106,6 +157,7 @@ export function Editor({ drawing, ref }: { drawing: OpenDrawing; ref?: Ref<Edito
       <Excalidraw
         {...localOnlyProps}
         autoFocus
+        UIOptions={UI_OPTIONS}
         initialData={drawing.data}
         name={name}
         onChange={session.onChange}
@@ -115,7 +167,8 @@ export function Editor({ drawing, ref }: { drawing: OpenDrawing; ref?: Ref<Edito
         <LocalMainMenu />
         <IconSidebar api={api} />
       </Excalidraw>
-      <SaveIndicator state={saveState} />
+      {removed && <RemovedNotice name={name} onSaveAgain={onSaveAgain} />}
+      <SaveIndicator state={saveState} removed={removed} />
     </>
   );
 }

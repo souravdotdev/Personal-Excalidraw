@@ -9,14 +9,22 @@ import {
   move,
   moveToTrash,
   readDrawing,
+  readHash,
   readTree,
   restoreFromTrash,
 } from "./api";
 import type { EditorHandle, OpenDrawing } from "./Editor";
+import { toDrawing } from "./fileDrop";
 import { drawingName, fileName, flatten, isWithin, join, parentOf } from "./paths";
 
 /** Opened when there is nothing else to open. */
 const DEFAULT_DRAWING = "Untitled.excalidraw";
+
+/**
+ * How often the drawings folder is checked for changes made outside the app.
+ * Polled, because file events through Docker on macOS are unreliable.
+ */
+const POLL_MS = 2000;
 
 /** Where the browser remembers the open drawing, to return to it on reload. */
 const REMEMBERED = "open-drawing";
@@ -40,6 +48,10 @@ export interface Actions {
   rename(node: TreeNode, name: string): Promise<void>;
   /** Moves a drawing or folder into `folder`. */
   moveInto(path: string, folder: string): Promise<void>;
+  /** Writes the open drawing again after its file was removed. */
+  saveAgain(): Promise<void>;
+  /** Adds each file as a new drawing next to the open one, and opens the last. */
+  importFiles(files: File[]): Promise<void>;
   /** Sends a drawing or folder to the trash. If the open drawing goes too, another is opened. */
   moveToTrash(path: string): Promise<void>;
   /** Puts an item from the trash back, and returns where it ended up. */
@@ -56,6 +68,23 @@ function checkName(typed: string): string {
 }
 
 const emptyDrawing = () => serializeAsJSON([], {}, {}, "local");
+
+/** Creates a drawing called `name`, or "name 2" and so on if that is taken. */
+async function createUnderFreeName(folder: string, name: string, content: string): Promise<string> {
+  for (let number = 1; ; number++) {
+    const path = join(folder, (number === 1 ? name : `${name} ${number}`) + DRAWING_EXTENSION);
+    try {
+      await createDrawing(path, content);
+      return path;
+    } catch (error) {
+      if (!(error instanceof ApiError && error.code === "exists")) throw error;
+    }
+  }
+}
+
+/** What to call the drawing made from a file: "Plan.excalidraw.png" gives "Plan". */
+const nameFor = (file: File) =>
+  file.name.replace(/(\.excalidraw)?(\.(png|svg|json))?$/i, "").replace(/^[.\s]+/, "") || "Imported";
 
 let openings = 0;
 
@@ -99,7 +128,11 @@ export function useWorkspace() {
     if (path) localStorage.setItem(REMEMBERED, path);
   }
 
-  const refresh = async () => setTree(await readTree());
+  async function refresh() {
+    const next = await readTree();
+    // Usually nothing has changed, and then nothing needs to be drawn again.
+    setTree((last) => (JSON.stringify(last) === JSON.stringify(next) ? last : next));
+  }
 
   /** Runs actions one at a time, so that two quick clicks can't interleave. */
   function inTurn<T>(action: () => Promise<T>): Promise<T> {
@@ -169,6 +202,58 @@ export function useWorkspace() {
     }).catch((error: Error) => show({ status: "error", message: error.message }));
   }, []);
 
+  /** Brings what is shown in line with the file, in case it changed outside the app. */
+  async function followFile() {
+    const view = current.current;
+    if (view.status === "error" && view.path) {
+      const next = await load(view.path);
+      if (next.status === "open") show(next);
+      return;
+    }
+    const open = editor.current;
+    if (view.status !== "open" || !open) return;
+
+    let onDisk: string | undefined;
+    try {
+      onDisk = await readHash(view.drawing.path);
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error;
+      if (error.status === 404) return open.setRemoved(true);
+      // 422: there is a file, but not one that can be loaded.
+      if (error.status !== 422) throw error;
+    }
+    open.setRemoved(false);
+
+    // Unsaved changes are never replaced: saving them finds the file changed.
+    const differs = (hash: string) => hash !== open.hash() && !open.hasUnsaved();
+    if (onDisk === undefined || !differs(onDisk)) return;
+    const next = await load(view.drawing.path);
+    // Asked again: something may have been drawn or saved while it loaded.
+    if (next.status === "open" && differs(next.drawing.hash)) show(next);
+  }
+
+  useEffect(() => {
+    let timer: number;
+    let stopped = false;
+    function poll() {
+      // In turn, so it never sees an action of our own half done.
+      inTurn(async () => {
+        await refresh();
+        await followFile();
+      })
+        // The server may be restarting; the next poll tries again.
+        .catch(() => {})
+        .finally(() => {
+          if (!stopped) timer = window.setTimeout(poll, POLL_MS);
+        });
+    }
+    timer = window.setTimeout(poll, POLL_MS);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, []);
+
   /** Runs an action in turn, then shows what is on disk now, even if it failed. */
   const andRefresh = <T,>(action: () => Promise<T>) => inTurn(() => action().finally(refresh));
 
@@ -187,6 +272,22 @@ export function useWorkspace() {
         await relocate(node.path, join(parentOf(node.path), checkName(name) + extension));
       }),
     moveInto: (path, folder) => andRefresh(() => relocate(path, join(folder, fileName(path)))),
+    saveAgain: () => andRefresh(async () => editor.current?.saveAgain()),
+    importFiles: (files) =>
+      andRefresh(async () => {
+        const folder = parentOf(pathOf(current.current) ?? "");
+        const failures: string[] = [];
+        let imported: string | undefined;
+        for (const file of files) {
+          try {
+            imported = await createUnderFreeName(folder, nameFor(file), await toDrawing(file));
+          } catch (error) {
+            failures.push(`Couldn't import ${file.name}. ${(error as Error).message}`);
+          }
+        }
+        if (imported) await switchTo(imported);
+        if (failures.length > 0) throw new Error(failures.join(" "));
+      }),
     moveToTrash: (path) => andRefresh(() => trash(path)),
     restore: (id) => andRefresh(() => restoreFromTrash(id)),
   };

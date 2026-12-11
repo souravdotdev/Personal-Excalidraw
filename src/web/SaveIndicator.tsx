@@ -15,10 +15,15 @@ function label({ status, error }: SaveState): string {
   return "Failed to save. Retrying…";
 }
 
-export function SaveIndicator({ state }: { state: SaveState }) {
+export function SaveIndicator({ state, removed }: { state: SaveState; removed: boolean }) {
   return (
-    <div className="save-status" data-testid="save-status" data-status={state.status} role="status">
-      {label(state)}
+    <div
+      className="save-status"
+      data-testid="save-status"
+      data-status={removed ? "failed" : state.status}
+      role="status"
+    >
+      {removed ? "Not saved: the file was removed" : label(state)}
     </div>
   );
 }
