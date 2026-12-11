@@ -14,6 +14,8 @@ export interface App {
   url: string;
   /** The temporary drawings folder mounted into it. */
   dir: string;
+  /** Name of the container, for `docker exec`. */
+  container: string;
   read(path?: string): Promise<string>;
   /** Parsed drawing file, or null while it doesn't exist. */
   drawing(path?: string): Promise<{ elements: any[]; files: Record<string, any>; appState: any } | null>;
@@ -64,6 +66,7 @@ export const test = base.extend<{ app: App }>({
       await use({
         url,
         dir,
+        container,
         read,
         async drawing(path) {
           try {
