@@ -93,6 +93,22 @@ test("asks again when the remembered folder is gone", async ({ launcher }) => {
   await expectDrawingsIn(launcher, replacement);
 });
 
+for (const name of ["Sam's drawings", `Sam's "best" $HOME \${x} #1 drawings`]) {
+  test(`works with a folder called ${name}`, async ({ launcher }) => {
+    const drawings = await launcher.folder(name);
+    await launcher.willChoose(drawings);
+    await succeeds(launcher.start());
+    await expectDrawingsIn(launcher, drawings, "First.excalidraw");
+
+    // The remembered path reads back exactly, both here and in Docker Compose.
+    await succeeds(launcher.start());
+    expect(await launcher.dialogs()).toBe(1);
+    await expectDrawingsIn(launcher, drawings, "Second.excalidraw");
+    await launcher.compose("down");
+    expect(await containers(launcher)).toBe("");
+  });
+}
+
 test("--choose-folder switches to a different folder, which is then remembered", async ({ launcher }) => {
   const first = await launcher.folder("First");
   const second = await launcher.folder("Second");

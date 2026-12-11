@@ -10,6 +10,7 @@ import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { test as base, expect } from "@playwright/test";
 import { docker } from "./docker";
 
@@ -60,6 +61,8 @@ export interface Launcher {
   /** What the user will pick in the next dialogs; null means they press Cancel. */
   willChoose(folder: string | null): Promise<void>;
   start(args?: string[], env?: Record<string, string>): Promise<Run>;
+  /** Runs `docker compose` in the project, as a user would by hand. */
+  compose(...args: string[]): Promise<void>;
   /** How many times the folder dialog has appeared. */
   dialogs(): Promise<number>;
   /** Each browser opening, as "ready <url>" or "not-ready <url>". */
@@ -146,6 +149,9 @@ export const test = base.extend<{ launcher: Launcher }>({
               },
             );
           });
+        },
+        async compose(...args) {
+          await promisify(execFile)("docker", ["compose", ...args], { cwd: project, env });
         },
         dialogs: async () => (await lines(join(stubs, "dialogs"))).length,
         opened: () => lines(join(stubs, "opened")),
