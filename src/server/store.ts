@@ -20,13 +20,20 @@ const hashOf = (content: string | Buffer) => createHash("sha256").update(content
 
 const isErrno = (error: unknown, code: string) => (error as NodeJS.ErrnoException).code === code;
 
+/**
+ * Strict about what the editor would otherwise drop silently: opening such a
+ * file and saving it would lose data.
+ */
 function isDrawing(content: string): boolean {
   try {
     const data = JSON.parse(content);
     return (
       data?.type === "excalidraw" &&
       Array.isArray(data.elements) &&
-      data.elements.every((element: unknown) => typeof element === "object" && element !== null)
+      data.elements.every(
+        (element: { id?: unknown; type?: unknown } | null) =>
+          typeof element?.id === "string" && typeof element.type === "string",
+      )
     );
   } catch {
     return false;
