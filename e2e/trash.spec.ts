@@ -1,6 +1,15 @@
 import { mkdir, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { drawingWith, getTrash, getTree, restore, sendToTrash, trashed } from "./api";
+import {
+  deleteFromTrash,
+  drawingWith,
+  emptyTrash,
+  getTrash,
+  getTree,
+  restore,
+  sendToTrash,
+  trashed,
+} from "./api";
 import { expect, test, type App } from "./fixtures";
 
 /** What the user can see in a folder on disk. */
@@ -139,4 +148,51 @@ test("restoring something that isn't in the trash fails", async ({ app }) => {
   expect((await restore(app, id)).status).toBe(404);
   expect((await restore(app, "..")).status).toBe(404);
   expect(await app.read("a.excalidraw")).toBe(drawingWith("a"));
+});
+
+/** The ids with anything at all left on disk. */
+const onDisk = (app: App) => readdir(join(app.dir, ".excalidraw-app/trash"));
+
+test("one item can be deleted for good, leaving the others", async ({ app }) => {
+  await app.write("Work/a.excalidraw", drawingWith("a"));
+  await app.write("b.excalidraw", drawingWith("b"));
+  const folder = await trashed(app, "Work");
+  const drawing = await trashed(app, "b.excalidraw");
+
+  expect((await deleteFromTrash(app, folder)).status).toBe(200);
+
+  expect(await getTrash(app)).toMatchObject([{ id: drawing }]);
+  expect(await onDisk(app)).toEqual([drawing]);
+  expect((await deleteFromTrash(app, folder)).status).toBe(404);
+});
+
+test("the trash can be emptied", async ({ app }) => {
+  await app.write("Work/a.excalidraw", drawingWith("a"));
+  await app.write("b.excalidraw", drawingWith("b"));
+  await app.write("kept.excalidraw", drawingWith("kept"));
+  await trashed(app, "Work");
+  await trashed(app, "b.excalidraw");
+
+  expect((await emptyTrash(app)).status).toBe(200);
+
+  expect(await getTrash(app)).toEqual([]);
+  expect(await onDisk(app)).toEqual([]);
+  expect(await list(app)).toEqual(["kept.excalidraw"]);
+});
+
+test("an empty trash can be emptied", async ({ app }) => {
+  expect((await emptyTrash(app)).status).toBe(200);
+});
+
+test("nothing is removed for being old, and newer items are listed first", async ({ app }) => {
+  const meta = { originalPath: "old.excalidraw", kind: "drawing", reason: "deleted", trashedAt: "2001-01-01T00:00:00.000Z" };
+  await app.write(".excalidraw-app/trash/ancient/meta.json", JSON.stringify(meta));
+  await app.write(".excalidraw-app/trash/ancient/payload/old.excalidraw", drawingWith("old"));
+  await app.write("new.excalidraw", drawingWith("new"));
+
+  await trashed(app, "new.excalidraw");
+
+  expect(await getTrash(app)).toMatchObject([{ originalPath: "new.excalidraw" }, { id: "ancient", ...meta }]);
+  expect((await restore(app, "ancient")).status).toBe(200);
+  expect(await app.read("old.excalidraw")).toBe(drawingWith("old"));
 });

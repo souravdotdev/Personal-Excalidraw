@@ -58,6 +58,11 @@ export async function trashed(app: App, path: string): Promise<string> {
 export const restore = (app: App, id: string) =>
   fetch(`${app.url}/api/trash/${id}/restore`, { method: "POST" });
 
+export const deleteFromTrash = (app: App, id: string) =>
+  fetch(`${app.url}/api/trash/${id}`, { method: "DELETE" });
+
+export const emptyTrash = (app: App) => fetch(`${app.url}/api/trash`, { method: "DELETE" });
+
 export async function etagOf(app: App, path = DEFAULT_DRAWING): Promise<string> {
   return (await getDrawing(app, path)).headers.get("ETag")!;
 }

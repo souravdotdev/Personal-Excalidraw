@@ -11,6 +11,8 @@
  * GET  /api/trash            { entries: TrashEntry[] }, newest first
  * POST /api/trash?path=…     send a drawing or folder to the trash: TrashEntry
  * POST /api/trash/:id/restore  put it back; never overwrites: { path }
+ * DELETE /api/trash/:id      remove one item for good
+ * DELETE /api/trash          empty the trash
  *
  * Paths are relative to the drawings folder and use "/".
  */

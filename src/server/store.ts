@@ -226,6 +226,12 @@ export function createStore(root: string) {
     }
   }
 
+  async function findInTrash(id: string) {
+    const found = await trash.get(id);
+    if (!found) throw new StoreError("not-found", "That isn't in the trash any more");
+    return found;
+  }
+
   /** Writes the content to a staging file and flushes it to disk. */
   async function stage(content: string): Promise<string> {
     const dir = join(root, APP_DIR, "tmp");
@@ -366,9 +372,7 @@ export function createStore(root: string) {
      */
     async restore(id: string): Promise<{ path: string }> {
       return serialised(async () => {
-        const found = await trash.get(id);
-        if (!found) throw new StoreError("not-found", "That isn't in the trash any more");
-        const { entry, payload } = found;
+        const { entry, payload } = await findInTrash(id);
 
         const slash = entry.originalPath.lastIndexOf("/");
         const parent = entry.originalPath.slice(0, Math.max(slash, 0));
@@ -391,6 +395,21 @@ export function createStore(root: string) {
           await trash.remove(id);
           return { path: parent ? `${parent}/${candidate}` : candidate };
         }
+      });
+    },
+
+    /** Removes one item in the trash for good. */
+    async deleteFromTrash(id: string): Promise<void> {
+      return serialised(async () => {
+        await findInTrash(id);
+        await trash.remove(id);
+      });
+    },
+
+    /** Removes everything listed in the trash for good. */
+    async emptyTrash(): Promise<void> {
+      return serialised(async () => {
+        for (const { id } of await trash.list()) await trash.remove(id);
       });
     },
 
