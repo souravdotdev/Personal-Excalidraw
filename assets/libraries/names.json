@@ -51,7 +51,7 @@
     { "name": "avatar", "library": "gabrielamacakova--basic-ux-wireframing-elements", "item": 3, "aliases": ["profile photo"] },
     { "name": "upload area", "library": "gabrielamacakova--basic-ux-wireframing-elements", "item": 45, "aliases": ["upload image", "dropzone"] },
     { "name": "video player", "library": "gabrielamacakova--basic-ux-wireframing-elements", "item": 55 },
-    { "name": "browser frame", "library": "dhaval_godwani--webpage-frames", "item": 1, "omit": [22, 23, 24, 25, 26], "aliases": ["browser window"] },
+    { "name": "browser frame", "library": "dhaval_godwani--webpage-frames", "item": 1, "omit": [22, 23, 24, 25, 26], "aliases": ["browser", "browser window"] },
     { "name": "web page layout", "library": "dhaval_godwani--webpage-frames", "item": 1, "omit": [26], "aliases": ["browser page"] },
     { "name": "phone frame", "library": "franky47--apple-devices-frames", "item": 0, "omit": [4], "aliases": ["iphone", "mobile frame"] },
     { "name": "small phone frame", "library": "franky47--apple-devices-frames", "item": 3, "omit": [5], "aliases": ["iphone se"] },

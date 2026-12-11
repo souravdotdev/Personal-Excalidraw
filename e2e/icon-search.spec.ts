@@ -29,6 +29,8 @@ test("icons can be browsed by category, a page at a time", async ({ app }) => {
   expect(await response.json()).toEqual([
     { id: "tech", label: "Tech logos" },
     { id: "gcp", label: "Google Cloud" },
+    { id: "aws", label: "AWS" },
+    { id: "azure", label: "Azure" },
     { id: "system-design", label: "System design" },
     { id: "wireframe", label: "Wireframe" },
   ]);

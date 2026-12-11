@@ -85,6 +85,32 @@ port, run `claude mcp remove --scope user excalidraw` and add it again.
 Then ask either one something like "What drawings do I have?" or "Explain my
 auth flow diagram".
 
+## AWS and Azure icons
+
+These two sets are not part of this repository. The build downloads them from the
+official [AWS](https://aws.amazon.com/architecture/icons/) and
+[Azure](https://learn.microsoft.com/en-us/azure/architecture/icons/) pages and
+checks each archive against a known checksum.
+
+By building the app you accept their terms, which belong to Amazon and Microsoft:
+
+- AWS allows customers and partners to use its icons to create architecture
+  diagrams, and in materials such as whitepapers, presentations and posters.
+- Microsoft permits the Azure icons in architectural diagrams, training
+  materials and documentation only, and reserves all other rights. Don't crop,
+  flip, rotate or reshape them, or use them to represent your own product.
+
+**Don't push the built image to a registry** or otherwise share it: that would
+redistribute the icons.
+
+If a download fails, the build prints a warning and the app works without that
+set. The result is cached, so to try again run:
+
+```sh
+docker compose build --no-cache
+./start.sh
+```
+
 ## Development
 
 ```sh
@@ -93,5 +119,6 @@ npx playwright install --only-shell chromium   # once
 npm test                                       # typecheck and end-to-end tests
 ```
 
-The tests need Docker. They use their own containers, ports and temporary
-folders, so they don't touch your drawings.
+The tests need Docker, and an internet connection to download the AWS and Azure
+icons. They use their own containers, ports and temporary folders, so they don't
+touch your drawings.

@@ -13,7 +13,12 @@ test("the app finds and serves icons in a container with no network", async () =
   try {
     await expect.poll(() => get("/api/health").catch(() => ""), { timeout: 20_000 }).toContain("ok");
 
-    for (const [query, id] of [["k8s", "logos:kubernetes"], ["gcs", "gcp:cloud-storage"]]) {
+    for (const [query, id] of [
+      ["k8s", "logos:kubernetes"],
+      ["gcs", "gcp:cloud-storage"],
+      ["aws lambda", "aws:aws-lambda"],
+      ["key vaults", "azure:key-vaults"],
+    ]) {
       expect(JSON.parse(await get(`/api/icons/search?q=${query}`)).icons.map((i: { id: string }) => i.id)).toContain(id);
       expect(await get(`/api/icons/svg?id=${id}`)).toMatch(/^<svg /);
     }
