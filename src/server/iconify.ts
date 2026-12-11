@@ -26,6 +26,7 @@ function iconifyIcon(id: string, collection: Collection | undefined): Icon {
   const { title, spdx } = collection?.license ?? {};
   return {
     id,
+    kind: "image",
     name: name.split(/[-_]+/).join(" "),
     set: collection?.name ?? prefix,
     category: "iconify",

@@ -84,6 +84,19 @@ app.post("/api/move", async (c) => {
   return c.json({});
 });
 
+app.get("/api/library", async (c) => {
+  const content = (await store.readLibrary()) ?? JSON.stringify({ type: "excalidrawlib", version: 2, libraryItems: [] });
+  return c.body(content, 200, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+  });
+});
+
+app.put("/api/library", async (c) => {
+  await store.saveLibrary(await c.req.text());
+  return c.json({});
+});
+
 app.get("/api/trash", async (c) => c.json({ entries: await store.listTrash() }));
 
 app.post("/api/trash", async (c) => c.json(await store.moveToTrash(pathOf(c)), 201));
@@ -123,6 +136,13 @@ app.get("/api/icons/svg", async (c) => {
     "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox",
     "X-Content-Type-Options": "nosniff",
   });
+});
+
+app.get("/api/icons/elements", async (c) => {
+  const id = c.req.query("id") ?? "";
+  const shape = await icons.shape(id);
+  if (shape === null) return c.json({ error: "not-found", message: `No shape called ${id}` }, 404);
+  return c.json(shape);
 });
 
 app.get("/api/icons/categories", async (c) => c.json(await icons.categories()));

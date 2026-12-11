@@ -33,6 +33,15 @@ Choosing a different folder doesn't move or delete anything in the old one.
 The chosen path is stored in `.env`, which git ignores. To use another port, add
 a line such as `APP_PORT=4000` to that file and run `./start.sh` again.
 
+## Shapes and your library
+
+The system design and wireframe shapes come from MIT-licensed community
+libraries. Their authors and the licence are listed in
+[assets/libraries/ATTRIBUTION.md](assets/libraries/ATTRIBUTION.md).
+
+Your own Excalidraw library is saved in your drawings folder, as
+`.excalidraw-app/library.excalidrawlib`.
+
 ## Connect Claude
 
 Claude Code and Claude Desktop can list your drawings and read what's in them,

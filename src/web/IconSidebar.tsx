@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { Icon, IconCategory, IconSearchResult } from "../shared/protocol";
 import { ApiError, iconUrl, readIconCategories, searchIcons } from "./api";
 import { insertIcon } from "./insertIcon";
+import { insertShape, shapeThumbnail } from "./insertShape";
 
 const NAME = "icons";
 /** Milliseconds. */
@@ -53,6 +54,14 @@ function useIconSearch(query: string, category: string) {
   return { results, failed, showMore };
 }
 
+function ShapeThumbnail({ id }: { id: string }) {
+  const [src, setSrc] = useState<string>();
+  useEffect(() => {
+    shapeThumbnail(id).then(setSrc, () => {});
+  }, [id]);
+  return src && <img src={src} alt="" />;
+}
+
 function IconBrowser({ api }: { api: ExcalidrawImperativeAPI }) {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
@@ -64,7 +73,7 @@ function IconBrowser({ api }: { api: ExcalidrawImperativeAPI }) {
   }, []);
 
   const insert = (icon: Icon) =>
-    insertIcon(api, icon.id).catch((error) => {
+    (icon.kind === "elements" ? insertShape : insertIcon)(api, icon.id).catch((error) => {
       const reason = error instanceof ApiError && error.code === "unreachable" ? ` ${error.message}` : "";
       api.setToast({ message: `Couldn't add ${icon.name}.${reason}` });
     });
@@ -116,7 +125,11 @@ function IconBrowser({ api }: { api: ExcalidrawImperativeAPI }) {
                 aria-label={`Insert ${icon.name} (${source})`}
                 onClick={() => insert(icon)}
               >
-                <img src={iconUrl(icon.id)} alt="" loading="lazy" />
+                {icon.kind === "elements" ? (
+                  <ShapeThumbnail id={icon.id} />
+                ) : (
+                  <img src={iconUrl(icon.id)} alt="" loading="lazy" />
+                )}
                 {icon.iconify && <span className="icons-licence">{icon.iconify.licence}</span>}
               </button>
             );

@@ -1,14 +1,6 @@
-import type { Page } from "@playwright/test";
 import { openApp, saveStatus } from "./editor";
 import { expect, test, type App } from "./fixtures";
-
-const searchBox = (page: Page) => page.getByRole("searchbox", { name: "Search icons" });
-const insertButton = (page: Page, name: string) => page.getByRole("button", { name: `Insert ${name}`, exact: true });
-
-async function openIcons(page: Page) {
-  await page.getByTitle("Icons", { exact: true }).click();
-  await expect(searchBox(page)).toBeVisible();
-}
+import { insertButton, openIcons, searchBox } from "./icons";
 
 const images = async (app: App) => (await app.drawing())?.elements.filter((e) => e.type === "image" && !e.isDeleted) ?? [];
 

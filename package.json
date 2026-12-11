@@ -8,7 +8,7 @@
   },
   "scripts": {
     "build": "npm run build:web && npm run build:server && npm run build:icons",
-    "build:icons": "node scripts/build-icons.mjs",
+    "build:icons": "node scripts/build-icons.mjs && node scripts/build-shapes.mjs",
     "build:web": "vite build",
     "build:server": "esbuild src/server/index.ts src/server/mcp-stdio.ts --bundle --platform=node --target=node24 --format=esm --outdir=dist --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\"",
     "typecheck": "tsc --noEmit",

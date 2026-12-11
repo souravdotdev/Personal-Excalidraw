@@ -12,6 +12,7 @@ test("when nothing built in matches, Iconify's icons are offered with their lice
   expect(icons).toEqual([
     {
       id: "mdi:narwhal",
+      kind: "image",
       name: "narwhal",
       set: "Material Design Icons",
       category: "iconify",
@@ -19,6 +20,7 @@ test("when nothing built in matches, Iconify's icons are offered with their lice
     },
     {
       id: "game-icons:narwhal",
+      kind: "image",
       name: "narwhal",
       set: "Game Icons",
       category: "iconify",
@@ -36,6 +38,9 @@ test("Iconify is left alone when something built in matches, or when only browsi
   // A chosen category holds built-in icons only.
   await searchIcons(app, { q: "narwhal", category: "gcp" });
   await fetch(`${app.url}/api/icons/svg?id=logos:kubernetes`);
+  // A built-in shape: found by search, but not something with an SVG file.
+  await searchIcons(app, { q: "load balancer" });
+  expect((await getIcon(app, "system-design:load-balancer")).status).toBe(404);
 
   expect(iconify.requests).toEqual([]);
 });
@@ -137,6 +142,7 @@ test("a kept icon is saved in the drawings folder and found again with Iconify o
     icons: [
       {
         id: "mdi:narwhal",
+        kind: "image",
         name: "narwhal",
         set: "Material Design Icons",
         category: "iconify",
