@@ -4,6 +4,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund && npm cache clean --force
 COPY tsconfig.json vite.config.ts ./
 COPY scripts ./scripts
+COPY assets ./assets
 COPY src ./src
 RUN npm run build
 
