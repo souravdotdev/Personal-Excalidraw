@@ -1,6 +1,7 @@
 import { drawingWith, getTrash } from "./api";
 import { chooseAction, drawRectangle, entry, expectOpen, focusEditor, openApp, sidebar } from "./editor";
 import { DEFAULT_DRAWING, expect, test, type App } from "./fixtures";
+import { breakSaving } from "./saving-failure";
 
 const elementCount = async (app: App, path: string) => (await app.drawing(path))?.elements.length;
 const trashedPaths = async (app: App) => (await getTrash(app)).map((e: any) => e.originalPath);
@@ -82,7 +83,7 @@ test("a damaged drawing can be sent to the trash", async ({ page, app }) => {
 test("a drawing whose changes can't be saved isn't trashed", async ({ page, app }) => {
   await app.write(DEFAULT_DRAWING, drawingWith("a"));
   await openApp(page, app);
-  await app.write(DEFAULT_DRAWING, drawingWith("changed-elsewhere"));
+  await breakSaving(app);
   await drawRectangle(page);
 
   await chooseAction(page, DEFAULT_DRAWING, "Move to trash");

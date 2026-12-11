@@ -25,6 +25,7 @@
  *      that it works offline; does nothing for a built-in one
  * POST /mcp                  MCP over HTTP, for Claude Code
  * POST /api/tool/:name       run one of Claude's tools; the body is its arguments
+ * WS   /ws                     the tab bridge: ServerMessage and TabMessage, as JSON
  *
  * Paths are relative to the drawings folder and use "/".
  */
@@ -106,3 +107,33 @@ export interface IconSearchResult {
   /** Iconify should have been searched too, but couldn't be. */
   iconifyUnreachable?: boolean;
 }
+
+// The tab bridge. Each tab keeps a WebSocket open. One tab at a time is the
+// active one, the only one that edits: a tab sends "claim" to become it, and is
+// told "active" once the previous one has let go.
+
+export const BRIDGE_PATH = "/ws";
+
+/**
+ * What the server can ask of the active tab. To add one: describe it here,
+ * handle it in the web app's `connectBridge` handlers, and call
+ * `bridge.request` on the server.
+ */
+export interface TabRequests {
+  /** Save any unsaved changes and stop editing: another tab is taking over. */
+  release: { params: Record<string, never>; result: null };
+}
+
+export type TabRequestName = keyof TabRequests;
+
+export type ServerMessage =
+  | { type: "active" }
+  | {
+      [N in TabRequestName]: { type: "request"; id: number; name: N; params: TabRequests[N]["params"] };
+    }[TabRequestName];
+
+export type TabMessage =
+  | { type: "claim" }
+  /** The answer to the request with the same id. */
+  | { type: "response"; id: number; result: unknown }
+  | { type: "response"; id: number; error: string };

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { TrashEntry } from "../shared/protocol";
 import { deleteFromTrash, emptyTrash, readTrash } from "./api";
+import { ConfirmButton } from "./forms";
 import { drawingName, fileName, parentOf } from "./paths";
 import type { Actions } from "./workspace";
 
@@ -14,28 +15,6 @@ function describe({ kind, originalPath, reason }: TrashEntry) {
 }
 
 const when = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
-
-/** A button that asks again before doing something that can't be undone. */
-function ConfirmButton(props: { label: string; confirmLabel: string; onConfirm: () => void }) {
-  const [asking, setAsking] = useState(false);
-  if (!asking) return <button onClick={() => setAsking(true)}>{props.label}</button>;
-  return (
-    <>
-      <button
-        className="danger"
-        onClick={() => {
-          setAsking(false);
-          props.onConfirm();
-        }}
-      >
-        {props.confirmLabel}
-      </button>
-      <button autoFocus onClick={() => setAsking(false)}>
-        Cancel
-      </button>
-    </>
-  );
-}
 
 function TrashDialog({ actions, onClose }: { actions: Actions; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);

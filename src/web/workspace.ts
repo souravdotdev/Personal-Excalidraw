@@ -1,6 +1,7 @@
 // Which drawing is open, and what is in the drawings folder.
 import { loadFromBlob, serializeAsJSON } from "@excalidraw/excalidraw";
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { DRAWING_EXTENSION, type TreeNode } from "../shared/protocol";
 import {
   ApiError,
@@ -12,7 +13,9 @@ import {
   readHash,
   readTree,
   restoreFromTrash,
+  saveDrawing,
 } from "./api";
+import { connectBridge } from "./bridgeClient";
 import type { EditorHandle, OpenDrawing } from "./Editor";
 import { toDrawing } from "./fileDrop";
 import { drawingName, fileName, flatten, isWithin, join, parentOf } from "./paths";
@@ -35,6 +38,12 @@ export type View =
   | { status: "open"; key: number; drawing: OpenDrawing }
   | { status: "error"; path?: string; message: string };
 
+/** The drawing at `path` changed on disk, and the unsaved version was kept as `copy`. */
+export interface Conflict {
+  path: string;
+  copy: string;
+}
+
 export const pathOf = (view: View) =>
   view.status === "open" ? view.drawing.path : view.status === "error" ? view.path : undefined;
 
@@ -50,6 +59,8 @@ export interface Actions {
   moveInto(path: string, folder: string): Promise<void>;
   /** Writes the open drawing again after its file was removed. */
   saveAgain(): Promise<void>;
+  /** Throws away the open drawing's unsaved changes and shows what is on disk. */
+  discardChanges(): Promise<void>;
   /** Adds each file as a new drawing next to the open one, and opens the last. */
   importFiles(files: File[]): Promise<void>;
   /** Sends a drawing or folder to the trash. If the open drawing goes too, another is opened. */
@@ -70,12 +81,12 @@ function checkName(typed: string): string {
 const emptyDrawing = () => serializeAsJSON([], {}, {}, "local");
 
 /** Creates a drawing called `name`, or "name 2" and so on if that is taken. */
-async function createUnderFreeName(folder: string, name: string, content: string): Promise<string> {
+async function createUnderFreeName(folder: string, name: string, content: string) {
   for (let number = 1; ; number++) {
     const path = join(folder, (number === 1 ? name : `${name} ${number}`) + DRAWING_EXTENSION);
     try {
-      await createDrawing(path, content);
-      return path;
+      const { hash } = await createDrawing(path, content);
+      return { path, hash };
     } catch (error) {
       if (!(error instanceof ApiError && error.code === "exists")) throw error;
     }
@@ -85,6 +96,14 @@ async function createUnderFreeName(folder: string, name: string, content: string
 /** What to call the drawing made from a file: "Plan.excalidraw.png" gives "Plan". */
 const nameFor = (file: File) =>
   file.name.replace(/(\.excalidraw)?(\.(png|svg|json))?$/i, "").replace(/^[.\s]+/, "") || "Imported";
+
+/** The time now, in a form that can go in a file name: "2026-01-31 14.05.09". */
+function timestamp(): string {
+  const now = new Date();
+  const two = (n: number) => String(n).padStart(2, "0");
+  const date = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+  return `${date} ${two(now.getHours())}.${two(now.getMinutes())}.${two(now.getSeconds())}`;
+}
 
 let openings = 0;
 
@@ -116,6 +135,12 @@ async function startingPath(tree: TreeNode[]): Promise<string> {
 export function useWorkspace() {
   const [tree, setTree] = useState<TreeNode[]>([]);
   const [view, setView] = useState<View>({ status: "loading" });
+  const [conflict, setConflict] = useState<Conflict>();
+  /** Whether this tab is the one that may edit; undefined until the server says. */
+  const [active, setActive] = useState<boolean>();
+  /** False once this tab has handed over: from then on, changes aren't saved. */
+  const mayEdit = useRef(true);
+  const bridge = useRef<ReturnType<typeof connectBridge>>(null);
   const editor = useRef<EditorHandle>(null);
   /** The view as of now, for actions that run after waiting their turn. */
   const current = useRef(view);
@@ -141,10 +166,47 @@ export function useWorkspace() {
     return result;
   }
 
+  /**
+   * The open drawing changed on disk while it had unsaved changes. Saves those
+   * as a copy next to it, then shows what is on disk.
+   */
+  async function keepBoth() {
+    const view = current.current;
+    const open = editor.current;
+    if (view.status !== "open" || !open) return;
+    const { path } = view.drawing;
+
+    let content = open.content();
+    const name = `${drawingName(path)} (conflict ${timestamp()})`;
+    let copy = await createUnderFreeName(parentOf(path), name, content);
+    const next = await load(path);
+    // Whatever was drawn meanwhile goes into the copy too.
+    while (open.content() !== content) {
+      content = open.content();
+      copy = { ...copy, ...(await saveDrawing(copy.path, content, copy.hash)) };
+    }
+    show(next);
+    setConflict({ path, copy: copy.path });
+  }
+
+  function onConflict(reporter: EditorHandle) {
+    inTurn(async () => {
+      // It may have been dealt with while this waited its turn.
+      if (editor.current !== reporter || !reporter.conflicted()) return;
+      await keepBoth();
+      await refresh();
+    })
+      // The save is retried, which brings us back here.
+      .catch((error) => console.error("Couldn't keep both versions", error));
+  }
+
   /** Resolves once the open drawing is on disk. `otherwise` says what didn't happen. */
   async function saveOpen(otherwise: string) {
     try {
-      await editor.current?.flush();
+      await editor.current?.flush().catch((error) => {
+        if (!editor.current?.conflicted()) throw error;
+        return keepBoth();
+      });
     } catch {
       const open = drawingName(pathOf(current.current)!);
       throw new Error(`Couldn't save "${open}", so ${otherwise}.`);
@@ -175,6 +237,15 @@ export function useWorkspace() {
     }
   }
 
+  async function discard() {
+    const path = pathOf(current.current);
+    const found = await readTree();
+    const stillThere = flatten(found).some((node) => node.path === path);
+    // Closed first, so that autosave can't write what is being thrown away.
+    show({ status: "loading" });
+    show(await load(stillThere ? path! : await startingPath(found)));
+  }
+
   /** Renames or moves `from` to `to`, taking the open drawing along if it's affected. */
   async function relocate(from: string, to: string) {
     const view = current.current;
@@ -194,12 +265,48 @@ export function useWorkspace() {
     }
   }
 
-  useEffect(() => {
-    inTurn(async () => {
+  /** This tab has become the one that edits. */
+  async function takeOver() {
+    const view = current.current;
+    const wasViewOnly = !mayEdit.current;
+    mayEdit.current = true;
+    if (view.status === "loading") {
+      // The first time. Loaded only now, after any other tab has saved.
+      const next = await load(await startingPath(await readTree()));
+      setActive(true);
+      show(next);
+      return refresh();
+    }
+    // What is on screen may be out of date. Unsaved changes are kept, though.
+    if (wasViewOnly && view.status === "open" && !editor.current?.hasUnsaved()) {
       const found = await readTree();
-      show(await load(await startingPath(found)));
-      await refresh();
-    }).catch((error: Error) => show({ status: "error", message: error.message }));
+      const stillThere = flatten(found).some((node) => node.path === view.drawing.path);
+      show(await load(stillThere ? view.drawing.path : await startingPath(found)));
+    }
+    setActive(true);
+  }
+
+  /** Another tab is taking over: save what there is, then stop editing. */
+  async function release() {
+    // Drawn at once, so that nothing more can be changed while saving.
+    flushSync(() => setActive(false));
+    // If it can't be saved, it keeps trying and the user is offered a way out.
+    await saveOpen("").catch(() => {});
+    mayEdit.current = false;
+    return null;
+  }
+
+  useEffect(() => {
+    const connection = connectBridge({
+      onActive: () =>
+        void inTurn(takeOver).catch((error: Error) => {
+          setActive(true);
+          show({ status: "error", message: error.message });
+        }),
+      handlers: { release: () => inTurn(release) },
+    });
+    bridge.current = connection;
+    return connection.close;
   }, []);
 
   /** Brings what is shown in line with the file, in case it changed outside the app. */
@@ -224,7 +331,8 @@ export function useWorkspace() {
     }
     open.setRemoved(false);
 
-    // Unsaved changes are never replaced: saving them finds the file changed.
+    // Unsaved changes are never replaced here: saving them finds the file
+    // changed, and then both versions are kept.
     const differs = (hash: string) => hash !== open.hash() && !open.hasUnsaved();
     if (onDisk === undefined || !differs(onDisk)) return;
     const next = await load(view.drawing.path);
@@ -273,6 +381,7 @@ export function useWorkspace() {
       }),
     moveInto: (path, folder) => andRefresh(() => relocate(path, join(folder, fileName(path)))),
     saveAgain: () => andRefresh(async () => editor.current?.saveAgain()),
+    discardChanges: () => andRefresh(discard),
     importFiles: (files) =>
       andRefresh(async () => {
         const folder = parentOf(pathOf(current.current) ?? "");
@@ -280,7 +389,7 @@ export function useWorkspace() {
         let imported: string | undefined;
         for (const file of files) {
           try {
-            imported = await createUnderFreeName(folder, nameFor(file), await toDrawing(file));
+            ({ path: imported } = await createUnderFreeName(folder, nameFor(file), await toDrawing(file)));
           } catch (error) {
             failures.push(`Couldn't import ${file.name}. ${(error as Error).message}`);
           }
@@ -292,5 +401,17 @@ export function useWorkspace() {
     restore: (id) => andRefresh(() => restoreFromTrash(id)),
   };
 
-  return { tree, view, editor, actions };
+  return {
+    tree,
+    view,
+    editor,
+    actions,
+    conflict,
+    dismissConflict: () => setConflict(undefined),
+    onConflict,
+    /** Another tab is the one editing. */
+    viewOnly: active === false,
+    useHere: () => bridge.current?.claim(),
+    mayEdit: () => mayEdit.current,
+  };
 }

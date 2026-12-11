@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { drawingWith } from "./api";
 import { drawRectangle, entry, expectOpen, openApp, openDrawing, saveStatus, sidebar } from "./editor";
 import { DEFAULT_DRAWING, expect, test, type App } from "./fixtures";
+import { breakSaving } from "./saving-failure";
 
 const elementIds = async (app: App, path: string) =>
   (await app.drawing(path))!.elements.map((e) => e.id);
@@ -71,9 +72,8 @@ test("a drawing whose changes can't be saved stays open", async ({ page, app }) 
   await app.write(DEFAULT_DRAWING, drawingWith("a"));
   await app.write("Other.excalidraw", drawingWith("b"));
   await openApp(page, app);
+  await breakSaving(app);
   await drawRectangle(page);
-  // Before autosave runs. With nothing unsaved, the app would just reload.
-  await app.write(DEFAULT_DRAWING, drawingWith("changed-elsewhere"));
 
   await entry(page, "Other.excalidraw").click();
 

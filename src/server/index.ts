@@ -5,6 +5,7 @@ import { createMcpHandler } from "@modelcontextprotocol/server";
 import { Hono, type Context } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { ErrorCode, MoveRequest } from "../shared/protocol";
+import { createBridge } from "./bridge";
 import { createIconify, IconifyUnreachable } from "./iconify";
 import { createIcons } from "./icons";
 import { guardUpgrades, securityGuard } from "./security";
@@ -173,9 +174,12 @@ app.use("/*", serveStatic({ root: "./dist/web" }));
 
 const server = serve({ fetch: app.fetch, port }, () => console.log(`Listening on port ${port}`));
 guardUpgrades(server as Server);
+const bridge = createBridge(server as Server);
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => {
+    // Open WebSockets would keep the server from closing.
+    bridge.close();
     // Let requests in flight finish, so a save isn't cut off.
     server.close(() => process.exit(0));
     setTimeout(() => process.exit(0), 3000).unref();

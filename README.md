@@ -33,6 +33,17 @@ Choosing a different folder doesn't move or delete anything in the old one.
 The chosen path is stored in `.env`, which git ignores. To use another port, add
 a line such as `APP_PORT=4000` to that file and run `./start.sh` again.
 
+## Not losing work
+
+Only one tab edits at a time: the one you opened last. The others are view-only
+until you press **Use here**.
+
+If a drawing changes on disk while you have unsaved edits, your version is saved
+next to it as "Name (conflict …)" and the version from disk is opened.
+
+If a drawing can't be saved at all, you can download your version or discard
+the changes.
+
 ## Shapes and your library
 
 The system design and wireframe shapes come from MIT-licensed community

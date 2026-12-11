@@ -80,3 +80,25 @@ export function MoveForm(props: {
     </InlineForm>
   );
 }
+
+/** A button that asks again before doing something that can't be undone. */
+export function ConfirmButton(props: { label: string; confirmLabel: string; onConfirm: () => void }) {
+  const [asking, setAsking] = useState(false);
+  if (!asking) return <button onClick={() => setAsking(true)}>{props.label}</button>;
+  return (
+    <>
+      <button
+        className="danger"
+        onClick={() => {
+          setAsking(false);
+          props.onConfirm();
+        }}
+      >
+        {props.confirmLabel}
+      </button>
+      <button autoFocus onClick={() => setAsking(false)}>
+        Cancel
+      </button>
+    </>
+  );
+}

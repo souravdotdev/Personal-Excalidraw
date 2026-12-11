@@ -10,6 +10,8 @@ interface Props {
   /** The drawing being shown. */
   openPath: string | undefined;
   actions: Actions;
+  /** Drawings can be looked at, but nothing can be changed. */
+  viewOnly: boolean;
 }
 
 /** What is showing under an entry, or under the toolbar when `path` is "". */
@@ -26,7 +28,7 @@ const MENU: { label: string; mode: Panel["mode"]; foldersOnly?: boolean }[] = [
 ];
 
 /** The sidebar: the drawings folder as a tree. */
-export function FileBrowser({ tree, openPath, actions }: Props) {
+export function FileBrowser({ tree, openPath, actions, viewOnly }: Props) {
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const [panel, setPanel] = useState<Panel>();
   const [error, setError] = useState<string>();
@@ -157,17 +159,19 @@ export function FileBrowser({ tree, openPath, actions }: Props) {
                     {node.name}
                   </button>
                 )}
-                <button
-                  className="entry-actions"
-                  aria-label={`Actions for ${node.name}`}
-                  aria-haspopup="menu"
-                  aria-expanded={menuShown}
-                  onClick={() => (menuShown ? dismiss() : show({ path: node.path, mode: "menu" }))}
-                >
-                  ⋯
-                </button>
+                {!viewOnly && (
+                  <button
+                    className="entry-actions"
+                    aria-label={`Actions for ${node.name}`}
+                    aria-haspopup="menu"
+                    aria-expanded={menuShown}
+                    onClick={() => (menuShown ? dismiss() : show({ path: node.path, mode: "menu" }))}
+                  >
+                    ⋯
+                  </button>
+                )}
               </div>
-              {panelFor(node)}
+              {!viewOnly && panelFor(node)}
               {node.type === "folder" && expanded && list(node.children)}
             </li>
           );
@@ -178,14 +182,16 @@ export function FileBrowser({ tree, openPath, actions }: Props) {
 
   return (
     <nav className="file-browser" aria-label="Drawings">
-      <div className="file-toolbar">
-        <button onClick={() => show({ path: "", mode: "new-drawing" })}>New drawing</button>
-        <button onClick={() => show({ path: "", mode: "new-folder" })}>New folder</button>
-      </div>
+      {!viewOnly && (
+        <div className="file-toolbar">
+          <button onClick={() => show({ path: "", mode: "new-drawing" })}>New drawing</button>
+          <button onClick={() => show({ path: "", mode: "new-folder" })}>New folder</button>
+        </div>
+      )}
       {error && <p role="alert">{error}</p>}
-      {newForms("")}
+      {!viewOnly && newForms("")}
       <div className="file-tree">{list(tree)}</div>
-      <TrashButton actions={actions} />
+      {!viewOnly && <TrashButton actions={actions} />}
     </nav>
   );
 }

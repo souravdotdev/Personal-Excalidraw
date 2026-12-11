@@ -10,6 +10,7 @@ import { LocalMainMenu, localOnlyProps } from "./localOnly";
 import { drawingName, parentOf } from "./paths";
 import { RemovedNotice } from "./RemovedNotice";
 import { SaveIndicator, type SaveState } from "./SaveIndicator";
+import { UnsavedActions } from "./UnsavedActions";
 
 export interface OpenDrawing {
   path: string;
@@ -46,6 +47,10 @@ export interface EditorHandle {
   hash(): string;
   /** True until every change is on disk. */
   hasUnsaved(): boolean;
+  /** True if the last save found that the file had changed on disk. */
+  conflicted(): boolean;
+  /** The drawing as it is now, in the format of its file. */
+  content(): string;
   /** Resolves once every change is on disk; rejects if it can't be saved. */
   flush(): Promise<void>;
   /**
@@ -64,20 +69,28 @@ function createSession(
   drawing: OpenDrawing,
   onSaveState: (state: SaveState) => void,
   onRemoved: (removed: boolean) => void,
+  onConflict: (editor: EditorHandle) => void,
+  mayEdit: () => boolean,
 ) {
   let path = drawing.path;
   let hash = drawing.hash;
   let scene: Scene;
   let seen: string | undefined;
   let removed = false;
+  let conflicted = false;
 
   const content = () => serializeAsJSON(...toFile(scene));
 
   const autosave = createAutosave(async () => {
     try {
       ({ hash } = await saveDrawing(path, content(), hash));
+      conflicted = false;
     } catch (error) {
       if (error instanceof ApiError && error.code === "not-found") setRemoved(true);
+      if (error instanceof ApiError && error.code === "stale") {
+        conflicted = true;
+        onConflict(session);
+      }
       throw error;
     }
   }, (status, error) => onSaveState({ status, error }));
@@ -90,7 +103,9 @@ function createSession(
     else autosave.resume();
   }
 
-  return {
+  const session = {
+    content,
+    conflicted: () => conflicted,
     setRemoved,
     async saveAgain() {
       await ensureFolder(parentOf(path));
@@ -112,9 +127,11 @@ function createSession(
       // The first call is the drawing as loaded, which is already on disk.
       const changed = seen !== undefined && print !== seen;
       seen = print;
-      if (changed) autosave.changed();
+      // A view-only editor still allows a few changes, such as showing the grid.
+      if (changed && mayEdit()) autosave.changed();
     },
   };
+  return session;
 }
 
 /**
@@ -125,18 +142,35 @@ const UI_OPTIONS = { canvasActions: { loadScene: false } };
 
 const toFile = ([elements, appState, files]: Scene) => [elements, appState, files, "local"] as const;
 
+/** Hands the browser a file to put in Downloads. */
+function download(fileName: string, content: string) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([content], { type: "application/json" }));
+  link.download = fileName;
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
+
 interface Props {
   drawing: OpenDrawing;
   /** The user asked for the removed file to be written again. */
   onSaveAgain: () => Promise<void>;
+  /** A save found that the file had changed on disk. Called again on each retry. */
+  onConflict: (editor: EditorHandle) => void;
+  /** The user gave up on saving the changes. */
+  onDiscard: () => void;
+  /** Another tab is the one editing. */
+  viewOnly: boolean;
+  /** False once changes made here should no longer be saved. */
+  mayEdit: () => boolean;
   ref?: Ref<EditorHandle>;
 }
 
 /** Edits one drawing. Give it a new `key` to open another. */
-export function Editor({ drawing, onSaveAgain, ref }: Props) {
+export function Editor({ drawing, onSaveAgain, onConflict, onDiscard, viewOnly, mayEdit, ref }: Props) {
   const [saveState, setSaveState] = useState<SaveState>({ status: "saved" });
   const [removed, setRemoved] = useState(false);
-  const [session] = useState(() => createSession(drawing, setSaveState, setRemoved));
+  const [session] = useState(() => createSession(drawing, setSaveState, setRemoved, onConflict, mayEdit));
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null);
   const name = drawingName(drawing.path);
 
@@ -152,6 +186,8 @@ export function Editor({ drawing, onSaveAgain, ref }: Props) {
     return () => window.removeEventListener("beforeunload", warn);
   }, [session]);
 
+  const unsaved = { onDownload: () => download(`${name}.excalidraw`, session.content()), onDiscard };
+
   return (
     <>
       <Excalidraw
@@ -162,12 +198,26 @@ export function Editor({ drawing, onSaveAgain, ref }: Props) {
         name={name}
         onChange={session.onChange}
         excalidrawAPI={setApi}
-        renderTopRightUI={() => <IconSidebarTrigger />}
+        // Left undefined otherwise, so the editor's own view mode still works.
+        viewModeEnabled={viewOnly ? true : undefined}
+        renderTopRightUI={() => (viewOnly ? null : <IconSidebarTrigger />)}
       >
         <LocalMainMenu />
-        <IconSidebar api={api} />
+        {!viewOnly && <IconSidebar api={api} />}
       </Excalidraw>
-      {removed && <RemovedNotice name={name} onSaveAgain={onSaveAgain} />}
+      {removed ? (
+        // A view-only tab with nothing to lose has no reason to write the file.
+        (!viewOnly || session.hasUnsaved()) && (
+          <RemovedNotice name={name} onSaveAgain={onSaveAgain} {...unsaved} />
+        )
+      ) : (
+        saveState.status === "failed" && (
+          <div className="notice" role="alert">
+            <span>"{name}" has changes that can't be saved.</span>
+            <UnsavedActions {...unsaved} />
+          </div>
+        )
+      )}
       <SaveIndicator state={saveState} removed={removed} />
     </>
   );
