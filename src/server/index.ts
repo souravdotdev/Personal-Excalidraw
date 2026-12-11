@@ -1,9 +1,10 @@
+import type { Server } from "node:http";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono, type Context } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { ErrorCode } from "../shared/protocol";
-import { securityGuard } from "./security";
+import { guardUpgrades, securityGuard } from "./security";
 import { createStore, StoreError } from "./store";
 
 const port = Number(process.env.PORT ?? 3777);
@@ -59,6 +60,7 @@ app.post("/api/drawing",async (c) => c.json(await store.create(pathOf(c), await 
 app.use("/*", serveStatic({ root: "./dist/web" }));
 
 const server = serve({ fetch: app.fetch, port }, () => console.log(`Listening on port ${port}`));
+guardUpgrades(server as Server);
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => {

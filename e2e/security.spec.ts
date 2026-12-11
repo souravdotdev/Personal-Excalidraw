@@ -46,6 +46,30 @@ for (const [who, origin] of Object.entries(FOREIGN_ORIGINS)) {
   });
 }
 
+const handshake = (headers: Record<string, string>) => ({
+  Connection: "Upgrade",
+  Upgrade: "websocket",
+  "Sec-WebSocket-Version": "13",
+  "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==",
+  ...headers,
+});
+
+test("WebSocket connections from other origins and hosts are rejected", async ({ app }) => {
+  for (const path of ["/ws", "/", "/api/health"]) {
+    for (const origin of Object.values(FOREIGN_ORIGINS)) {
+      expect(await rawStatus(app.url + path, handshake({ Origin: origin(app.url) })), path).toBe(403);
+    }
+    expect(await rawStatus(app.url + path, handshake({ Host: "evil.example" })), path).toBe(403);
+  }
+});
+
+test("a WebSocket connection from the app's own page is not rejected", async ({ app }) => {
+  // Nothing listens on it yet, so all that matters is that the guard lets it past.
+  expect(await rawStatus(`${app.url}/ws`, handshake({ Origin: app.url }))).not.toBe(403);
+  // And the server is still up.
+  expect((await fetch(`${app.url}/api/health`)).status).toBe(200);
+});
+
 test("the app's own pages can make changes under either local name", async ({ app }) => {
   const { port } = new URL(app.url);
 
