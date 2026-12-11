@@ -104,7 +104,7 @@ test("says so when Docker isn't running, before asking anything", async ({ launc
 
   expect(run.code).toBe(1);
   expect(run.output.trim()).toBe(
-    "Docker isn't running. Open Docker Desktop, wait for it to start, then run ./start.sh again.",
+    "Docker isn't running. Open OrbStack or Docker Desktop, wait for it to start, then run ./start.sh again.",
   );
   expect(await launcher.dialogs()).toBe(0);
   expect(await launcher.opened()).toEqual([]);

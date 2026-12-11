@@ -5,7 +5,7 @@ Excalidraw that runs in Docker on your Mac and keeps your drawings as ordinary
 
 ## Start
 
-You need [Docker Desktop](https://www.docker.com/products/docker-desktop/), running.
+You need [OrbStack](https://orbstack.dev/) or [Docker Desktop](https://www.docker.com/products/docker-desktop/), running.
 
 ```sh
 ./start.sh
