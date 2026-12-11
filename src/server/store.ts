@@ -20,6 +20,8 @@ import { createTrash } from "./trash";
 
 /** The app's own hidden directory inside the drawings folder. */
 const APP_DIR = ".excalidraw-app";
+/** The user's own saved shapes, inside it. */
+const LIBRARY_FILE = "library.excalidrawlib";
 
 export class StoreError extends Error {
   constructor(
@@ -49,6 +51,22 @@ function isDrawing(content: string): boolean {
       data.elements.every(
         (element: { id?: unknown; type?: unknown } | null) =>
           typeof element?.id === "string" && typeof element.type === "string",
+      )
+    );
+  } catch {
+    return false;
+  }
+}
+
+function isLibrary(content: string): boolean {
+  try {
+    const data = JSON.parse(content);
+    return (
+      data?.type === "excalidrawlib" &&
+      Array.isArray(data.libraryItems) &&
+      data.libraryItems.every(
+        (item: { id?: unknown; elements?: unknown } | null) =>
+          typeof item?.id === "string" && Array.isArray(item.elements),
       )
     );
   } catch {
@@ -263,7 +281,36 @@ export function createStore(root: string) {
     if (!isDrawing(content)) throw new StoreError("invalid-content", "That isn't an Excalidraw drawing");
   }
 
+  const libraryFile = () => join(root, APP_DIR, LIBRARY_FILE);
+
   return {
+    /** The library file's content, or null if nothing was ever saved to it. */
+    async readLibrary(): Promise<string | null> {
+      let content: string;
+      try {
+        content = await readFile(libraryFile(), "utf8");
+      } catch (error) {
+        if (isErrno(error, "ENOENT")) return null;
+        throw error;
+      }
+      // Failing here keeps the app from replacing a file it couldn't read.
+      if (!isLibrary(content)) throw new StoreError("damaged", "The library file is damaged");
+      return content;
+    },
+
+    async saveLibrary(content: string): Promise<void> {
+      if (!isLibrary(content)) throw new StoreError("invalid-content", "That isn't an Excalidraw library");
+      return serialised(async () => {
+        const staged = await stage(content);
+        try {
+          await rename(staged, libraryFile());
+        } finally {
+          await rm(staged, { force: true });
+        }
+        await syncDirectory(dirname(libraryFile()));
+      });
+    },
+
     /** Everything the user can see in the drawings folder. */
     async tree(): Promise<TreeNode[]> {
       const realRoot = await realpath(root);

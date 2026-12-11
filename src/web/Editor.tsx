@@ -1,10 +1,11 @@
-import { Excalidraw, serializeAsJSON } from "@excalidraw/excalidraw";
+import { Excalidraw, serializeAsJSON, useHandleLibrary } from "@excalidraw/excalidraw";
 import type { ImportedDataState } from "@excalidraw/excalidraw/data/types";
 import type { ExcalidrawImperativeAPI, ExcalidrawProps } from "@excalidraw/excalidraw/types";
 import { useEffect, useImperativeHandle, useState, type Ref } from "react";
 import { saveDrawing } from "./api";
 import { createAutosave } from "./autosave";
 import { IconSidebar, IconSidebarTrigger } from "./IconSidebar";
+import { library } from "./library";
 import { LocalMainMenu, localOnlyProps } from "./localOnly";
 import { drawingName } from "./paths";
 import { SaveIndicator, type SaveState } from "./SaveIndicator";
@@ -90,6 +91,7 @@ export function Editor({ drawing, ref }: { drawing: OpenDrawing; ref?: Ref<Edito
 
   useImperativeHandle(ref, () => session, [session]);
   useEffect(() => session.stop, [session]);
+  useHandleLibrary({ excalidrawAPI: api, ...library });
 
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
