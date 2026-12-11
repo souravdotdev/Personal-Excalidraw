@@ -1,6 +1,6 @@
 import { CaptureUpdateAction, convertToExcalidrawElements, viewportCoordsToSceneCoords } from "@excalidraw/excalidraw";
 import type { BinaryFileData, DataURL, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
-import { iconUrl, readIcon } from "./api";
+import { iconUrl, keepIcon, readIcon } from "./api";
 
 /** Size of an inserted icon. Wide wordmarks are limited by width instead. */
 const HEIGHT = 80;
@@ -10,6 +10,8 @@ const STEP = 24;
 
 /** An icon as the editor stores images: a file embedded in the drawing, plus the size to show it at. */
 export async function loadIcon(id: string): Promise<{ file: BinaryFileData; width: number; height: number }> {
+  // Before it is used, so that every icon in a drawing can be found again offline.
+  await keepIcon(id);
   const svg = new TextEncoder().encode(await readIcon(id));
   const dataURL = `data:image/svg+xml;base64,${btoa(Array.from(svg, (byte) => String.fromCharCode(byte)).join(""))}`;
   // Named after its content, so the same icon is stored once however often it is used.
