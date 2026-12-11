@@ -1,0 +1,39 @@
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  font-family: system-ui, sans-serif;
+}
+
+.save-status {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 0 0 1px #0002;
+  color: #555;
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.save-status[data-status="failed"] {
+  background: #ffe3e3;
+  color: #a61e1e;
+}
+
+.message {
+  display: grid;
+  place-content: center;
+  height: 100%;
+  padding: 0 24px;
+  text-align: center;
+}

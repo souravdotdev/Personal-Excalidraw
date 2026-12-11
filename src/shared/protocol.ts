@@ -1,0 +1,32 @@
+/**
+ * HTTP API shared by the server and the web app.
+ *
+ * GET  /api/health
+ * GET  /api/drawing?path=…   the file's content, its content hash in ETag
+ * PUT  /api/drawing?path=…   save the body over the version named in If-Match
+ * POST /api/drawing?path=…   create from the body; never overwrites
+ *
+ * Paths are relative to the drawings folder and use "/".
+ */
+
+/** Errors are returned as JSON: { error: ErrorCode, message: string }. */
+export type ErrorCode =
+  | "invalid-path"
+  | "invalid-content"
+  | "not-found"
+  | "exists"
+  | "stale"
+  | "damaged"
+  | "missing-base";
+
+export interface ErrorBody {
+  error: ErrorCode;
+  message: string;
+}
+
+/** Response to a write: the content hash of what is now on disk. */
+export interface WriteResult {
+  hash: string;
+}
+
+export const DRAWING_EXTENSION = ".excalidraw";

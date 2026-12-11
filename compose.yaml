@@ -1,0 +1,16 @@
+name: personal-excalidraw
+
+services:
+  app:
+    build: .
+    image: personal-excalidraw
+    container_name: personal-excalidraw
+    ports:
+      - "127.0.0.1:${APP_PORT:-3777}:3777"
+    volumes:
+      - type: bind
+        source: ${DRAWINGS_DIR:?Set DRAWINGS_DIR to your drawings folder}
+        target: /drawings
+        bind:
+          create_host_path: false
+    restart: unless-stopped
