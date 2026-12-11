@@ -88,8 +88,11 @@ body {
 
 .icons-item {
   display: grid;
-  place-items: center;
+  /* Without explicit tracks a tall icon would stretch its tile. */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   aspect-ratio: 1;
+  min-height: 0;
+  overflow: hidden;
   padding: 8px;
   border: 1px solid var(--default-border-color, #ddd);
   border-radius: 8px;
