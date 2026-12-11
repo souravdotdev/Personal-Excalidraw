@@ -2,6 +2,10 @@ FROM node:24-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund && npm cache clean --force
+# AWS and Azure icons. Fetched before the sources are copied, so editing the app
+# doesn't download them again.
+COPY scripts/fetch-cloud-icons.mjs ./scripts/
+RUN node scripts/fetch-cloud-icons.mjs
 COPY tsconfig.json vite.config.ts ./
 COPY scripts ./scripts
 COPY src ./src

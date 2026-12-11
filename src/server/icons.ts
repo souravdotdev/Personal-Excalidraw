@@ -10,17 +10,20 @@ import { NICKNAMES } from "./icon-nicknames";
 const CATEGORIES: IconCategory[] = [
   { id: "tech", label: "Tech logos" },
   { id: "gcp", label: "Google Cloud" },
+  { id: "aws", label: "AWS" },
 ];
 
 /**
  * The bundled sets, best first: when two icons match equally well, the one from
- * the earlier set is listed first. Each is read from <prefix>.json.
+ * the earlier set is listed first. Each is read from <prefix>.json. An optional
+ * set is downloaded while the image is built, and is missing if that failed.
  */
-const SETS = [
+const SETS: { prefix: string; label: string; category: string; optional?: boolean }[] = [
   { prefix: "logos", label: "SVG Logos", category: "tech" },
   { prefix: "devicon", label: "Devicon", category: "tech" },
   { prefix: "simple-icons", label: "Simple Icons", category: "tech" },
   { prefix: "gcp", label: "Google Cloud", category: "gcp" },
+  { prefix: "aws", label: "AWS", category: "aws", optional: true },
 ];
 
 interface Entry {
@@ -83,8 +86,13 @@ export function createIcons(dir: string) {
   async function load() {
     const sets = new Map<string, IconifyJSON>();
     const entries: Entry[] = [];
-    for (const [setOrder, { prefix, label, category }] of SETS.entries()) {
-      const data: IconifyJSON = JSON.parse(await readFile(join(dir, `${prefix}.json`), "utf8"));
+    for (const [setOrder, { prefix, label, category, optional }] of SETS.entries()) {
+      const json = await readFile(join(dir, `${prefix}.json`), "utf8").catch((error) => {
+        if (optional && error.code === "ENOENT") return null;
+        throw error;
+      });
+      if (json === null) continue;
+      const data: IconifyJSON = JSON.parse(json);
       sets.set(prefix, data);
       for (const [name, { hidden }] of Object.entries(data.icons)) {
         // Hidden icons were withdrawn from their set.
