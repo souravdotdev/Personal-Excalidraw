@@ -19,6 +19,14 @@ test("the app answers to its local names", async ({ app }) => {
   }
 });
 
+test("an icon keeps its stricter policy on top of the app's", async ({ app }) => {
+  const response = await fetch(`${app.url}/api/icons/svg?id=logos:react`);
+
+  const policy = response.headers.get("Content-Security-Policy");
+  expect(policy).toContain("sandbox");
+  expect(policy).toContain("frame-ancestors 'none'");
+});
+
 const FOREIGN_ORIGINS = {
   "another site": () => "https://evil.example",
   "another local app": () => "http://localhost:1",

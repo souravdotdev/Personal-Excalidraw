@@ -34,19 +34,20 @@ function refusal(readOnly: boolean, host: string | undefined, origin: string | u
  * and blob: URLs for images in drawings, and WebAssembly to resize them
  * ('wasm-unsafe-eval' allows that without allowing eval).
  */
+const POLICY = [
+  "default-src 'self'",
+  "script-src 'self' 'wasm-unsafe-eval'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'self'",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join("; ");
+
 const HEADERS = {
-  "Content-Security-Policy": [
-    "default-src 'self'",
-    "script-src 'self' 'wasm-unsafe-eval'",
-    "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
-    "font-src 'self' data:",
-    "connect-src 'self'",
-    "object-src 'none'",
-    "base-uri 'none'",
-    "form-action 'self'",
-    "frame-ancestors 'none'",
-  ].join("; "),
   // Links the user follows don't say where they came from.
   "Referrer-Policy": "no-referrer",
   "X-Content-Type-Options": "nosniff",
@@ -57,6 +58,9 @@ export const securityGuard: MiddlewareHandler = async (c, next) => {
   const message = refusal(READ_ONLY.has(c.req.method), c.req.header("Host"), c.req.header("Origin"));
   if (message) return c.json({ message }, 403);
   await next();
+  // Added to any policy the route set. Browsers enforce all of them, so a route
+  // can only be stricter.
+  c.res.headers.append("Content-Security-Policy", POLICY);
   for (const [name, value] of Object.entries(HEADERS)) c.res.headers.set(name, value);
 };
 
