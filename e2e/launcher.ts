@@ -25,6 +25,7 @@ const PROJECT_FILES = [
   "package-lock.json",
   "tsconfig.json",
   "vite.config.ts",
+  "scripts",
   "src",
   "start.sh",
 ];

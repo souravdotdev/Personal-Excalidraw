@@ -8,6 +8,10 @@
  * POST /api/drawing?path=…   create from the body; never overwrites
  * POST /api/folder?path=…    create a folder; never overwrites
  * POST /api/move             { from, to }: rename or move; never overwrites
+ * GET  /api/icons/categories   IconCategory[]
+ * GET  /api/icons/svg?id=…     one icon as an SVG file
+ * GET  /api/icons/search?q=…&category=…&offset=…&limit=…
+ *      IconSearchResult, best match first; without q, everything in the category
  *
  * Paths are relative to the drawings folder and use "/".
  */
@@ -45,3 +49,23 @@ export type TreeNode =
   | { type: "folder"; name: string; path: string; children: TreeNode[] }
   /** `name` is the file name without the extension. */
   | { type: "drawing"; name: string; path: string };
+
+export interface IconCategory {
+  id: string;
+  label: string;
+}
+
+export interface Icon {
+  /** "<set prefix>:<name>", e.g. "logos:kubernetes". */
+  id: string;
+  name: string;
+  /** The set it comes from, e.g. "Devicon". */
+  set: string;
+  category: string;
+}
+
+export interface IconSearchResult {
+  icons: Icon[];
+  /** Number of matches, of which `icons` is one page. */
+  total: number;
+}
