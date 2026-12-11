@@ -26,13 +26,17 @@ export async function openDrawing(page: Page, path: string) {
 }
 
 /** Picks an item from the actions menu of a drawing or folder. */
-export async function chooseAction(page: Page, path: string, action: "New drawing" | "New folder" | "Rename" | "Move") {
+export async function chooseAction(
+  page: Page,
+  path: string,
+  action: "New drawing" | "New folder" | "Rename" | "Move" | "Move to trash",
+) {
   const name = path.split("/").pop()!.replace(/\.excalidraw$/, "");
   await sidebar(page)
     .locator(`[data-path="${path}"] > .entry`)
     .getByRole("button", { name: `Actions for ${name}` })
     .click();
-  await sidebar(page).getByRole("menuitem", { name: action }).click();
+  await sidebar(page).getByRole("menuitem", { name: action, exact: true }).click();
 }
 
 /**

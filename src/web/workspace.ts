@@ -2,7 +2,17 @@
 import { loadFromBlob, serializeAsJSON } from "@excalidraw/excalidraw";
 import { useEffect, useRef, useState } from "react";
 import { DRAWING_EXTENSION, type TreeNode } from "../shared/protocol";
-import { ApiError, createDrawing, createFolder, move, readDrawing, readHash, readTree } from "./api";
+import {
+  ApiError,
+  createDrawing,
+  createFolder,
+  move,
+  moveToTrash,
+  readDrawing,
+  readHash,
+  readTree,
+  restoreFromTrash,
+} from "./api";
 import type { EditorHandle, OpenDrawing } from "./Editor";
 import { toDrawing } from "./fileDrop";
 import { drawingName, fileName, flatten, isWithin, join, parentOf } from "./paths";
@@ -42,6 +52,10 @@ export interface Actions {
   saveAgain(): Promise<void>;
   /** Adds each file as a new drawing next to the open one, and opens the last. */
   importFiles(files: File[]): Promise<void>;
+  /** Sends a drawing or folder to the trash. If the open drawing goes too, another is opened. */
+  moveToTrash(path: string): Promise<void>;
+  /** Puts an item from the trash back, and returns where it ended up. */
+  restore(id: string): Promise<string>;
 }
 
 /** A name the user typed, as a file or folder name. */
@@ -121,23 +135,44 @@ export function useWorkspace() {
   }
 
   /** Runs actions one at a time, so that two quick clicks can't interleave. */
-  function inTurn(action: () => Promise<void>): Promise<void> {
+  function inTurn<T>(action: () => Promise<T>): Promise<T> {
     const result = queue.current.then(action);
     queue.current = result.catch(() => {});
     return result;
+  }
+
+  /** Resolves once the open drawing is on disk. `otherwise` says what didn't happen. */
+  async function saveOpen(otherwise: string) {
+    try {
+      await editor.current?.flush();
+    } catch {
+      const open = drawingName(pathOf(current.current)!);
+      throw new Error(`Couldn't save "${open}", so ${otherwise}.`);
+    }
   }
 
   async function switchTo(path: string) {
     if (current.current.status === "open" && current.current.drawing.path === path) return;
     const next = await load(path);
     // Saved last, so nothing drawn while loading is left behind.
-    try {
-      await editor.current?.flush();
-    } catch {
-      const open = drawingName(pathOf(current.current)!);
-      throw new Error(`Couldn't save "${open}", so it is still open.`);
-    }
+    await saveOpen("it is still open");
     show(next);
+  }
+
+  async function trash(path: string) {
+    const open = pathOf(current.current);
+    if (open === undefined || !isWithin(open, path)) return moveToTrash(path);
+
+    // So that the trash gets the latest version.
+    await saveOpen("nothing was moved to the trash");
+    // Closed before the file goes, so that autosave can't follow it.
+    show({ status: "loading" });
+    try {
+      await moveToTrash(path);
+    } finally {
+      // If that failed, this opens the same drawing again.
+      show(await load(await startingPath(await readTree())));
+    }
   }
 
   /** Renames or moves `from` to `to`, taking the open drawing along if it's affected. */
@@ -220,7 +255,7 @@ export function useWorkspace() {
   }, []);
 
   /** Runs an action in turn, then shows what is on disk now, even if it failed. */
-  const andRefresh = (action: () => Promise<void>) => inTurn(() => action().finally(refresh));
+  const andRefresh = <T,>(action: () => Promise<T>) => inTurn(() => action().finally(refresh));
 
   const actions: Actions = {
     open: (path) => andRefresh(() => switchTo(path)),
@@ -253,6 +288,8 @@ export function useWorkspace() {
         if (imported) await switchTo(imported);
         if (failures.length > 0) throw new Error(failures.join(" "));
       }),
+    moveToTrash: (path) => andRefresh(() => trash(path)),
+    restore: (id) => andRefresh(() => restoreFromTrash(id)),
   };
 
   return { tree, view, editor, actions };

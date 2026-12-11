@@ -78,6 +78,22 @@ app.post("/api/move", async (c) => {
   return c.json({});
 });
 
+app.get("/api/trash", async (c) => c.json({ entries: await store.listTrash() }));
+
+app.post("/api/trash", async (c) => c.json(await store.moveToTrash(pathOf(c)), 201));
+
+app.post("/api/trash/:id/restore", async (c) => c.json(await store.restore(c.req.param("id"))));
+
+app.delete("/api/trash/:id", async (c) => {
+  await store.deleteFromTrash(c.req.param("id"));
+  return c.json({});
+});
+
+app.delete("/api/trash", async (c) => {
+  await store.emptyTrash();
+  return c.json({});
+});
+
 /** A whole number from the query string, within bounds. */
 const numberOf = (c: Context, name: string, fallback: number, max: number) =>
   Math.min(Math.max(Math.trunc(Number(c.req.query(name) ?? fallback)) || 0, 0), max);
