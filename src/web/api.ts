@@ -67,6 +67,20 @@ export async function saveDrawing(path: string, content: string, baseHash: strin
   return response.json();
 }
 
+/** The user's library, in .excalidrawlib format. */
+export async function readLibrary(): Promise<string> {
+  return (await request("/api/library", { cache: "no-store" })).text();
+}
+
+export async function saveLibrary(content: string): Promise<void> {
+  await request("/api/library", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: content,
+    signal: AbortSignal.timeout(30_000),
+  });
+}
+
 export const iconUrl = (id: string) => `/api/icons/svg?id=${encodeURIComponent(id)}`;
 
 /** The icon's SVG source. */

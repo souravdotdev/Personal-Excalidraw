@@ -71,6 +71,19 @@ app.post("/api/move", async (c) => {
   return c.json({});
 });
 
+app.get("/api/library", async (c) => {
+  const content = (await store.readLibrary()) ?? JSON.stringify({ type: "excalidrawlib", version: 2, libraryItems: [] });
+  return c.body(content, 200, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+  });
+});
+
+app.put("/api/library", async (c) => {
+  await store.saveLibrary(await c.req.text());
+  return c.json({});
+});
+
 /** A whole number from the query string, within bounds. */
 const numberOf = (c: Context, name: string, fallback: number, max: number) =>
   Math.min(Math.max(Math.trunc(Number(c.req.query(name) ?? fallback)) || 0, 0), max);

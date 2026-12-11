@@ -8,6 +8,8 @@
  * POST /api/drawing?path=…   create from the body; never overwrites
  * POST /api/folder?path=…    create a folder; never overwrites
  * POST /api/move             { from, to }: rename or move; never overwrites
+ * GET  /api/library          the user's library, in .excalidrawlib format
+ * PUT  /api/library          replace it with the body
  * GET  /api/icons/categories   IconCategory[]
  * GET  /api/icons/svg?id=…     one image icon as an SVG file
  * GET  /api/icons/elements?id=…  one shape as editor elements, IconShape
