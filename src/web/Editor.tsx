@@ -46,6 +46,10 @@ export interface EditorHandle {
   hash(): string;
   /** True until every change is on disk. */
   hasUnsaved(): boolean;
+  /** True if the last save found that the file had changed on disk. */
+  conflicted(): boolean;
+  /** The drawing as it is now, in the format of its file. */
+  content(): string;
   /** Resolves once every change is on disk; rejects if it can't be saved. */
   flush(): Promise<void>;
   /**
@@ -64,20 +68,27 @@ function createSession(
   drawing: OpenDrawing,
   onSaveState: (state: SaveState) => void,
   onRemoved: (removed: boolean) => void,
+  onConflict: (editor: EditorHandle) => void,
 ) {
   let path = drawing.path;
   let hash = drawing.hash;
   let scene: Scene;
   let seen: string | undefined;
   let removed = false;
+  let conflicted = false;
 
   const content = () => serializeAsJSON(...toFile(scene));
 
   const autosave = createAutosave(async () => {
     try {
       ({ hash } = await saveDrawing(path, content(), hash));
+      conflicted = false;
     } catch (error) {
       if (error instanceof ApiError && error.code === "not-found") setRemoved(true);
+      if (error instanceof ApiError && error.code === "stale") {
+        conflicted = true;
+        onConflict(session);
+      }
       throw error;
     }
   }, (status, error) => onSaveState({ status, error }));
@@ -90,7 +101,9 @@ function createSession(
     else autosave.resume();
   }
 
-  return {
+  const session = {
+    content,
+    conflicted: () => conflicted,
     setRemoved,
     async saveAgain() {
       await ensureFolder(parentOf(path));
@@ -115,6 +128,7 @@ function createSession(
       if (changed) autosave.changed();
     },
   };
+  return session;
 }
 
 /**
@@ -129,14 +143,16 @@ interface Props {
   drawing: OpenDrawing;
   /** The user asked for the removed file to be written again. */
   onSaveAgain: () => Promise<void>;
+  /** A save found that the file had changed on disk. Called again on each retry. */
+  onConflict: (editor: EditorHandle) => void;
   ref?: Ref<EditorHandle>;
 }
 
 /** Edits one drawing. Give it a new `key` to open another. */
-export function Editor({ drawing, onSaveAgain, ref }: Props) {
+export function Editor({ drawing, onSaveAgain, onConflict, ref }: Props) {
   const [saveState, setSaveState] = useState<SaveState>({ status: "saved" });
   const [removed, setRemoved] = useState(false);
-  const [session] = useState(() => createSession(drawing, setSaveState, setRemoved));
+  const [session] = useState(() => createSession(drawing, setSaveState, setRemoved, onConflict));
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null);
   const name = drawingName(drawing.path);
 

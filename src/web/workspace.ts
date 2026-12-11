@@ -12,6 +12,7 @@ import {
   readHash,
   readTree,
   restoreFromTrash,
+  saveDrawing,
 } from "./api";
 import type { EditorHandle, OpenDrawing } from "./Editor";
 import { toDrawing } from "./fileDrop";
@@ -34,6 +35,12 @@ export type View =
   /** `key` tells one opening of a drawing from the next; renaming keeps it. */
   | { status: "open"; key: number; drawing: OpenDrawing }
   | { status: "error"; path?: string; message: string };
+
+/** The drawing at `path` changed on disk, and the unsaved version was kept as `copy`. */
+export interface Conflict {
+  path: string;
+  copy: string;
+}
 
 export const pathOf = (view: View) =>
   view.status === "open" ? view.drawing.path : view.status === "error" ? view.path : undefined;
@@ -70,12 +77,12 @@ function checkName(typed: string): string {
 const emptyDrawing = () => serializeAsJSON([], {}, {}, "local");
 
 /** Creates a drawing called `name`, or "name 2" and so on if that is taken. */
-async function createUnderFreeName(folder: string, name: string, content: string): Promise<string> {
+async function createUnderFreeName(folder: string, name: string, content: string) {
   for (let number = 1; ; number++) {
     const path = join(folder, (number === 1 ? name : `${name} ${number}`) + DRAWING_EXTENSION);
     try {
-      await createDrawing(path, content);
-      return path;
+      const { hash } = await createDrawing(path, content);
+      return { path, hash };
     } catch (error) {
       if (!(error instanceof ApiError && error.code === "exists")) throw error;
     }
@@ -85,6 +92,14 @@ async function createUnderFreeName(folder: string, name: string, content: string
 /** What to call the drawing made from a file: "Plan.excalidraw.png" gives "Plan". */
 const nameFor = (file: File) =>
   file.name.replace(/(\.excalidraw)?(\.(png|svg|json))?$/i, "").replace(/^[.\s]+/, "") || "Imported";
+
+/** The time now, in a form that can go in a file name: "2026-01-31 14.05.09". */
+function timestamp(): string {
+  const now = new Date();
+  const two = (n: number) => String(n).padStart(2, "0");
+  const date = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+  return `${date} ${two(now.getHours())}.${two(now.getMinutes())}.${two(now.getSeconds())}`;
+}
 
 let openings = 0;
 
@@ -116,6 +131,7 @@ async function startingPath(tree: TreeNode[]): Promise<string> {
 export function useWorkspace() {
   const [tree, setTree] = useState<TreeNode[]>([]);
   const [view, setView] = useState<View>({ status: "loading" });
+  const [conflict, setConflict] = useState<Conflict>();
   const editor = useRef<EditorHandle>(null);
   /** The view as of now, for actions that run after waiting their turn. */
   const current = useRef(view);
@@ -141,10 +157,47 @@ export function useWorkspace() {
     return result;
   }
 
+  /**
+   * The open drawing changed on disk while it had unsaved changes. Saves those
+   * as a copy next to it, then shows what is on disk.
+   */
+  async function keepBoth() {
+    const view = current.current;
+    const open = editor.current;
+    if (view.status !== "open" || !open) return;
+    const { path } = view.drawing;
+
+    let content = open.content();
+    const name = `${drawingName(path)} (conflict ${timestamp()})`;
+    let copy = await createUnderFreeName(parentOf(path), name, content);
+    const next = await load(path);
+    // Whatever was drawn meanwhile goes into the copy too.
+    while (open.content() !== content) {
+      content = open.content();
+      copy = { ...copy, ...(await saveDrawing(copy.path, content, copy.hash)) };
+    }
+    show(next);
+    setConflict({ path, copy: copy.path });
+  }
+
+  function onConflict(reporter: EditorHandle) {
+    inTurn(async () => {
+      // It may have been dealt with while this waited its turn.
+      if (editor.current !== reporter || !reporter.conflicted()) return;
+      await keepBoth();
+      await refresh();
+    })
+      // The save is retried, which brings us back here.
+      .catch((error) => console.error("Couldn't keep both versions", error));
+  }
+
   /** Resolves once the open drawing is on disk. `otherwise` says what didn't happen. */
   async function saveOpen(otherwise: string) {
     try {
-      await editor.current?.flush();
+      await editor.current?.flush().catch((error) => {
+        if (!editor.current?.conflicted()) throw error;
+        return keepBoth();
+      });
     } catch {
       const open = drawingName(pathOf(current.current)!);
       throw new Error(`Couldn't save "${open}", so ${otherwise}.`);
@@ -224,7 +277,8 @@ export function useWorkspace() {
     }
     open.setRemoved(false);
 
-    // Unsaved changes are never replaced: saving them finds the file changed.
+    // Unsaved changes are never replaced here: saving them finds the file
+    // changed, and then both versions are kept.
     const differs = (hash: string) => hash !== open.hash() && !open.hasUnsaved();
     if (onDisk === undefined || !differs(onDisk)) return;
     const next = await load(view.drawing.path);
@@ -280,7 +334,7 @@ export function useWorkspace() {
         let imported: string | undefined;
         for (const file of files) {
           try {
-            imported = await createUnderFreeName(folder, nameFor(file), await toDrawing(file));
+            ({ path: imported } = await createUnderFreeName(folder, nameFor(file), await toDrawing(file)));
           } catch (error) {
             failures.push(`Couldn't import ${file.name}. ${(error as Error).message}`);
           }
@@ -292,5 +346,7 @@ export function useWorkspace() {
     restore: (id) => andRefresh(() => restoreFromTrash(id)),
   };
 
-  return { tree, view, editor, actions };
+  const dismissConflict = () => setConflict(undefined);
+
+  return { tree, view, editor, actions, conflict, dismissConflict, onConflict };
 }

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ConflictNotice } from "./ConflictNotice";
 import { Editor } from "./Editor";
 import { FileBrowser } from "./FileBrowser";
 import { useFileDrop } from "./fileDrop";
@@ -6,7 +7,7 @@ import { fileName } from "./paths";
 import { pathOf, useWorkspace } from "./workspace";
 
 export function App() {
-  const { tree, view, editor, actions } = useWorkspace();
+  const { tree, view, editor, actions, conflict, dismissConflict, onConflict } = useWorkspace();
   const [importError, setImportError] = useState<string>();
 
   useFileDrop((files) => {
@@ -18,12 +19,24 @@ export function App() {
     <div className="layout">
       <FileBrowser tree={tree} openPath={pathOf(view)} actions={actions} />
       <main>
-        {importError && (
-          <div className="notice notice-top" role="alert">
-            <span>{importError}</span>
-            <button onClick={() => setImportError(undefined)}>Dismiss</button>
-          </div>
-        )}
+        <div className="notices-top">
+          {conflict && (
+            <ConflictNotice
+              conflict={conflict}
+              onOpenCopy={() => {
+                dismissConflict();
+                actions.open(conflict.copy).catch((error: Error) => setImportError(error.message));
+              }}
+              onDismiss={dismissConflict}
+            />
+          )}
+          {importError && (
+            <div className="notice" role="alert">
+              <span>{importError}</span>
+              <button onClick={() => setImportError(undefined)}>Dismiss</button>
+            </div>
+          )}
+        </div>
         {view.status === "loading" && <div className="message">Opening…</div>}
         {/* Without an editor there is nothing to autosave, so the file stays as it is. */}
         {view.status === "error" && (
@@ -33,7 +46,15 @@ export function App() {
             <p>The file has not been changed.</p>
           </div>
         )}
-        {view.status === "open" && <Editor key={view.key} ref={editor} drawing={view.drawing} onSaveAgain={actions.saveAgain} />}
+        {view.status === "open" && (
+          <Editor
+            key={view.key}
+            ref={editor}
+            drawing={view.drawing}
+            onSaveAgain={actions.saveAgain}
+            onConflict={onConflict}
+          />
+        )}
       </main>
     </div>
   );

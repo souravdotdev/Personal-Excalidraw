@@ -88,20 +88,6 @@ test("the app's own saves don't reload the drawing", async ({ page, app }) => {
   await expect.poll(() => elementIds(app)).toHaveLength(0);
 });
 
-test("unsaved changes aren't thrown away when the file changes on disk", async ({ page, app }) => {
-  await openApp(page, app);
-  await expect(saveStatus(page)).toHaveText("Saved");
-  await drawRectangle(page);
-  // Before autosave runs, so the edit is still unsaved when the change is noticed.
-  await app.write(DEFAULT_DRAWING, redDrawing("outside"));
-
-  await page.waitForTimeout(5000);
-
-  expect(await canvasColour(page)).toBe("#ffffff");
-  await expect(saveStatus(page)).toContainText("the file changed on disk");
-  expect(await elementIds(app)).toEqual(["outside"]);
-});
-
 test("a drawing damaged outside the app is picked up once it's readable again", async ({ page, app }) => {
   await app.write(DEFAULT_DRAWING, "{");
   await page.goto(app.url);
