@@ -19,7 +19,10 @@
  * GET  /api/icons/svg?id=…     one image icon as an SVG file
  * GET  /api/icons/elements?id=…  one shape as editor elements, IconShape
  * GET  /api/icons/search?q=…&category=…&offset=…&limit=…
- *      IconSearchResult, best match first; without q, everything in the category
+ *      IconSearchResult, best match first; without q, everything in the category.
+ *      If nothing built in matches and no category is given, Iconify is searched.
+ * POST /api/icons/keep?id=…    save an Iconify icon in the drawings folder, so
+ *      that it works offline; does nothing for a built-in one
  * POST /mcp                  MCP over HTTP, for Claude Code
  * POST /api/tool/:name       run one of Claude's tools; the body is its arguments
  *
@@ -34,7 +37,8 @@ export type ErrorCode =
   | "exists"
   | "stale"
   | "damaged"
-  | "missing-base";
+  | "missing-base"
+  | "unreachable";
 
 export interface ErrorBody {
   error: ErrorCode;
@@ -86,6 +90,8 @@ export interface Icon {
   /** The set it comes from, e.g. "Devicon". */
   set: string;
   category: string;
+  /** Only on icons from Iconify rather than built in. */
+  iconify?: { licence: string };
 }
 
 /** A shape's elements, as stored in the library it comes from. */
@@ -97,4 +103,6 @@ export interface IconSearchResult {
   icons: Icon[];
   /** Number of matches, of which `icons` is one page. */
   total: number;
+  /** Iconify should have been searched too, but couldn't be. */
+  iconifyUnreachable?: boolean;
 }

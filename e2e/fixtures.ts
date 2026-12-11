@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test as base, expect } from "@playwright/test";
 import { docker, RUN_LABEL } from "./docker";
+import { startIconifyStub, type IconifyStub } from "./iconify-stub";
 import { watchForLeaks } from "./leaks";
 
 /** The drawing the app opens. */
@@ -37,14 +38,20 @@ async function waitUntilHealthy(url: string, container: string) {
   throw new Error(`App did not become healthy:\n${await docker("logs", container)}`);
 }
 
-export const test = base.extend<{ app: App }>({
+export const test = base.extend<{ app: App; iconify: IconifyStub }>({
   // Every browser test also checks that nothing leaves the machine.
   context: async ({ context }, use) => {
     const leaks = await watchForLeaks(context);
     await use(context);
     expect([...new Set(leaks)], "the browser reached outside localhost").toEqual([]);
   },
-  app: async ({}, use, testInfo) => {
+  /** The Iconify the test's container talks to. */
+  iconify: async ({}, use) => {
+    const stub = await startIconifyStub();
+    await use(stub);
+    await stub.stop();
+  },
+  app: async ({ iconify }, use, testInfo) => {
     const runId = process.env.E2E_RUN_ID!;
     const dir = await mkdtemp(join(tmpdir(), "excalidraw-e2e-"));
     const container = `excalidraw-e2e-${runId}-${randomBytes(4).toString("hex")}`;
@@ -56,6 +63,7 @@ export const test = base.extend<{ app: App }>({
         // Docker picks a free host port.
         "-p", "127.0.0.1::3777",
         "--mount", `type=bind,source=${dir},target=/drawings`,
+        "-e", `ICONIFY_URL=${iconify.url}`,
         process.env.E2E_IMAGE!,
       );
       const address = (await docker("port", container, "3777/tcp")).split("\n")[0];

@@ -132,6 +132,11 @@ export async function readIcon(id: string): Promise<string> {
   return (await request(iconUrl(id))).text();
 }
 
+/** Has the server save a copy of the icon, if it needs one to work offline. */
+export async function keepIcon(id: string): Promise<void> {
+  await request(`/api/icons/keep?id=${encodeURIComponent(id)}`, { method: "POST" });
+}
+
 /** The elements of a hand-drawn shape. */
 export async function readShape(id: string): Promise<IconShape> {
   return (await request(`/api/icons/elements?id=${encodeURIComponent(id)}`)).json();

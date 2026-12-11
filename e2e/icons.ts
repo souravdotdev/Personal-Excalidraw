@@ -2,8 +2,9 @@ import { expect, type Page } from "@playwright/test";
 import type { App } from "./fixtures";
 
 export interface IconResults {
-  icons: { id: string; kind: string; name: string; set: string; category: string }[];
+  icons: { id: string; kind: string; name: string; set: string; category: string; iconify?: { licence: string } }[];
   total: number;
+  iconifyUnreachable?: boolean;
 }
 
 export async function searchIcons(

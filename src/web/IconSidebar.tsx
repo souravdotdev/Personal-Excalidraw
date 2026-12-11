@@ -2,11 +2,13 @@ import { Sidebar } from "@excalidraw/excalidraw";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { useEffect, useState } from "react";
 import type { Icon, IconCategory, IconSearchResult } from "../shared/protocol";
-import { iconUrl, readIconCategories, searchIcons } from "./api";
+import { ApiError, iconUrl, readIconCategories, searchIcons } from "./api";
 import { insertIcon } from "./insertIcon";
 import { insertShape, shapeThumbnail } from "./insertShape";
 
 const NAME = "icons";
+/** Milliseconds. */
+const TYPING_PAUSE = 250;
 
 export const IconSidebarTrigger = () => (
   <Sidebar.Trigger name={NAME} title="Icons">
@@ -27,11 +29,19 @@ function useIconSearch(query: string, category: string) {
   useEffect(() => {
     const controller = new AbortController();
     setFailed(false);
-    searchIcons({ query, category }, controller.signal).then(
-      (found) => setResults({ ...found, query, category }),
-      () => controller.signal.aborted || setFailed(true),
+    // Waits for a pause in typing, so that Iconify isn't asked about every letter.
+    const timer = setTimeout(
+      () =>
+        searchIcons({ query, category }, controller.signal).then(
+          (found) => setResults({ ...found, query, category }),
+          () => controller.signal.aborted || setFailed(true),
+        ),
+      query ? TYPING_PAUSE : 0,
     );
-    return () => controller.abort();
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [query, category]);
 
   async function showMore() {
@@ -63,9 +73,10 @@ function IconBrowser({ api }: { api: ExcalidrawImperativeAPI }) {
   }, []);
 
   const insert = (icon: Icon) =>
-    (icon.kind === "elements" ? insertShape : insertIcon)(api, icon.id).catch(() =>
-      api.setToast({ message: `Couldn't add ${icon.name}` }),
-    );
+    (icon.kind === "elements" ? insertShape : insertIcon)(api, icon.id).catch((error) => {
+      const reason = error instanceof ApiError && error.code === "unreachable" ? ` ${error.message}` : "";
+      api.setToast({ message: `Couldn't add ${icon.name}.${reason}` });
+    });
 
   return (
     <div className="icons">
@@ -90,24 +101,39 @@ function IconBrowser({ api }: { api: ExcalidrawImperativeAPI }) {
       {/* A new search starts at the top. */}
       <div className="icons-results" key={`${results?.category}/${results?.query}`}>
         {failed && <p role="alert">Couldn't search icons.</p>}
-        {results?.total === 0 && <p>No icons match “{results.query}”</p>}
+        {results?.iconifyUnreachable ? (
+          <p role="status">
+            {results.total === 0
+              ? `No built-in icons match “${results.query}”, and Iconify can't be reached. Check your internet connection.`
+              : "Iconify can't be reached, so only icons you've used before are shown."}
+          </p>
+        ) : (
+          results?.total === 0 && <p>No icons match “{results.query}”</p>
+        )}
+        {results?.icons.some((icon) => icon.iconify) && (
+          <p className="icons-note">Icons with a licence under them are from Iconify.</p>
+        )}
         <div className="icons-grid">
-          {results?.icons.map((icon) => (
-            <button
-              key={icon.id}
-              type="button"
-              className="icons-item"
-              title={`${icon.name} (${icon.set})`}
-              aria-label={`Insert ${icon.name} (${icon.set})`}
-              onClick={() => insert(icon)}
-            >
-              {icon.kind === "elements" ? (
-                <ShapeThumbnail id={icon.id} />
-              ) : (
-                <img src={iconUrl(icon.id)} alt="" loading="lazy" />
-              )}
-            </button>
-          ))}
+          {results?.icons.map((icon) => {
+            const source = icon.iconify ? `${icon.set}, from Iconify, ${icon.iconify.licence}` : icon.set;
+            return (
+              <button
+                key={icon.id}
+                type="button"
+                className="icons-item"
+                title={`${icon.name} (${source})`}
+                aria-label={`Insert ${icon.name} (${source})`}
+                onClick={() => insert(icon)}
+              >
+                {icon.kind === "elements" ? (
+                  <ShapeThumbnail id={icon.id} />
+                ) : (
+                  <img src={iconUrl(icon.id)} alt="" loading="lazy" />
+                )}
+                {icon.iconify && <span className="icons-licence">{icon.iconify.licence}</span>}
+              </button>
+            );
+          })}
         </div>
         {results && results.icons.length < results.total && (
           <button type="button" className="icons-more" onClick={() => showMore().catch(() => {})}>

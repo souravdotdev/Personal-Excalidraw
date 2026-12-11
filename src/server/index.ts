@@ -5,6 +5,7 @@ import { createMcpHandler } from "@modelcontextprotocol/server";
 import { Hono, type Context } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { ErrorCode, MoveRequest } from "../shared/protocol";
+import { createIconify, IconifyUnreachable } from "./iconify";
 import { createIcons } from "./icons";
 import { guardUpgrades, securityGuard } from "./security";
 import { createStore, StoreError } from "./store";
@@ -12,7 +13,8 @@ import { createMcpServer, runTool } from "./tools";
 
 const port = Number(process.env.PORT ?? 3777);
 const store = createStore(process.env.DRAWINGS_DIR ?? "/drawings");
-const icons = createIcons("./dist/icons");
+const iconify = createIconify(process.env.ICONIFY_URL ?? "https://api.iconify.design");
+const icons = createIcons("./dist/icons", iconify, store);
 
 const STATUS: Record<ErrorCode, ContentfulStatusCode> = {
   "invalid-path": 400,
@@ -22,6 +24,7 @@ const STATUS: Record<ErrorCode, ContentfulStatusCode> = {
   stale: 412,
   damaged: 422,
   "missing-base": 428,
+  unreachable: 502,
 };
 
 const app = new Hono();
@@ -32,6 +35,9 @@ app.use(securityGuard);
 app.onError((error, c) => {
   if (error instanceof StoreError) {
     return c.json({ error: error.code, message: error.message }, STATUS[error.code]);
+  }
+  if (error instanceof IconifyUnreachable) {
+    return c.json({ error: "unreachable", message: error.message }, STATUS.unreachable);
   }
   console.error(error);
   return c.json({ message: "Something went wrong on the server" }, 500);
@@ -111,10 +117,17 @@ app.delete("/api/trash", async (c) => {
 const numberOf = (c: Context, name: string, fallback: number, max: number) =>
   Math.min(Math.max(Math.trunc(Number(c.req.query(name) ?? fallback)) || 0, 0), max);
 
+const noIcon = (c: Context, id: string) => c.json({ error: "not-found", message: `No icon called ${id}` }, 404);
+
+app.post("/api/icons/keep", async (c) => {
+  const id = c.req.query("id") ?? "";
+  return (await icons.keep(id)) ? c.body(null, 204) : noIcon(c, id);
+});
+
 app.get("/api/icons/svg", async (c) => {
   const id = c.req.query("id") ?? "";
   const svg = await icons.svg(id);
-  if (svg === null) return c.json({ error: "not-found", message: `No icon called ${id}` }, 404);
+  if (svg === null) return noIcon(c, id);
   return c.body(svg, 200, {
     "Content-Type": "image/svg+xml; charset=utf-8",
     // Icons only change when the app is rebuilt.

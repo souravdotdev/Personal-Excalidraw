@@ -42,6 +42,16 @@ libraries. Their authors and the licence are listed in
 Your own Excalidraw library is saved in your drawings folder, as
 `.excalidraw-app/library.excalidrawlib`.
 
+## Icons from Iconify
+
+When no built-in icon or shape matches a search, the app looks on
+[Iconify](https://iconify.design/) and shows each result's licence. Icons you use
+are saved in your drawings folder, in `.excalidraw-app/icons/`, so they work
+offline afterwards.
+
+Iconify is the only outside service the running app contacts. Only the app's
+server contacts it, and sends it only search words and icon ids.
+
 ## Connect Claude
 
 Claude Code and Claude Desktop can list your drawings and read what's in them,
