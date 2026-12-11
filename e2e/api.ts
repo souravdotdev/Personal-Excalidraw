@@ -42,6 +42,27 @@ export const move = (app: App, from: string, to: string) =>
     body: JSON.stringify({ from, to }),
   });
 
+export const sendToTrash = (app: App, path: string) =>
+  fetch(`${app.url}/api/trash?path=${encodeURIComponent(path)}`, { method: "POST" });
+
+/** What is in the trash, newest first. */
+export async function getTrash(app: App) {
+  return (await (await fetch(`${app.url}/api/trash`)).json()).entries;
+}
+
+/** Sends something to the trash and gives the id it has there. */
+export async function trashed(app: App, path: string): Promise<string> {
+  return (await (await sendToTrash(app, path)).json()).id;
+}
+
+export const restore = (app: App, id: string) =>
+  fetch(`${app.url}/api/trash/${id}/restore`, { method: "POST" });
+
+export const deleteFromTrash = (app: App, id: string) =>
+  fetch(`${app.url}/api/trash/${id}`, { method: "DELETE" });
+
+export const emptyTrash = (app: App) => fetch(`${app.url}/api/trash`, { method: "DELETE" });
+
 export async function etagOf(app: App, path = DEFAULT_DRAWING): Promise<string> {
   return (await getDrawing(app, path)).headers.get("ETag")!;
 }

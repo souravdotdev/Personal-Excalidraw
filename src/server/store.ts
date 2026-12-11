@@ -15,7 +15,8 @@ import {
   unlink,
 } from "node:fs/promises";
 import { basename, dirname, join, relative, sep } from "node:path";
-import { DRAWING_EXTENSION, type ErrorCode, type TreeNode } from "../shared/protocol";
+import { DRAWING_EXTENSION, type ErrorCode, type TrashEntry, type TreeNode } from "../shared/protocol";
+import { createTrash } from "./trash";
 
 /** The app's own hidden directory inside the drawings folder. */
 const APP_DIR = ".excalidraw-app";
@@ -74,6 +75,8 @@ function isLibrary(content: string): boolean {
 }
 
 export function createStore(root: string) {
+  const trash = createTrash(join(root, APP_DIR, "trash"));
+
   /**
    * Turns a path relative to the drawings folder into an absolute one. Rejects
    * absolute paths, parent traversal, hidden segments and symlinks that leave
@@ -213,6 +216,40 @@ export function createStore(root: string) {
     }
   }
 
+  /** What is at a path returned by `resolveEntry`, which `path` names. */
+  async function inspect(entry: string, path: string) {
+    const info = await lstat(entry).catch((error) => {
+      if (isErrno(error, "ENOENT")) throw new StoreError("not-found", `Nothing at ${path}`);
+      throw error;
+    });
+    // A symlink counts as what it points to, but is moved as what it is.
+    const isFolder = info.isSymbolicLink() ? (await stat(entry)).isDirectory() : info.isDirectory();
+    return { isFolder, isDirectory: info.isDirectory() };
+  }
+
+  /**
+   * The folder an item from the trash goes back into, recreating whatever of it
+   * is missing. `parent` is relative to the drawings folder.
+   */
+  async function recreateFolder(parent: string): Promise<string> {
+    if (parent === "") return realpath(root);
+    try {
+      const folder = await resolvePath(parent);
+      await mkdir(folder, { recursive: true });
+      return folder;
+    } catch (error) {
+      // A file where a folder should be makes either step fail.
+      console.error(error);
+      throw new StoreError("exists", `Can't recreate the folder ${parent}: something else is in the way`);
+    }
+  }
+
+  async function findInTrash(id: string) {
+    const found = await trash.get(id);
+    if (!found) throw new StoreError("not-found", "That isn't in the trash any more");
+    return found;
+  }
+
   /** Writes the content to a staging file and flushes it to disk. */
   async function stage(content: string): Promise<string> {
     const dir = join(root, APP_DIR, "tmp");
@@ -337,11 +374,7 @@ export function createStore(root: string) {
       const source = await resolveEntry(from);
       const target = await resolveEntry(to);
       return serialised(async () => {
-        const info = await lstat(source).catch((error) => {
-          if (isErrno(error, "ENOENT")) throw new StoreError("not-found", `Nothing at ${from}`);
-          throw error;
-        });
-        const isFolder = info.isSymbolicLink() ? (await stat(source)).isDirectory() : info.isDirectory();
+        const { isFolder, isDirectory } = await inspect(source, from);
         if (!isFolder && !(from.endsWith(DRAWING_EXTENSION) && to.endsWith(DRAWING_EXTENSION))) {
           throw new StoreError("invalid-path", `A drawing's name ends in ${DRAWING_EXTENSION}`);
         }
@@ -350,7 +383,7 @@ export function createStore(root: string) {
           throw new StoreError("invalid-path", "A folder can't be moved into itself");
         }
         try {
-          await moveWithoutOverwriting(source, target, info.isDirectory());
+          await moveWithoutOverwriting(source, target, isDirectory);
         } catch (error) {
           if (isErrno(error, "EEXIST")) throw new StoreError("exists", `${to} already exists`);
           if (isErrno(error, "ENOENT")) throw new StoreError("not-found", `No folder for ${to}`);
@@ -358,6 +391,72 @@ export function createStore(root: string) {
         }
         await syncDirectory(dirname(target));
         if (dirname(source) !== dirname(target)) await syncDirectory(dirname(source));
+      });
+    },
+
+    /** Moves a drawing or a folder, with everything in it, to the trash. */
+    async moveToTrash(path: string): Promise<TrashEntry> {
+      const source = await resolveEntry(path);
+      return serialised(async () => {
+        const { isFolder } = await inspect(source, path);
+        if (!isFolder && !path.endsWith(DRAWING_EXTENSION)) {
+          throw new StoreError("invalid-path", "Only drawings and folders go to the trash");
+        }
+        const kind = isFolder ? "folder" : "drawing";
+        const entry = await trash.add({ originalPath: path, kind, reason: "deleted" }, (payload) =>
+          rename(source, payload),
+        );
+        await syncDirectory(dirname(source));
+        return entry;
+      });
+    },
+
+    listTrash: () => trash.list(),
+
+    /**
+     * Puts an item from the trash back where it was. Never overwrites: if its
+     * name is taken it gets a new one. Returns where it ended up.
+     */
+    async restore(id: string): Promise<{ path: string }> {
+      return serialised(async () => {
+        const { entry, payload } = await findInTrash(id);
+
+        const slash = entry.originalPath.lastIndexOf("/");
+        const parent = entry.originalPath.slice(0, Math.max(slash, 0));
+        const name = entry.originalPath.slice(slash + 1);
+        const folder = await recreateFolder(parent);
+        const extension = entry.kind === "drawing" ? DRAWING_EXTENSION : "";
+        const stem = name.slice(0, name.length - extension.length);
+        const isDirectory = (await lstat(payload)).isDirectory();
+
+        for (let attempt = 0; ; attempt++) {
+          const suffix = attempt === 0 ? "" : attempt === 1 ? " (restored)" : ` (restored ${attempt})`;
+          const candidate = stem + suffix + extension;
+          try {
+            await moveWithoutOverwriting(payload, join(folder, candidate), isDirectory);
+          } catch (error) {
+            if (isErrno(error, "EEXIST")) continue;
+            throw error;
+          }
+          await syncDirectory(folder);
+          await trash.remove(id);
+          return { path: parent ? `${parent}/${candidate}` : candidate };
+        }
+      });
+    },
+
+    /** Removes one item in the trash for good. */
+    async deleteFromTrash(id: string): Promise<void> {
+      return serialised(async () => {
+        await findInTrash(id);
+        await trash.remove(id);
+      });
+    },
+
+    /** Removes everything listed in the trash for good. */
+    async emptyTrash(): Promise<void> {
+      return serialised(async () => {
+        for (const { id } of await trash.list()) await trash.remove(id);
       });
     },
 
