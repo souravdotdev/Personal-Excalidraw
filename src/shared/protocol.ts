@@ -2,9 +2,12 @@
  * HTTP API shared by the server and the web app.
  *
  * GET  /api/health
+ * GET  /api/tree             { children: TreeNode[] }, the drawings folder
  * GET  /api/drawing?path=…   the file's content, its content hash in ETag
  * PUT  /api/drawing?path=…   save the body over the version named in If-Match
  * POST /api/drawing?path=…   create from the body; never overwrites
+ * POST /api/folder?path=…    create a folder; never overwrites
+ * POST /api/move             { from, to }: rename or move; never overwrites
  * GET  /api/icons/categories   IconCategory[]
  * GET  /api/icons/svg?id=…     one icon as an SVG file
  * GET  /api/icons/search?q=…&category=…&offset=…&limit=…
@@ -34,6 +37,18 @@ export interface WriteResult {
 }
 
 export const DRAWING_EXTENSION = ".excalidraw";
+
+/** Body of POST /api/move. `to` is the full new path, not the folder to put it in. */
+export interface MoveRequest {
+  from: string;
+  to: string;
+}
+
+/** An entry in the drawings folder. Folders come before drawings, each by name. */
+export type TreeNode =
+  | { type: "folder"; name: string; path: string; children: TreeNode[] }
+  /** `name` is the file name without the extension. */
+  | { type: "drawing"; name: string; path: string };
 
 export interface IconCategory {
   id: string;

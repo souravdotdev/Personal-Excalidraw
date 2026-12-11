@@ -1,4 +1,12 @@
-import type { ErrorBody, ErrorCode, IconCategory, IconSearchResult, WriteResult } from "../shared/protocol";
+import type {
+  ErrorBody,
+  ErrorCode,
+  IconCategory,
+  IconSearchResult,
+  MoveRequest,
+  TreeNode,
+  WriteResult,
+} from "../shared/protocol";
 
 export class ApiError extends Error {
   constructor(
@@ -20,6 +28,23 @@ async function request(url: string, init?: RequestInit): Promise<Response> {
 }
 
 const drawingUrl = (path: string) => `/api/drawing?path=${encodeURIComponent(path)}`;
+
+export async function readTree(): Promise<TreeNode[]> {
+  const response = await request("/api/tree", { cache: "no-store" });
+  return (await response.json()).children;
+}
+
+export async function createFolder(path: string): Promise<void> {
+  await request(`/api/folder?path=${encodeURIComponent(path)}`, { method: "POST" });
+}
+
+export async function move(from: string, to: string): Promise<void> {
+  await request("/api/move", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ from, to } satisfies MoveRequest),
+  });
+}
 
 export async function readDrawing(path: string): Promise<{ content: string; hash: string }> {
   const response = await request(drawingUrl(path));

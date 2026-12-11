@@ -22,8 +22,11 @@ export function createAutosave(
   /** There are changes that no save has picked up yet. */
   let pending = false;
   let saving: Promise<void> | undefined;
-  /** Failed saves in a row. While above zero, only the retry timer saves. */
+  /** Failed saves in a row. While above zero, only the retry timer and `flush` save. */
   let failures = 0;
+  let lastError: unknown;
+  /** No save may start for now. */
+  let held = false;
 
   function schedule() {
     clearTimeout(idle);
@@ -41,7 +44,7 @@ export function createAutosave(
   function run() {
     clearTimers();
     // A save in progress picks this up when it finishes.
-    if (saving || !pending) return;
+    if (held || saving || !pending) return;
     pending = false;
     saving = save().then(
       () => {
@@ -57,6 +60,7 @@ export function createAutosave(
         saving = undefined;
         pending = true;
         failures++;
+        lastError = error;
         clearTimers();
         retry = window.setTimeout(run, retryDelay(failures));
         onStatus("failed", error);
@@ -72,6 +76,33 @@ export function createAutosave(
       if (failures > 0) return;
       onStatus("saving");
       schedule();
+    },
+    /** Saves now. Resolves once every change is on disk; rejects if a save fails. */
+    async flush() {
+      while (pending || saving) {
+        run();
+        await saving;
+        if (failures > 0) throw lastError;
+      }
+    },
+    /**
+     * Runs `task` while no save is in progress or can start. Changes made in
+     * the meantime are saved afterwards.
+     */
+    async hold(task: () => Promise<void>) {
+      held = true;
+      try {
+        await saving;
+        await task();
+      } finally {
+        held = false;
+        run();
+      }
+    },
+    /** Stops all timers, for good. */
+    stop() {
+      held = true;
+      clearTimers();
     },
   };
 }
