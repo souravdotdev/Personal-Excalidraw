@@ -70,6 +70,7 @@ function createSession(
   onSaveState: (state: SaveState) => void,
   onRemoved: (removed: boolean) => void,
   onConflict: (editor: EditorHandle) => void,
+  mayEdit: () => boolean,
 ) {
   let path = drawing.path;
   let hash = drawing.hash;
@@ -126,7 +127,8 @@ function createSession(
       // The first call is the drawing as loaded, which is already on disk.
       const changed = seen !== undefined && print !== seen;
       seen = print;
-      if (changed) autosave.changed();
+      // A view-only editor still allows a few changes, such as showing the grid.
+      if (changed && mayEdit()) autosave.changed();
     },
   };
   return session;
@@ -157,14 +159,18 @@ interface Props {
   onConflict: (editor: EditorHandle) => void;
   /** The user gave up on saving the changes. */
   onDiscard: () => void;
+  /** Another tab is the one editing. */
+  viewOnly: boolean;
+  /** False once changes made here should no longer be saved. */
+  mayEdit: () => boolean;
   ref?: Ref<EditorHandle>;
 }
 
 /** Edits one drawing. Give it a new `key` to open another. */
-export function Editor({ drawing, onSaveAgain, onConflict, onDiscard, ref }: Props) {
+export function Editor({ drawing, onSaveAgain, onConflict, onDiscard, viewOnly, mayEdit, ref }: Props) {
   const [saveState, setSaveState] = useState<SaveState>({ status: "saved" });
   const [removed, setRemoved] = useState(false);
-  const [session] = useState(() => createSession(drawing, setSaveState, setRemoved, onConflict));
+  const [session] = useState(() => createSession(drawing, setSaveState, setRemoved, onConflict, mayEdit));
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null);
   const name = drawingName(drawing.path);
 
@@ -192,13 +198,18 @@ export function Editor({ drawing, onSaveAgain, onConflict, onDiscard, ref }: Pro
         name={name}
         onChange={session.onChange}
         excalidrawAPI={setApi}
-        renderTopRightUI={() => <IconSidebarTrigger />}
+        // Left undefined otherwise, so the editor's own view mode still works.
+        viewModeEnabled={viewOnly ? true : undefined}
+        renderTopRightUI={() => (viewOnly ? null : <IconSidebarTrigger />)}
       >
         <LocalMainMenu />
-        <IconSidebar api={api} />
+        {!viewOnly && <IconSidebar api={api} />}
       </Excalidraw>
       {removed ? (
-        <RemovedNotice name={name} onSaveAgain={onSaveAgain} {...unsaved} />
+        // A view-only tab with nothing to lose has no reason to write the file.
+        (!viewOnly || session.hasUnsaved()) && (
+          <RemovedNotice name={name} onSaveAgain={onSaveAgain} {...unsaved} />
+        )
       ) : (
         saveState.status === "failed" && (
           <div className="notice" role="alert">

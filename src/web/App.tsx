@@ -7,19 +7,27 @@ import { fileName } from "./paths";
 import { pathOf, useWorkspace } from "./workspace";
 
 export function App() {
-  const { tree, view, editor, actions, conflict, dismissConflict, onConflict } = useWorkspace();
+  const workspace = useWorkspace();
+  const { tree, view, editor, actions, conflict, dismissConflict, onConflict, viewOnly } = workspace;
   const [error, setError] = useState<string>();
 
   useFileDrop((files) => {
+    if (viewOnly) return;
     setError(undefined);
     actions.importFiles(files).catch((error: Error) => setError(error.message));
   });
 
   return (
     <div className="layout">
-      <FileBrowser tree={tree} openPath={pathOf(view)} actions={actions} />
+      <FileBrowser tree={tree} openPath={pathOf(view)} actions={actions} viewOnly={viewOnly} />
       <main>
         <div className="notices-top">
+          {viewOnly && (
+            <div className="notice">
+              <span>You're editing in another tab, so this one is view-only.</span>
+              <button onClick={workspace.useHere}>Use here</button>
+            </div>
+          )}
           {conflict && (
             <ConflictNotice
               conflict={conflict}
@@ -51,6 +59,8 @@ export function App() {
             key={view.key}
             ref={editor}
             drawing={view.drawing}
+            viewOnly={viewOnly}
+            mayEdit={workspace.mayEdit}
             onSaveAgain={actions.saveAgain}
             onConflict={onConflict}
             onDiscard={() => actions.discardChanges().catch((error: Error) => setError(error.message))}

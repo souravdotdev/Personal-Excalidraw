@@ -1,6 +1,7 @@
 // Which drawing is open, and what is in the drawings folder.
 import { loadFromBlob, serializeAsJSON } from "@excalidraw/excalidraw";
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { DRAWING_EXTENSION, type TreeNode } from "../shared/protocol";
 import {
   ApiError,
@@ -14,6 +15,7 @@ import {
   restoreFromTrash,
   saveDrawing,
 } from "./api";
+import { connectBridge } from "./bridgeClient";
 import type { EditorHandle, OpenDrawing } from "./Editor";
 import { toDrawing } from "./fileDrop";
 import { drawingName, fileName, flatten, isWithin, join, parentOf } from "./paths";
@@ -134,6 +136,11 @@ export function useWorkspace() {
   const [tree, setTree] = useState<TreeNode[]>([]);
   const [view, setView] = useState<View>({ status: "loading" });
   const [conflict, setConflict] = useState<Conflict>();
+  /** Whether this tab is the one that may edit; undefined until the server says. */
+  const [active, setActive] = useState<boolean>();
+  /** False once this tab has handed over: from then on, changes aren't saved. */
+  const mayEdit = useRef(true);
+  const bridge = useRef<ReturnType<typeof connectBridge>>(null);
   const editor = useRef<EditorHandle>(null);
   /** The view as of now, for actions that run after waiting their turn. */
   const current = useRef(view);
@@ -258,12 +265,48 @@ export function useWorkspace() {
     }
   }
 
-  useEffect(() => {
-    inTurn(async () => {
+  /** This tab has become the one that edits. */
+  async function takeOver() {
+    const view = current.current;
+    const wasViewOnly = !mayEdit.current;
+    mayEdit.current = true;
+    if (view.status === "loading") {
+      // The first time. Loaded only now, after any other tab has saved.
+      const next = await load(await startingPath(await readTree()));
+      setActive(true);
+      show(next);
+      return refresh();
+    }
+    // What is on screen may be out of date. Unsaved changes are kept, though.
+    if (wasViewOnly && view.status === "open" && !editor.current?.hasUnsaved()) {
       const found = await readTree();
-      show(await load(await startingPath(found)));
-      await refresh();
-    }).catch((error: Error) => show({ status: "error", message: error.message }));
+      const stillThere = flatten(found).some((node) => node.path === view.drawing.path);
+      show(await load(stillThere ? view.drawing.path : await startingPath(found)));
+    }
+    setActive(true);
+  }
+
+  /** Another tab is taking over: save what there is, then stop editing. */
+  async function release() {
+    // Drawn at once, so that nothing more can be changed while saving.
+    flushSync(() => setActive(false));
+    // If it can't be saved, it keeps trying and the user is offered a way out.
+    await saveOpen("").catch(() => {});
+    mayEdit.current = false;
+    return null;
+  }
+
+  useEffect(() => {
+    const connection = connectBridge({
+      onActive: () =>
+        void inTurn(takeOver).catch((error: Error) => {
+          setActive(true);
+          show({ status: "error", message: error.message });
+        }),
+      handlers: { release: () => inTurn(release) },
+    });
+    bridge.current = connection;
+    return connection.close;
   }, []);
 
   /** Brings what is shown in line with the file, in case it changed outside the app. */
@@ -358,7 +401,17 @@ export function useWorkspace() {
     restore: (id) => andRefresh(() => restoreFromTrash(id)),
   };
 
-  const dismissConflict = () => setConflict(undefined);
-
-  return { tree, view, editor, actions, conflict, dismissConflict, onConflict };
+  return {
+    tree,
+    view,
+    editor,
+    actions,
+    conflict,
+    dismissConflict: () => setConflict(undefined),
+    onConflict,
+    /** Another tab is the one editing. */
+    viewOnly: active === false,
+    useHere: () => bridge.current?.claim(),
+    mayEdit: () => mayEdit.current,
+  };
 }
