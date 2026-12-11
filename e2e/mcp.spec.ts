@@ -23,6 +23,18 @@ test("reading a drawing summarises its shapes, text and connections", async ({ a
   });
 });
 
+test("the full content is there on request, without the bytes of embedded images", async ({ app }) => {
+  await app.write("Architecture.excalidraw", ARCHITECTURE);
+
+  const claude = await connectOverHttp(app);
+  const full = await resultOf(claude, "read_drawing", { path: "Architecture.excalidraw", detail: "full" });
+
+  const onDisk = JSON.parse(ARCHITECTURE);
+  expect(full.elements).toEqual(onDisk.elements);
+  expect(full.appState).toEqual(onDisk.appState);
+  expect(full.files).toEqual({ "red-dot": { id: "red-dot", mimeType: "image/png", created: 1 } });
+});
+
 test("Claude can list the folders and drawings", async ({ app }) => {
   await createFolder(app, "Work");
   await createFolder(app, "Work/Auth");

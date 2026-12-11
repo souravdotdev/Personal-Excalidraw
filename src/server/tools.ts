@@ -52,17 +52,29 @@ const TOOLS: Record<string, Tool> = {
     description:
       "Read a drawing. Returns a summary: its shapes with their labels, its free text, and its " +
       "arrows with the ids of the elements they connect (`from` and `to`). Coordinates are in " +
-      "pixels, with y increasing downwards.",
+      "pixels, with y increasing downwards. Ask for `full` detail only when you need styling or " +
+      "other properties the summary leaves out.",
     input: z.object({
       path: z.string().describe("The drawing's path, as returned by list_drawings"),
+      detail: z
+        .enum(["summary", "full"])
+        .default("summary")
+        .describe("`full` returns the drawing file's content, minus the data of embedded images"),
     }),
     annotations: { readOnlyHint: true, openWorldHint: false },
-    async run({ path }, { store }) {
-      const { elements } = JSON.parse((await store.read(path)).content);
-      return json({ path, ...summarise(elements) });
+    async run({ path, detail }, { store }) {
+      const drawing = JSON.parse((await store.read(path)).content);
+      if (detail === "summary") return json({ path, ...summarise(drawing.elements) });
+      return json(withoutImageData(drawing));
     },
   }),
 };
+
+/** Images are stored as base64, which is useless to read and can be megabytes long. */
+function withoutImageData(drawing: { files?: Record<string, { dataURL?: string }> }) {
+  const files = Object.entries(drawing.files ?? {}).map(([id, { dataURL: _, ...rest }]) => [id, rest]);
+  return { ...drawing, files: Object.fromEntries(files) };
+}
 
 /** Runs a tool in the app's own server. */
 export async function runTool(name: string, args: unknown, context: ToolContext): Promise<CallToolResult> {
