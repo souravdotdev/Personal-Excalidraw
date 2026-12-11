@@ -2,7 +2,7 @@
 import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
 import { drawingWith } from "./api";
-import { drawRectangle, entry, expectOpen, openApp, openDrawing, saveStatus } from "./editor";
+import { drawRectangle, entry, expectOpen, openApp, openDrawing } from "./editor";
 import { DEFAULT_DRAWING, expect, test, type App } from "./fixtures";
 
 const CANVAS = "canvas.excalidraw__canvas.interactive";
@@ -110,14 +110,15 @@ test("an exported image with the drawing inside is imported too", async ({ page,
   });
   await openApp(page, app);
   await drawRectangle(page);
+  await expect.poll(() => elementIds(app, DEFAULT_DRAWING)).toHaveLength(1);
   await page.keyboard.press("ControlOrMeta+Shift+E");
   await page.getByRole("checkbox", { name: /embed scene/i }).check({ force: true });
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export to PNG" }).click();
   const png = await readFile(await (await download).path());
-  await page.keyboard.press("Escape");
-  await expect(saveStatus(page)).toHaveText("Saved");
   await app.write("Other.excalidraw", drawingWith("mine"));
+  // A fresh page, without the export dialog in the way.
+  await openApp(page, app);
   await openDrawing(page, "Other.excalidraw");
 
   await drop(page, [{ name: "Sketch.excalidraw.png", content: png, type: "image/png" }]);
