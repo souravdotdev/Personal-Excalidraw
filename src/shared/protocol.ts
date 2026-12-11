@@ -10,6 +10,7 @@
  * POST /api/move             { from, to }: rename or move; never overwrites
  * GET  /api/trash            { entries: TrashEntry[] }, newest first
  * POST /api/trash?path=…     send a drawing or folder to the trash: TrashEntry
+ * POST /api/trash/:id/restore  put it back; never overwrites: { path }
  *
  * Paths are relative to the drawings folder and use "/".
  */

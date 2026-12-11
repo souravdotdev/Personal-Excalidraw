@@ -209,6 +209,23 @@ export function createStore(root: string) {
     return { isFolder, isDirectory: info.isDirectory() };
   }
 
+  /**
+   * The folder an item from the trash goes back into, recreating whatever of it
+   * is missing. `parent` is relative to the drawings folder.
+   */
+  async function recreateFolder(parent: string): Promise<string> {
+    if (parent === "") return realpath(root);
+    try {
+      const folder = await resolvePath(parent);
+      await mkdir(folder, { recursive: true });
+      return folder;
+    } catch (error) {
+      // A file where a folder should be makes either step fail.
+      console.error(error);
+      throw new StoreError("exists", `Can't recreate the folder ${parent}: something else is in the way`);
+    }
+  }
+
   /** Writes the content to a staging file and flushes it to disk. */
   async function stage(content: string): Promise<string> {
     const dir = join(root, APP_DIR, "tmp");
@@ -342,6 +359,40 @@ export function createStore(root: string) {
     },
 
     listTrash: () => trash.list(),
+
+    /**
+     * Puts an item from the trash back where it was. Never overwrites: if its
+     * name is taken it gets a new one. Returns where it ended up.
+     */
+    async restore(id: string): Promise<{ path: string }> {
+      return serialised(async () => {
+        const found = await trash.get(id);
+        if (!found) throw new StoreError("not-found", "That isn't in the trash any more");
+        const { entry, payload } = found;
+
+        const slash = entry.originalPath.lastIndexOf("/");
+        const parent = entry.originalPath.slice(0, Math.max(slash, 0));
+        const name = entry.originalPath.slice(slash + 1);
+        const folder = await recreateFolder(parent);
+        const extension = entry.kind === "drawing" ? DRAWING_EXTENSION : "";
+        const stem = name.slice(0, name.length - extension.length);
+        const isDirectory = (await lstat(payload)).isDirectory();
+
+        for (let attempt = 0; ; attempt++) {
+          const suffix = attempt === 0 ? "" : attempt === 1 ? " (restored)" : ` (restored ${attempt})`;
+          const candidate = stem + suffix + extension;
+          try {
+            await moveWithoutOverwriting(payload, join(folder, candidate), isDirectory);
+          } catch (error) {
+            if (isErrno(error, "EEXIST")) continue;
+            throw error;
+          }
+          await syncDirectory(folder);
+          await trash.remove(id);
+          return { path: parent ? `${parent}/${candidate}` : candidate };
+        }
+      });
+    },
 
     /** Creates a drawing. Never overwrites. */
     async create(path: string, content: string): Promise<{ hash: string }> {

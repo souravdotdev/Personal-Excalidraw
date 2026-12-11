@@ -73,6 +73,8 @@ app.get("/api/trash", async (c) => c.json({ entries: await store.listTrash() }))
 
 app.post("/api/trash", async (c) => c.json(await store.moveToTrash(pathOf(c)), 201));
 
+app.post("/api/trash/:id/restore", async (c) => c.json(await store.restore(c.req.param("id"))));
+
 app.use("/*", serveStatic({ root: "./dist/web" }));
 
 const server = serve({ fetch: app.fetch, port }, () => console.log(`Listening on port ${port}`));

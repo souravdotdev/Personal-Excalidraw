@@ -50,6 +50,14 @@ export async function getTrash(app: App) {
   return (await (await fetch(`${app.url}/api/trash`)).json()).entries;
 }
 
+/** Sends something to the trash and gives the id it has there. */
+export async function trashed(app: App, path: string): Promise<string> {
+  return (await (await sendToTrash(app, path)).json()).id;
+}
+
+export const restore = (app: App, id: string) =>
+  fetch(`${app.url}/api/trash/${id}/restore`, { method: "POST" });
+
 export async function etagOf(app: App, path = DEFAULT_DRAWING): Promise<string> {
   return (await getDrawing(app, path)).headers.get("ETag")!;
 }
