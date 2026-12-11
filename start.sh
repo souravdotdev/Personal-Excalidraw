@@ -86,7 +86,7 @@ echo "Drawings folder: $DRAWINGS_DIR"
 container=$(docker compose ps --format '{{.Name}}' app)
 cat <<EOF
 
-To let Claude read your drawings:
+To let Claude read, create and look at your drawings:
 
 Claude Code: run this once.
   claude mcp add --transport http --scope user excalidraw $url/mcp

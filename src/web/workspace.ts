@@ -16,6 +16,7 @@ import {
   saveDrawing,
 } from "./api";
 import { connectBridge } from "./bridgeClient";
+import { createClaudeRequests } from "./claudeRequests";
 import type { EditorHandle, OpenDrawing } from "./Editor";
 import { toDrawing } from "./fileDrop";
 import { drawingName, fileName, flatten, isWithin, join, parentOf } from "./paths";
@@ -296,6 +297,15 @@ export function useWorkspace() {
     return null;
   }
 
+  /** Claude's requests. Each runs in its turn, then shows what is on disk now. */
+  const claude = createClaudeRequests({
+    editor: () => editor.current,
+    openPath: () => (current.current.status === "open" ? current.current.drawing.path : undefined),
+    loading: () => current.current.status === "loading",
+    open: switchTo,
+    inTurn: (request) => inTurn(() => request().finally(refresh)),
+  });
+
   useEffect(() => {
     const connection = connectBridge({
       onActive: () =>
@@ -303,7 +313,10 @@ export function useWorkspace() {
           setActive(true);
           show({ status: "error", message: error.message });
         }),
-      handlers: { release: () => inTurn(release) },
+      handlers: {
+        release: () => inTurn(release),
+        ...claude,
+      },
     });
     bridge.current = connection;
     return connection.close;

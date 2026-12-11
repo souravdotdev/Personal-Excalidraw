@@ -48,7 +48,7 @@ export function connectBridge({ onActive, handlers }: Options) {
       const { id, name, params } = message;
       if (name === "release") wantsActive = false;
       try {
-        send(current, { type: "response", id, result: await handlers[name](params) });
+        send(current, { type: "response", id, result: await (handlers[name] as (params: unknown) => Promise<unknown>)(params) });
       } catch (error) {
         send(current, { type: "response", id, error: (error as Error).message });
       }

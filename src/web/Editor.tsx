@@ -62,6 +62,10 @@ export interface EditorHandle {
   setRemoved(removed: boolean): void;
   /** Writes the drawing back to where its removed file was. */
   saveAgain(): Promise<void>;
+  /** The editor itself, once it has started. */
+  api(): ExcalidrawImperativeAPI | null;
+  /** What the user is in the middle of, such as "drawing" or "typing"; nothing if they're idle. */
+  busy(): string | undefined;
 }
 
 /** Tracks one open drawing and writes it back to its file. */
@@ -78,6 +82,7 @@ function createSession(
   let seen: string | undefined;
   let removed = false;
   let conflicted = false;
+  let api: ExcalidrawImperativeAPI | null = null;
 
   const content = () => serializeAsJSON(...toFile(scene));
 
@@ -112,6 +117,18 @@ function createSession(
       // Fails rather than overwrite, if a file has turned up there meanwhile.
       ({ hash } = await createDrawing(path, content()));
       setRemoved(false);
+    },
+    api: () => api,
+    setApi(next: ExcalidrawImperativeAPI | null) {
+      api = next;
+    },
+    busy() {
+      const state = api?.getAppState();
+      if (!state) return undefined;
+      if (state.editingTextElement) return "typing";
+      // A stroke, a drag, a resize, or a line with more points to come.
+      if (state.newElement || state.multiElement || state.cursorButton === "down") return "drawing";
+      return undefined;
     },
     hash: () => hash,
     hasUnsaved: autosave.hasUnsaved,
@@ -197,7 +214,10 @@ export function Editor({ drawing, onSaveAgain, onConflict, onDiscard, viewOnly, 
         initialData={drawing.data}
         name={name}
         onChange={session.onChange}
-        excalidrawAPI={setApi}
+        excalidrawAPI={(next) => {
+          session.setApi(next);
+          setApi(next);
+        }}
         // Left undefined otherwise, so the editor's own view mode still works.
         viewModeEnabled={viewOnly ? true : undefined}
         renderTopRightUI={() => (viewOnly ? null : <IconSidebarTrigger />)}

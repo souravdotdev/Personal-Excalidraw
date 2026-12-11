@@ -161,13 +161,14 @@ app.get("/api/icons/search", async (c) =>
 
 // Claude Code connects here. Each request gets its own MCP server, so there
 // are no sessions to keep track of.
-const mcp = createMcpHandler(() => createMcpServer((name, args) => runTool(name, args, { store })));
+const context = () => ({ store, bridge });
+const mcp = createMcpHandler(() => createMcpServer((name, args) => runTool(name, args, context())));
 app.all("/mcp", (c) => mcp.fetch(c.req.raw));
 
 // The stdio program Claude Desktop runs forwards its tool calls here.
 app.post("/api/tool/:name", async (c) => {
   const args = await c.req.json().catch(() => null);
-  return c.json(await runTool(c.req.param("name"), args, { store }));
+  return c.json(await runTool(c.req.param("name"), args, context()));
 });
 
 app.use("/*", serveStatic({ root: "./dist/web" }));
