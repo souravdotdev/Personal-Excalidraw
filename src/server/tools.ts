@@ -1,0 +1,72 @@
+// Claude's tools: one definition of each, shared by both transports. None of
+// them deletes, moves or renames files, and none should.
+import { McpServer, type CallToolResult, type ToolAnnotations } from "@modelcontextprotocol/server";
+import { z } from "zod";
+import type { TreeNode } from "../shared/protocol";
+import type { Store } from "./store";
+
+/** What a tool works with. Only the app's own server has it. */
+export interface ToolContext {
+  store: Store;
+}
+
+interface Tool<Input extends z.ZodObject = z.ZodObject> {
+  description: string;
+  input: Input;
+  annotations: ToolAnnotations;
+  run(args: z.output<Input>, context: ToolContext): Promise<CallToolResult>;
+}
+
+/** Ties the type of `run`'s arguments to the input schema. */
+const tool = <Input extends z.ZodObject>(definition: Tool<Input>) => definition as unknown as Tool;
+
+const json = (value: unknown): CallToolResult => ({
+  content: [{ type: "text", text: JSON.stringify(value) }],
+});
+
+const failure = (message: string): CallToolResult => ({
+  content: [{ type: "text", text: message }],
+  isError: true,
+});
+
+const flatten = (nodes: TreeNode[]): TreeNode[] =>
+  nodes.flatMap((node) => [node, ...(node.type === "folder" ? flatten(node.children) : [])]);
+
+const TOOLS: Record<string, Tool> = {
+  list_drawings: tool({
+    description:
+      "List every folder and drawing in the user's drawings folder. Paths are relative to it; " +
+      "pass a drawing's path to the other tools.",
+    input: z.object({}),
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    async run(_args, { store }) {
+      const nodes = flatten(await store.tree());
+      const paths = (type: TreeNode["type"]) =>
+        nodes.filter((node) => node.type === type).map((node) => node.path);
+      return json({ folders: paths("folder"), drawings: paths("drawing") });
+    },
+  }),
+};
+
+/** Runs a tool in the app's own server. */
+export async function runTool(name: string, args: unknown, context: ToolContext): Promise<CallToolResult> {
+  const found = TOOLS[name];
+  if (!found) return failure(`There is no tool called ${name}`);
+  const parsed = found.input.safeParse(args);
+  if (!parsed.success) return failure(z.prettifyError(parsed.error));
+  try {
+    return await found.run(parsed.data, context);
+  } catch (error) {
+    console.error(error);
+    return failure(error instanceof Error ? error.message : "Something went wrong");
+  }
+}
+
+/** An MCP server offering every tool. `run` decides where a call is carried out. */
+export function createMcpServer(run: (name: string, args: unknown) => Promise<CallToolResult>): McpServer {
+  const server = new McpServer({ name: "excalidraw", version: "0.1.0" });
+  for (const [name, { description, input, annotations }] of Object.entries(TOOLS)) {
+    server.registerTool(name, { description, inputSchema: input, annotations }, (args) => run(name, args));
+  }
+  return server;
+}

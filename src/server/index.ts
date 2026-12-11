@@ -1,9 +1,11 @@
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
+import { createMcpHandler } from "@modelcontextprotocol/server";
 import { Hono, type Context } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { ErrorCode, MoveRequest } from "../shared/protocol";
 import { createStore, StoreError } from "./store";
+import { createMcpServer, runTool } from "./tools";
 
 const port = Number(process.env.PORT ?? 3777);
 const store = createStore(process.env.DRAWINGS_DIR ?? "/drawings");
@@ -68,6 +70,11 @@ app.post("/api/move", async (c) => {
   await store.move(from, to);
   return c.json({});
 });
+
+// Claude Code connects here. Each request gets its own MCP server, so there
+// are no sessions to keep track of.
+const mcp = createMcpHandler(() => createMcpServer((name, args) => runTool(name, args, { store })));
+app.all("/mcp", (c) => mcp.fetch(c.req.raw));
 
 app.use("/*", serveStatic({ root: "./dist/web" }));
 
