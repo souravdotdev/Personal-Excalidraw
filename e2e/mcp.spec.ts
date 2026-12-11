@@ -1,6 +1,7 @@
 import { readdir } from "node:fs/promises";
 import { createDrawing, createFolder, drawingWith } from "./api";
 import { expect, test } from "./fixtures";
+import { rawStatus } from "./http";
 import { callTool, connectOverHttp, connectOverStdio, resultOf } from "./mcp";
 import { ARCHITECTURE } from "./seed";
 
@@ -84,6 +85,14 @@ test("no tool offers to delete, move or rename, and reading changes nothing", as
   for (const { name } of tools) expect(name).not.toMatch(/delete|remove|trash|move|rename/);
   expect(await app.fileStamp("Work/Architecture.excalidraw")).toBe(before);
   expect(await readdir(app.dir, { recursive: true })).toEqual(["Work", "Work/Architecture.excalidraw"]);
+});
+
+test("a website can't reach Claude's tools through the user's browser", async ({ app }) => {
+  for (const path of ["/mcp", "/api/tool/list_drawings"]) {
+    for (const headers of [{ Origin: "https://evil.example" }, { Host: "evil.example" }]) {
+      expect(await rawStatus(app.url + path, headers, "POST"), path).toBe(403);
+    }
+  }
 });
 
 test("Claude can list the folders and drawings", async ({ app }) => {
