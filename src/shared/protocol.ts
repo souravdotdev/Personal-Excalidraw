@@ -13,6 +13,10 @@
  * POST /api/trash/:id/restore  put it back; never overwrites: { path }
  * DELETE /api/trash/:id      remove one item for good
  * DELETE /api/trash          empty the trash
+ * GET  /api/icons/categories   IconCategory[]
+ * GET  /api/icons/svg?id=…     one icon as an SVG file
+ * GET  /api/icons/search?q=…&category=…&offset=…&limit=…
+ *      IconSearchResult, best match first; without q, everything in the category
  *
  * Paths are relative to the drawings folder and use "/".
  */
@@ -61,4 +65,24 @@ export interface TrashEntry {
   reason: "deleted" | "before-ai-edit";
   /** ISO 8601. */
   trashedAt: string;
+}
+
+export interface IconCategory {
+  id: string;
+  label: string;
+}
+
+export interface Icon {
+  /** "<set prefix>:<name>", e.g. "logos:kubernetes". */
+  id: string;
+  name: string;
+  /** The set it comes from, e.g. "Devicon". */
+  set: string;
+  category: string;
+}
+
+export interface IconSearchResult {
+  icons: Icon[];
+  /** Number of matches, of which `icons` is one page. */
+  total: number;
 }
