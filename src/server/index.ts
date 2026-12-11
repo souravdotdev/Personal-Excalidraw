@@ -58,6 +58,20 @@ app.post("/api/drawing",async (c) => c.json(await store.create(pathOf(c), await 
 const numberOf = (c: Context, name: string, fallback: number, max: number) =>
   Math.min(Math.max(Math.trunc(Number(c.req.query(name) ?? fallback)) || 0, 0), max);
 
+app.get("/api/icons/svg", async (c) => {
+  const id = c.req.query("id") ?? "";
+  const svg = await icons.svg(id);
+  if (svg === null) return c.json({ error: "not-found", message: `No icon called ${id}` }, 404);
+  return c.body(svg, 200, {
+    "Content-Type": "image/svg+xml; charset=utf-8",
+    // Icons only change when the app is rebuilt.
+    "Cache-Control": "private, max-age=86400",
+    // An SVG opened as a page of its own must not be able to run anything.
+    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox",
+    "X-Content-Type-Options": "nosniff",
+  });
+});
+
 app.get("/api/icons/categories", async (c) => c.json(await icons.categories()));
 
 app.get("/api/icons/search", async (c) =>

@@ -6,6 +6,7 @@
  * PUT  /api/drawing?path=…   save the body over the version named in If-Match
  * POST /api/drawing?path=…   create from the body; never overwrites
  * GET  /api/icons/categories   IconCategory[]
+ * GET  /api/icons/svg?id=…     one icon as an SVG file
  * GET  /api/icons/search?q=…&category=…&offset=…&limit=…
  *      IconSearchResult, best match first; without q, everything in the category
  *

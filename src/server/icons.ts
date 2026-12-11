@@ -2,6 +2,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { IconifyJSON } from "@iconify/types";
+import { getIconData, iconToHTML, iconToSVG } from "@iconify/utils";
 import type { Icon, IconCategory, IconSearchResult } from "../shared/protocol";
 import { NICKNAMES } from "./icon-nicknames";
 
@@ -46,6 +47,9 @@ function rank({ words }: Entry, query: string[]): number | null {
   if (query.length > 1 && query.every((word) => name.includes(word))) return 5;
   return null;
 }
+
+/** Length in pixels of the longer side of a served SVG. */
+const SVG_SIZE = 256;
 
 /** The entries that match the words typed, or a nickname for them. */
 function bestFirst(entries: Entry[], typed: string[]): Entry[] {
@@ -98,6 +102,22 @@ export function createIcons(dir: string) {
   const catalogue = () => (loaded ??= load());
 
   return {
+    /** The icon as a standalone SVG file, or null if there is no such icon. */
+    async svg(id: string): Promise<string | null> {
+      const [prefix, name = ""] = id.split(":");
+      const { sets } = await catalogue();
+      const set = sets.get(prefix);
+      const data = set && getIconData(set, name);
+      if (!data) return null;
+      const { width = 16, height = 16 } = data;
+      const scale = SVG_SIZE / Math.max(width, height);
+      const { body, attributes } = iconToSVG(data, {
+        width: Math.round(width * scale),
+        height: Math.round(height * scale),
+      });
+      return iconToHTML(body, attributes);
+    },
+
     async categories(): Promise<IconCategory[]> {
       return CATEGORIES;
     },
