@@ -6,6 +6,7 @@ import { getIconData, iconToHTML, iconToSVG } from "@iconify/utils";
 import type { Icon, IconCategory, IconSearchResult } from "../shared/protocol";
 import { NICKNAMES } from "./icon-nicknames";
 import type { Iconify } from "./iconify";
+import { sanitiseSvg } from "./sanitise-svg";
 
 /** In the order they are offered for browsing. */
 const CATEGORIES: IconCategory[] = [
@@ -51,6 +52,19 @@ function rank({ words }: Entry, query: string[]): number | null {
 
 /** Length in pixels of the longer side of a served SVG. */
 const SVG_SIZE = 256;
+
+/** One icon of a set as a standalone SVG file, or null if the set doesn't have it. */
+function toSvg(set: IconifyJSON, name: string): string | null {
+  const data = getIconData(set, name);
+  if (!data) return null;
+  const { width = 16, height = 16 } = data;
+  const scale = SVG_SIZE / Math.max(width, height);
+  const { body, attributes } = iconToSVG(data, {
+    width: Math.round(width * scale),
+    height: Math.round(height * scale),
+  });
+  return iconToHTML(body, attributes);
+}
 
 /** The entries that match the words typed, or a nickname for them. */
 function bestFirst(entries: Entry[], typed: string[]): Entry[] {
@@ -102,21 +116,23 @@ export function createIcons(dir: string, iconify: Iconify) {
   let loaded: ReturnType<typeof load> | undefined;
   const catalogue = () => (loaded ??= load());
 
+  async function builtInSvg(id: string): Promise<string | null> {
+    const [prefix, name = ""] = id.split(":");
+    const { sets } = await catalogue();
+    const set = sets.get(prefix);
+    return set ? toSvg(set, name) : null;
+  }
+
+  async function iconifySvg(id: string): Promise<string | null> {
+    const set = await iconify.icon(id);
+    const svg = set && toSvg(set, id.split(":")[1]);
+    return svg ? sanitiseSvg(svg) : null;
+  }
+
   return {
     /** The icon as a standalone SVG file, or null if there is no such icon. */
     async svg(id: string): Promise<string | null> {
-      const [prefix, name = ""] = id.split(":");
-      const { sets } = await catalogue();
-      const set = sets.get(prefix);
-      const data = set && getIconData(set, name);
-      if (!data) return null;
-      const { width = 16, height = 16 } = data;
-      const scale = SVG_SIZE / Math.max(width, height);
-      const { body, attributes } = iconToSVG(data, {
-        width: Math.round(width * scale),
-        height: Math.round(height * scale),
-      });
-      return iconToHTML(body, attributes);
+      return (await builtInSvg(id)) ?? iconifySvg(id);
     },
 
     async categories(): Promise<IconCategory[]> {

@@ -1,5 +1,7 @@
 import { searchIcons } from "./icons";
-import { expect, test } from "./fixtures";
+import { expect, test, type App } from "./fixtures";
+
+const getIcon = (app: App, id: string) => fetch(`${app.url}/api/icons/svg?id=${encodeURIComponent(id)}`);
 
 test("when nothing built in matches, Iconify's icons are offered with their licences", async ({ app }) => {
   const { icons, total } = await searchIcons(app, { q: "narwhal" });
@@ -34,4 +36,76 @@ test("Iconify is left alone when something built in matches, or when only browsi
   await fetch(`${app.url}/api/icons/svg?id=logos:kubernetes`);
 
   expect(iconify.requests).toEqual([]);
+});
+
+test("an Iconify icon can be fetched as a standalone SVG", async ({ app }) => {
+  const response = await getIcon(app, "mdi:narwhal");
+
+  expect(response.status).toBe(200);
+  expect(response.headers.get("Content-Type")).toContain("image/svg+xml");
+  const svg = await response.text();
+  expect(svg).toMatch(/^<svg [^>]*xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
+  expect(svg).toContain('viewBox="0 0 24 24"');
+  expect(svg).toContain('d="M22 5l-1 3v7h-6l-2 7H7l1-8l6-5z"');
+});
+
+test("an icon neither built in nor on Iconify is a 404", async ({ app }) => {
+  for (const id of ["mdi:no-such-thing", "nope:narwhal", "mdi:../search", "mdi:a,b"]) {
+    expect.soft((await getIcon(app, id)).status, id).toBe(404);
+  }
+});
+
+test("scripts and references to elsewhere are stripped from what Iconify sends", async ({ app, iconify }) => {
+  iconify.icons["mdi:hostile"] = `
+    <script>alert("script element")</script>
+    <SCRIPT href="https://evil.example/a.js"/>
+    <path d="M1 1h2" onclick="alert(1)" OnLoad='alert(2)' fill="url(https://evil.example/fill.svg#a)"/>
+    <path d="M2 2h2" style="fill: u&#x72;l('//evil.example/b.png')" filter="u\\72l(https://evil.example/c)"/>
+    <style>@import "https://evil.example/d.css";</style>
+    <style><![CDATA[ path { background: url(https://evil.example/e.png) } ]]></style>
+    <style>@im<!-- split -->port "https://evil.example/f.css";</style>
+    <image href="https://evil.example/g.png" width="1" height="1"/>
+    <image xlink:href="data:image/svg+xml;base64,PHN2Zy8+" width="1" height="1"/>
+    <use href="https://evil.example/h.svg#x"/>
+    <use xlink:href="&#106;avascript:alert(3)"/>
+    <a href="https://evil.example/link"><path d="M3 3h2"/></a>
+    <foreignObject><iframe src="https://evil.example/frame"></iframe></foreignObject>
+    <set attributeName="href" to="javascript:alert(4)"/>
+    <feImage href="https://evil.example/i.png"/>
+    <!DOCTYPE x SYSTEM "https://evil.example/dtd">
+    <?xml-stylesheet href="https://evil.example/j.css"?>
+  `;
+
+  const response = await getIcon(app, "mdi:hostile");
+
+  expect(response.status).toBe(200);
+  const svg = await response.text();
+  expect(svg).not.toMatch(/script|onclick|onload|evil\.example|@import|foreignObject|iframe|alert\(|svg\+xml;base64/i);
+  // The drawing itself survives.
+  expect(svg).toContain('d="M1 1h2"');
+  expect(svg).toContain('d="M2 2h2"');
+});
+
+test("stripping leaves what an icon needs to look right", async ({ app, iconify }) => {
+  iconify.icons["mdi:gradient"] =
+    '<defs><linearGradient id="g"><stop offset="0" stop-color="#f00"/></linearGradient></defs>' +
+    "<style>.a { fill: url(#g) }</style>" +
+    '<path class="a" d="M0 0h24v24H0z"/><use href="#g"/><use xlink:href="#g"/>' +
+    '<image width="1" height="1" href="data:image/png;base64,iVBORw0KGgo="/>' +
+    "<title>Fish &amp; chips</title>";
+
+  const svg = await (await getIcon(app, "mdi:gradient")).text();
+
+  for (const kept of [
+    '<linearGradient id="g">',
+    'stop-color="#f00"',
+    "<style>.a { fill: url(#g) }</style>",
+    'class="a"',
+    '<use href="#g">',
+    'xlink:href="#g"',
+    'href="data:image/png;base64,iVBORw0KGgo="',
+    "<title>Fish &amp; chips</title>",
+  ]) {
+    expect.soft(svg).toContain(kept);
+  }
 });
