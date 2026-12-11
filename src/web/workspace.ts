@@ -37,6 +37,8 @@ export interface Actions {
   rename(node: TreeNode, name: string): Promise<void>;
   /** Moves a drawing or folder into `folder`. */
   moveInto(path: string, folder: string): Promise<void>;
+  /** Writes the open drawing again after its file was removed. */
+  saveAgain(): Promise<void>;
 }
 
 /** A name the user typed, as a file or folder name. */
@@ -156,9 +158,20 @@ export function useWorkspace() {
     const open = editor.current;
     if (view.status !== "open" || !open) return;
 
+    let onDisk: string | undefined;
+    try {
+      onDisk = await readHash(view.drawing.path);
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error;
+      if (error.status === 404) return open.setRemoved(true);
+      // 422: there is a file, but not one that can be loaded.
+      if (error.status !== 422) throw error;
+    }
+    open.setRemoved(false);
+
     // Unsaved changes are never replaced: saving them finds the file changed.
     const differs = (hash: string) => hash !== open.hash() && !open.hasUnsaved();
-    if (!differs(await readHash(view.drawing.path))) return;
+    if (onDisk === undefined || !differs(onDisk)) return;
     const next = await load(view.drawing.path);
     // Asked again: something may have been drawn or saved while it loaded.
     if (next.status === "open" && differs(next.drawing.hash)) show(next);
@@ -204,6 +217,7 @@ export function useWorkspace() {
         await relocate(node.path, join(parentOf(node.path), checkName(name) + extension));
       }),
     moveInto: (path, folder) => andRefresh(() => relocate(path, join(folder, fileName(path)))),
+    saveAgain: () => andRefresh(async () => editor.current?.saveAgain()),
   };
 
   return { tree, view, editor, actions };

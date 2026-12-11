@@ -32,6 +32,18 @@ export async function createFolder(path: string): Promise<void> {
   await request(`/api/folder?path=${encodeURIComponent(path)}`, { method: "POST" });
 }
 
+/** Creates a folder and any above it that are missing. */
+export async function ensureFolder(path: string): Promise<void> {
+  const segments = path ? path.split("/") : [];
+  for (let depth = 1; depth <= segments.length; depth++) {
+    try {
+      await createFolder(segments.slice(0, depth).join("/"));
+    } catch (error) {
+      if (!(error instanceof ApiError && error.code === "exists")) throw error;
+    }
+  }
+}
+
 export async function move(from: string, to: string): Promise<void> {
   await request("/api/move", {
     method: "POST",

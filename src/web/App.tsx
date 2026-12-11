@@ -19,7 +19,7 @@ export function App() {
             <p>The file has not been changed.</p>
           </div>
         )}
-        {view.status === "open" && <Editor key={view.key} ref={editor} drawing={view.drawing} />}
+        {view.status === "open" && <Editor key={view.key} ref={editor} drawing={view.drawing} onSaveAgain={actions.saveAgain} />}
       </main>
     </div>
   );
