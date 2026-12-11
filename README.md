@@ -33,6 +33,49 @@ Choosing a different folder doesn't move or delete anything in the old one.
 The chosen path is stored in `.env`, which git ignores. To use another port, add
 a line such as `APP_PORT=4000` to that file and run `./start.sh` again.
 
+## Connect Claude
+
+Claude Code and Claude Desktop can list your drawings and read what's in them,
+using your existing Claude plan. They can't delete, move or rename anything.
+The app has to be running. `./start.sh` prints these instructions with the right
+values for your Mac.
+
+### Claude Code
+
+Run this once:
+
+```sh
+claude mcp add --transport http --scope user excalidraw http://localhost:3777/mcp
+```
+
+`claude mcp list` should then show `excalidraw` as connected. If you change the
+port, run `claude mcp remove --scope user excalidraw` and add it again.
+
+### Claude Desktop
+
+1. Open **Settings > Developer > Edit Config**. This opens
+   `~/Library/Application Support/Claude/claude_desktop_config.json`.
+2. Add the `excalidraw` server. If the file already has an `mcpServers` entry,
+   add `excalidraw` inside it.
+
+   ```json
+   {
+     "mcpServers": {
+       "excalidraw": {
+         "command": "/usr/local/bin/docker",
+         "args": ["exec", "-i", "personal-excalidraw", "node", "/app/dist/mcp-stdio.js"]
+       }
+     }
+   }
+   ```
+
+   `command` must be Docker's full path. If yours differs, use what
+   `which docker` prints.
+3. Quit Claude Desktop and open it again.
+
+Then ask either one something like "What drawings do I have?" or "Explain my
+auth flow diagram".
+
 ## Development
 
 ```sh

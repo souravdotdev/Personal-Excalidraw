@@ -15,6 +15,8 @@
  *      If nothing built in matches and no category is given, Iconify is searched.
  * POST /api/icons/keep?id=…    save an Iconify icon in the drawings folder, so
  *      that it works offline; does nothing for a built-in one
+ * POST /mcp                  MCP over HTTP, for Claude Code
+ * POST /api/tool/:name       run one of Claude's tools; the body is its arguments
  *
  * Paths are relative to the drawings folder and use "/".
  */
