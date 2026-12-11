@@ -26,6 +26,11 @@ export const saveDrawing = (app: App, content: string, etag: string | null, path
     body: content,
   });
 
+/** The top level of the folder tree. */
+export async function getTree(app: App) {
+  return (await (await fetch(`${app.url}/api/tree`)).json()).children;
+}
+
 export async function etagOf(app: App, path = DEFAULT_DRAWING): Promise<string> {
   return (await getDrawing(app, path)).headers.get("ETag")!;
 }

@@ -1,8 +1,8 @@
 // The only code that touches the drawings folder.
 import { createHash, randomUUID } from "node:crypto";
-import { link, lstat, mkdir, open, readFile, realpath, rename, rm } from "node:fs/promises";
-import { dirname, join, sep } from "node:path";
-import { DRAWING_EXTENSION, type ErrorCode } from "../shared/protocol";
+import { link, lstat, mkdir, open, readdir, readFile, realpath, rename, rm, stat } from "node:fs/promises";
+import { dirname, join, relative, sep } from "node:path";
+import { DRAWING_EXTENSION, type ErrorCode, type TreeNode } from "../shared/protocol";
 
 /** The app's own hidden directory inside the drawings folder. */
 const APP_DIR = ".excalidraw-app";
@@ -19,6 +19,8 @@ export class StoreError extends Error {
 const hashOf = (content: string | Buffer) => createHash("sha256").update(content).digest("hex");
 
 const isErrno = (error: unknown, code: string) => (error as NodeJS.ErrnoException).code === code;
+
+const byName = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
 
 /**
  * Strict about what the editor would otherwise drop silently: opening such a
@@ -68,8 +70,41 @@ export function createStore(root: string) {
         return join(current, ...segments.slice(index));
       }
       if (!current.startsWith(realRoot + sep)) throw invalid();
+      // A symlink must not be a way into a hidden folder either.
+      if (relative(realRoot, current).split(sep).some((s) => s.startsWith("."))) throw invalid();
     }
     return current;
+  }
+
+  /**
+   * The folders and drawings in a folder, folders first. `ancestors` are the
+   * real paths down to it, so that a symlink can't make the tree endless.
+   */
+  async function listFolder(dir: string, prefix: string, ancestors: string[]): Promise<TreeNode[]> {
+    const nodes: TreeNode[] = [];
+    for (const entry of await readdir(dir, { withFileTypes: true })) {
+      if (entry.name.startsWith(".")) continue;
+      const path = prefix + entry.name;
+      let real = join(dir, entry.name);
+      let info: { isDirectory(): boolean; isFile(): boolean } = entry;
+      if (entry.isSymbolicLink()) {
+        try {
+          real = await resolvePath(path);
+          info = await stat(real);
+        } catch {
+          continue; // dangling, or leads somewhere off limits
+        }
+      }
+      if (info.isDirectory()) {
+        if (ancestors.includes(real)) continue;
+        const children = await listFolder(real, `${path}/`, [...ancestors, real]);
+        nodes.push({ type: "folder", name: entry.name, path, children });
+      } else if (info.isFile() && entry.name.endsWith(DRAWING_EXTENSION)) {
+        nodes.push({ type: "drawing", name: entry.name.slice(0, -DRAWING_EXTENSION.length), path });
+      }
+    }
+    const rank = (node: TreeNode) => (node.type === "folder" ? 0 : 1);
+    return nodes.sort((a, b) => rank(a) - rank(b) || byName.compare(a.name, b.name));
   }
 
   async function resolveDrawing(path: string): Promise<string> {
@@ -135,6 +170,12 @@ export function createStore(root: string) {
   }
 
   return {
+    /** Everything the user can see in the drawings folder. */
+    async tree(): Promise<TreeNode[]> {
+      const realRoot = await realpath(root);
+      return listFolder(realRoot, "", [realRoot]);
+    },
+
     async read(path: string): Promise<{ content: string; hash: string }> {
       const bytes = await readBytes(await resolveDrawing(path), path);
       const content = bytes.toString("utf8");

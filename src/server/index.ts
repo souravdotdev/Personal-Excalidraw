@@ -32,7 +32,9 @@ const pathOf = (c: Context) => c.req.query("path") ?? "";
 
 app.get("/api/health", (c) => c.json({ status: "ok" }));
 
-app.get("/api/drawing", async (c) => {
+app.get("/api/tree", async (c) => c.json({ children: await store.tree() }));
+
+app.get("/api/drawing",async (c) => {
   const { content, hash } = await store.read(pathOf(c));
   return c.body(content, 200, {
     "Content-Type": "application/json; charset=utf-8",

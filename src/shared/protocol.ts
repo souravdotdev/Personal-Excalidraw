@@ -2,6 +2,7 @@
  * HTTP API shared by the server and the web app.
  *
  * GET  /api/health
+ * GET  /api/tree             { children: TreeNode[] }, the drawings folder
  * GET  /api/drawing?path=…   the file's content, its content hash in ETag
  * PUT  /api/drawing?path=…   save the body over the version named in If-Match
  * POST /api/drawing?path=…   create from the body; never overwrites
@@ -30,3 +31,9 @@ export interface WriteResult {
 }
 
 export const DRAWING_EXTENSION = ".excalidraw";
+
+/** An entry in the drawings folder. Folders come before drawings, each by name. */
+export type TreeNode =
+  | { type: "folder"; name: string; path: string; children: TreeNode[] }
+  /** `name` is the file name without the extension. */
+  | { type: "drawing"; name: string; path: string };
