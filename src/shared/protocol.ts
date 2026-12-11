@@ -7,6 +7,7 @@
  * PUT  /api/drawing?path=…   save the body over the version named in If-Match
  * POST /api/drawing?path=…   create from the body; never overwrites
  * POST /api/folder?path=…    create a folder; never overwrites
+ * POST /api/move             { from, to }: rename or move; never overwrites
  *
  * Paths are relative to the drawings folder and use "/".
  */
@@ -32,6 +33,12 @@ export interface WriteResult {
 }
 
 export const DRAWING_EXTENSION = ".excalidraw";
+
+/** Body of POST /api/move. `to` is the full new path, not the folder to put it in. */
+export interface MoveRequest {
+  from: string;
+  to: string;
+}
 
 /** An entry in the drawings folder. Folders come before drawings, each by name. */
 export type TreeNode =

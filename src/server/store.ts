@@ -1,7 +1,20 @@
 // The only code that touches the drawings folder.
 import { createHash, randomUUID } from "node:crypto";
-import { link, lstat, mkdir, open, readdir, readFile, realpath, rename, rm, stat } from "node:fs/promises";
-import { dirname, join, relative, sep } from "node:path";
+import {
+  link,
+  lstat,
+  mkdir,
+  open,
+  readdir,
+  readFile,
+  realpath,
+  rename,
+  rm,
+  rmdir,
+  stat,
+  unlink,
+} from "node:fs/promises";
+import { basename, dirname, join, relative, sep } from "node:path";
 import { DRAWING_EXTENSION, type ErrorCode, type TreeNode } from "../shared/protocol";
 
 /** The app's own hidden directory inside the drawings folder. */
@@ -123,19 +136,63 @@ export function createStore(root: string) {
     }
   }
 
-  /** The last write queued for each file. */
-  const queues = new Map<string, Promise<unknown>>();
+  /** Settles when the last change queued so far is done. */
+  let queue: Promise<unknown> = Promise.resolve();
 
-  /** Runs writes to the same file one at a time. */
-  function serialised<T>(file: string, write: () => Promise<T>): Promise<T> {
-    const result = (queues.get(file) ?? Promise.resolve()).then(write);
-    const settled = result
-      .catch(() => {})
-      .then(() => {
-        if (queues.get(file) === settled) queues.delete(file);
-      });
-    queues.set(file, settled);
+  /**
+   * Runs changes to the drawings folder one at a time, so that a save can't
+   * interleave with a move of the same file or of a folder above it.
+   */
+  function serialised<T>(change: () => Promise<T>): Promise<T> {
+    const result = queue.then(change);
+    queue = result.catch(() => {});
     return result;
+  }
+
+  /**
+   * Like `resolvePath`, but if the last segment is a symlink, gives the link
+   * itself: moving it must not move what it points to.
+   */
+  async function resolveEntry(path: string): Promise<string> {
+    await resolvePath(path);
+    const slash = path.lastIndexOf("/");
+    const parent = slash < 0 ? await realpath(root) : await resolvePath(path.slice(0, slash));
+    return join(parent, path.slice(slash + 1));
+  }
+
+  /**
+   * Whether the two names differ in capitals only and name at most one entry,
+   * as on a Mac's disk, where the target then seems to exist already.
+   */
+  async function isRecasing(source: string, target: string): Promise<boolean> {
+    if (dirname(source) !== dirname(target)) return false;
+    if (basename(source).toLowerCase() !== basename(target).toLowerCase()) return false;
+    return !(await readdir(dirname(target))).includes(basename(target));
+  }
+
+  /** Moves a file or folder to a path where there is nothing yet. */
+  async function moveWithoutOverwriting(source: string, target: string, isDirectory: boolean) {
+    if (await isRecasing(source, target)) {
+      // Through Docker, renaming straight to the new capitals does nothing, so
+      // go by way of another name. A visible one, in case this is interrupted.
+      const between = join(dirname(source), `renaming-${randomUUID().slice(0, 8)}-${basename(target)}`);
+      await rename(source, between);
+      return rename(between, target);
+    }
+    if (!isDirectory) {
+      // Unlike rename, link fails if the target already exists.
+      await link(source, target);
+      return unlink(source);
+    }
+    // rename would replace an empty folder, so claim the name first: mkdir
+    // fails if anything is there.
+    await mkdir(target);
+    try {
+      await rename(source, target);
+    } catch (error) {
+      await rmdir(target);
+      throw error;
+    }
   }
 
   /** Writes the content to a staging file and flushes it to disk. */
@@ -194,7 +251,7 @@ export function createStore(root: string) {
     async save(path: string, content: string, baseHash: string): Promise<{ hash: string }> {
       assertValid(content);
       const file = await resolveDrawing(path);
-      return serialised(file, async () => {
+      return serialised(async () => {
         const hash = hashOf(content);
         const current = hashOf(await readBytes(file, path));
         // Already there: a retry of a save whose response never arrived.
@@ -216,7 +273,7 @@ export function createStore(root: string) {
     /** Creates a folder inside an existing one. */
     async createFolder(path: string): Promise<void> {
       const folder = await resolvePath(path);
-      return serialised(folder, async () => {
+      return serialised(async () => {
         try {
           await mkdir(folder);
         } catch (error) {
@@ -228,11 +285,40 @@ export function createStore(root: string) {
       });
     },
 
+    /** Renames or moves a drawing or a folder. Never overwrites. */
+    async move(from: string, to: string): Promise<void> {
+      const source = await resolveEntry(from);
+      const target = await resolveEntry(to);
+      return serialised(async () => {
+        const info = await lstat(source).catch((error) => {
+          if (isErrno(error, "ENOENT")) throw new StoreError("not-found", `Nothing at ${from}`);
+          throw error;
+        });
+        const isFolder = info.isSymbolicLink() ? (await stat(source)).isDirectory() : info.isDirectory();
+        if (!isFolder && !(from.endsWith(DRAWING_EXTENSION) && to.endsWith(DRAWING_EXTENSION))) {
+          throw new StoreError("invalid-path", `A drawing's name ends in ${DRAWING_EXTENSION}`);
+        }
+        if (source === target) return;
+        if (target.startsWith(source + sep)) {
+          throw new StoreError("invalid-path", "A folder can't be moved into itself");
+        }
+        try {
+          await moveWithoutOverwriting(source, target, info.isDirectory());
+        } catch (error) {
+          if (isErrno(error, "EEXIST")) throw new StoreError("exists", `${to} already exists`);
+          if (isErrno(error, "ENOENT")) throw new StoreError("not-found", `No folder for ${to}`);
+          throw error;
+        }
+        await syncDirectory(dirname(target));
+        if (dirname(source) !== dirname(target)) await syncDirectory(dirname(source));
+      });
+    },
+
     /** Creates a drawing. Never overwrites. */
     async create(path: string, content: string): Promise<{ hash: string }> {
       assertValid(content);
       const file = await resolveDrawing(path);
-      return serialised(file, async () => {
+      return serialised(async () => {
         const staged = await stage(content);
         try {
           // Unlike rename, link fails if the target already exists.

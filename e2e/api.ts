@@ -34,6 +34,14 @@ export async function getTree(app: App) {
 export const createFolder = (app: App, path: string) =>
   fetch(`${app.url}/api/folder?path=${encodeURIComponent(path)}`, { method: "POST" });
 
+/** Renames or moves a drawing or folder. */
+export const move = (app: App, from: string, to: string) =>
+  fetch(`${app.url}/api/move`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ from, to }),
+  });
+
 export async function etagOf(app: App, path = DEFAULT_DRAWING): Promise<string> {
   return (await getDrawing(app, path)).headers.get("ETag")!;
 }

@@ -2,7 +2,7 @@ import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono, type Context } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
-import type { ErrorCode } from "../shared/protocol";
+import type { ErrorCode, MoveRequest } from "../shared/protocol";
 import { createStore, StoreError } from "./store";
 
 const port = Number(process.env.PORT ?? 3777);
@@ -57,6 +57,16 @@ app.post("/api/drawing",async (c) => c.json(await store.create(pathOf(c), await 
 app.post("/api/folder", async (c) => {
   await store.createFolder(pathOf(c));
   return c.body(null, 201);
+});
+
+app.post("/api/move", async (c) => {
+  const body = await c.req.json<Partial<MoveRequest> | null>().catch(() => null);
+  const { from, to } = body ?? {};
+  if (typeof from !== "string" || typeof to !== "string") {
+    return c.json({ error: "invalid-content", message: "A move needs `from` and `to`" }, 400);
+  }
+  await store.move(from, to);
+  return c.json({});
 });
 
 app.use("/*", serveStatic({ root: "./dist/web" }));
