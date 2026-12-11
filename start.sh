@@ -73,9 +73,12 @@ if $choose || [ -z "$folder" ]; then
 fi
 export DRAWINGS_DIR="$folder"
 
-docker compose up -d --build --wait --wait-timeout 120
+# --wait returns only once the app's health check passes.
+docker compose up -d --build --wait --wait-timeout 120 ||
+  fail "Personal Excalidraw didn't start. See the messages above, or run: docker compose logs"
 
 address=$(docker compose port app 3777)
 url="http://localhost:${address##*:}"
-open "$url"
 echo "Personal Excalidraw is running at $url"
+echo "Drawings folder: $DRAWINGS_DIR"
+open "$url" || echo "Open that address in your browser."

@@ -43,7 +43,7 @@ fi
 
 // Records the address, and whether the app was already answering at that moment.
 const OPEN_STUB = `#!/bin/sh
-if curl -fs "$1/api/health" >/dev/null; then ready=ready; else ready=not-ready; fi
+if curl -fs --max-time 5 "$1/api/health" >/dev/null; then ready=ready; else ready=not-ready; fi
 echo "$ready $1" >> "$STUB_DIR/opened"
 `;
 

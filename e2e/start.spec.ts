@@ -38,6 +38,26 @@ test("the first run asks for a folder, starts the app and opens the browser", as
   await expectDrawingsIn(launcher, drawings);
 });
 
+test("the app is set to come back after Docker restarts", async ({ launcher }) => {
+  await launcher.willChoose(await launcher.folder("Drawings"));
+
+  await succeeds(launcher.start());
+
+  const policy = await docker("inspect", "--format", "{{.HostConfig.RestartPolicy.Name}}", launcher.container);
+  expect(policy).toBe("unless-stopped");
+});
+
+test("doesn't open the browser if the app fails to start", async ({ launcher }) => {
+  await launcher.willChoose(await launcher.folder("Drawings"));
+
+  // A port that doesn't exist, so Docker can't start the container.
+  const run = await launcher.start([], { APP_PORT: "70000" });
+
+  expect(run.code).toBe(1);
+  expect(run.output).toContain("Personal Excalidraw didn't start.");
+  expect(await launcher.opened()).toEqual([]);
+});
+
 test("later runs reuse the chosen folder", async ({ launcher }) => {
   const drawings = await launcher.folder("Drawings");
   await launcher.willChoose(drawings);
