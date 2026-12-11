@@ -38,7 +38,9 @@ async function waitUntilHealthy(url: string, container: string) {
   throw new Error(`App did not become healthy:\n${await docker("logs", container)}`);
 }
 
-export const test = base.extend<{ app: App; iconify: IconifyStub }>({
+export const test = base.extend<{ app: App; iconify: IconifyStub; appEnv: Record<string, string> }>({
+  /** Extra environment for the test's container. */
+  appEnv: [{}, { option: true }],
   // Every browser test also checks that nothing leaves the machine.
   context: async ({ context }, use) => {
     const leaks = await watchForLeaks(context);
@@ -51,7 +53,7 @@ export const test = base.extend<{ app: App; iconify: IconifyStub }>({
     await use(stub);
     await stub.stop();
   },
-  app: async ({ iconify }, use, testInfo) => {
+  app: async ({ iconify, appEnv }, use, testInfo) => {
     const runId = process.env.E2E_RUN_ID!;
     const dir = await mkdtemp(join(tmpdir(), "excalidraw-e2e-"));
     const container = `excalidraw-e2e-${runId}-${randomBytes(4).toString("hex")}`;
@@ -64,6 +66,7 @@ export const test = base.extend<{ app: App; iconify: IconifyStub }>({
         "-p", "127.0.0.1::3777",
         "--mount", `type=bind,source=${dir},target=/drawings`,
         "-e", `ICONIFY_URL=${iconify.url}`,
+        ...Object.entries(appEnv).flatMap(([name, value]) => ["-e", `${name}=${value}`]),
         process.env.E2E_IMAGE!,
       );
       const address = (await docker("port", container, "3777/tcp")).split("\n")[0];

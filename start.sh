@@ -86,7 +86,9 @@ echo "Drawings folder: $DRAWINGS_DIR"
 container=$(docker compose ps --format '{{.Name}}' app)
 cat <<EOF
 
-To let Claude read, create and look at your drawings:
+To let Claude read, create, edit and look at your drawings:
+(Undo with Cmd+Z reverses an edit while the drawing stays open. After that, the
+copy of the drawing that Claude's edit put in the trash is the way back.)
 
 Claude Code: run this once.
   claude mcp add --transport http --scope user excalidraw $url/mcp

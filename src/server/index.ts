@@ -98,6 +98,8 @@ app.put("/api/library", async (c) => {
   return c.json({});
 });
 
+app.post("/api/drawing/pre-edit-copy", async (c) => c.json(await store.copyBeforeEdit(pathOf(c))));
+
 app.get("/api/trash", async (c) => c.json({ entries: await store.listTrash() }));
 
 app.post("/api/trash", async (c) => c.json(await store.moveToTrash(pathOf(c)), 201));

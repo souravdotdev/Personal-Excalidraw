@@ -162,3 +162,8 @@ export async function createDrawing(path: string, content: string): Promise<Writ
   });
   return response.json();
 }
+
+/** Puts a copy of the drawing as saved in the trash, before Claude changes it. Throws if that fails. */
+export async function copyBeforeEdit(path: string): Promise<void> {
+  await request(`/api/drawing/pre-edit-copy?path=${encodeURIComponent(path)}`, { method: "POST" });
+}

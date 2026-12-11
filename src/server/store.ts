@@ -32,6 +32,9 @@ export class StoreError extends Error {
   }
 }
 
+/** How long after Claude's last edit a drawing nobody has touched needs no new pre-edit copy. */
+const EDIT_COPY_WINDOW_MS = Number(process.env.EDIT_COPY_WINDOW_MS ?? 10 * 60_000);
+
 const hashOf = (content: string | Buffer) => createHash("sha256").update(content).digest("hex");
 
 const isErrno = (error: unknown, code: string) => (error as NodeJS.ErrnoException).code === code;
@@ -156,6 +159,9 @@ export function createStore(root: string) {
       throw error;
     }
   }
+
+  /** What each drawing looked like after Claude's last edit of it, and when. */
+  const claudeEdits = new Map<string, { hash: string; at: number }>();
 
   /** Settles when the last change queued so far is done. */
   let queue: Promise<unknown> = Promise.resolve();
@@ -446,6 +452,35 @@ export function createStore(root: string) {
         );
         await syncDirectory(dirname(source));
         return entry;
+      });
+    },
+
+    /**
+     * Puts a copy of the drawing, as it is on disk now, in the trash, so that
+     * Claude's edit can be gone back on. Throws if the copy can't be made. No
+     * copy is made if the drawing is as Claude's last edit left it and that was
+     * recently: a run of edits leaves one copy, from before the first.
+     */
+    async copyBeforeEdit(path: string): Promise<{ copied: boolean }> {
+      const file = await resolveDrawing(path);
+      return serialised(async () => {
+        const bytes = await readBytes(file, path);
+        const last = claudeEdits.get(path);
+        if (last && last.hash === hashOf(bytes) && Date.now() - last.at < EDIT_COPY_WINDOW_MS) {
+          return { copied: false };
+        }
+        await trash.add({ originalPath: path, kind: "drawing", reason: "before-ai-edit" }, async (payload) =>
+          rename(await stage(bytes.toString("utf8")), payload),
+        );
+        return { copied: true };
+      });
+    },
+
+    /** Remembers the drawing as Claude's edit left it. */
+    async noteClaudeEdit(path: string): Promise<void> {
+      const file = await resolveDrawing(path);
+      await serialised(async () => {
+        claudeEdits.set(path, { hash: hashOf(await readBytes(file, path)), at: Date.now() });
       });
     },
 
