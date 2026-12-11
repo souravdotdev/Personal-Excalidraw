@@ -5,6 +5,7 @@ import { useEffect, useImperativeHandle, useState, type Ref } from "react";
 import { saveDrawing } from "./api";
 import { createAutosave } from "./autosave";
 import { IconSidebar, IconSidebarTrigger } from "./IconSidebar";
+import { LocalMainMenu, localOnlyProps } from "./localOnly";
 import { drawingName } from "./paths";
 import { SaveIndicator, type SaveState } from "./SaveIndicator";
 
@@ -101,6 +102,7 @@ export function Editor({ drawing, ref }: { drawing: OpenDrawing; ref?: Ref<Edito
   return (
     <>
       <Excalidraw
+        {...localOnlyProps}
         autoFocus
         initialData={drawing.data}
         name={name}
@@ -108,6 +110,7 @@ export function Editor({ drawing, ref }: { drawing: OpenDrawing; ref?: Ref<Edito
         excalidrawAPI={setApi}
         renderTopRightUI={() => <IconSidebarTrigger />}
       >
+        <LocalMainMenu />
         <IconSidebar api={api} />
       </Excalidraw>
       <SaveIndicator state={saveState} />
