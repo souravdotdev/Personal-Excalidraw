@@ -10,16 +10,18 @@
     "build": "npm run build:web && npm run build:server && npm run build:icons",
     "build:icons": "node scripts/build-icons.mjs && node scripts/build-shapes.mjs",
     "build:web": "vite build",
-    "build:server": "esbuild src/server/index.ts --bundle --platform=node --target=node24 --format=esm --outdir=dist --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\"",
+    "build:server": "esbuild src/server/index.ts src/server/mcp-stdio.ts --bundle --platform=node --target=node24 --format=esm --outdir=dist --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\"",
     "typecheck": "tsc --noEmit",
     "test": "npm run typecheck && playwright test"
   },
   "dependencies": {
     "@excalidraw/excalidraw": "0.18.1",
     "@hono/node-server": "2.1.11",
+    "@modelcontextprotocol/server": "2.5.0",
     "hono": "5.0.1",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@iconify-json/devicon": "1.2.90",
@@ -28,6 +30,7 @@
     "@iconify-json/simple-icons": "1.2.106",
     "@iconify/types": "2.0.0",
     "@iconify/utils": "3.1.8",
+    "@modelcontextprotocol/client": "2.5.0",
     "@playwright/test": "1.66.0",
     "@types/node": "24.19.5",
     "@types/react": "19.3.3",

@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test as base, expect } from "@playwright/test";
 import { docker, RUN_LABEL } from "./docker";
+import { watchForLeaks } from "./leaks";
 
 /** The drawing the app opens. */
 export const DEFAULT_DRAWING = "Untitled.excalidraw";
@@ -13,6 +14,8 @@ export interface App {
   url: string;
   /** The temporary drawings folder mounted into it. */
   dir: string;
+  /** Name of the container, for `docker exec`. */
+  container: string;
   read(path?: string): Promise<string>;
   /** Parsed drawing file, or null while it doesn't exist. */
   drawing(path?: string): Promise<{ elements: any[]; files: Record<string, any>; appState: any } | null>;
@@ -35,6 +38,12 @@ async function waitUntilHealthy(url: string, container: string) {
 }
 
 export const test = base.extend<{ app: App }>({
+  // Every browser test also checks that nothing leaves the machine.
+  context: async ({ context }, use) => {
+    const leaks = await watchForLeaks(context);
+    await use(context);
+    expect([...new Set(leaks)], "the browser reached outside localhost").toEqual([]);
+  },
   app: async ({}, use, testInfo) => {
     const runId = process.env.E2E_RUN_ID!;
     const dir = await mkdtemp(join(tmpdir(), "excalidraw-e2e-"));
@@ -57,6 +66,7 @@ export const test = base.extend<{ app: App }>({
       await use({
         url,
         dir,
+        container,
         read,
         async drawing(path) {
           try {

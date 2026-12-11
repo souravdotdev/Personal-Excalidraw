@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { drawRectangle, openApp } from "./editor";
 import { expect, test, type App } from "./fixtures";
 import { insertButton, openIcons, searchBox } from "./icons";
+import { watchForLeaks } from "./leaks";
 
 const LIBRARY = ".excalidraw-app/library.excalidrawlib";
 
@@ -84,6 +85,7 @@ test("the library is still there in a browser that has never seen it", async ({ 
 
   // Nothing carries over: no local storage, no IndexedDB.
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const leaks = await watchForLeaks(context);
   const fresh = await context.newPage();
   await openApp(fresh, app);
   await openLibrary(fresh);
@@ -92,6 +94,7 @@ test("the library is still there in a browser that has never seen it", async ({ 
   const before = (await elements(app)).length;
   await libraryItems(fresh).click();
   await expect.poll(async () => (await elements(app)).length).toBe(before + 1);
+  expect(leaks).toEqual([]);
   await context.close();
 });
 

@@ -15,6 +15,8 @@
  * GET  /api/icons/elements?id=…  one shape as editor elements, IconShape
  * GET  /api/icons/search?q=…&category=…&offset=…&limit=…
  *      IconSearchResult, best match first; without q, everything in the category
+ * POST /mcp                  MCP over HTTP, for Claude Code
+ * POST /api/tool/:name       run one of Claude's tools; the body is its arguments
  *
  * Paths are relative to the drawings folder and use "/".
  */

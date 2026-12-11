@@ -1,10 +1,14 @@
+import type { Server } from "node:http";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
+import { createMcpHandler } from "@modelcontextprotocol/server";
 import { Hono, type Context } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { ErrorCode, MoveRequest } from "../shared/protocol";
 import { createIcons } from "./icons";
+import { guardUpgrades, securityGuard } from "./security";
 import { createStore, StoreError } from "./store";
+import { createMcpServer, runTool } from "./tools";
 
 const port = Number(process.env.PORT ?? 3777);
 const store = createStore(process.env.DRAWINGS_DIR ?? "/drawings");
@@ -21,6 +25,9 @@ const STATUS: Record<ErrorCode, ContentfulStatusCode> = {
 };
 
 const app = new Hono();
+
+// First, so that every route is covered.
+app.use(securityGuard);
 
 app.onError((error, c) => {
   if (error instanceof StoreError) {
@@ -122,9 +129,21 @@ app.get("/api/icons/search", async (c) =>
   ),
 );
 
+// Claude Code connects here. Each request gets its own MCP server, so there
+// are no sessions to keep track of.
+const mcp = createMcpHandler(() => createMcpServer((name, args) => runTool(name, args, { store })));
+app.all("/mcp", (c) => mcp.fetch(c.req.raw));
+
+// The stdio program Claude Desktop runs forwards its tool calls here.
+app.post("/api/tool/:name", async (c) => {
+  const args = await c.req.json().catch(() => null);
+  return c.json(await runTool(c.req.param("name"), args, { store }));
+});
+
 app.use("/*", serveStatic({ root: "./dist/web" }));
 
 const server = serve({ fetch: app.fetch, port }, () => console.log(`Listening on port ${port}`));
+guardUpgrades(server as Server);
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => {
