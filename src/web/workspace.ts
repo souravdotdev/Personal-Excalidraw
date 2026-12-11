@@ -2,7 +2,16 @@
 import { loadFromBlob, serializeAsJSON } from "@excalidraw/excalidraw";
 import { useEffect, useRef, useState } from "react";
 import { DRAWING_EXTENSION, type TreeNode } from "../shared/protocol";
-import { ApiError, createDrawing, createFolder, move, moveToTrash, readDrawing, readTree } from "./api";
+import {
+  ApiError,
+  createDrawing,
+  createFolder,
+  move,
+  moveToTrash,
+  readDrawing,
+  readTree,
+  restoreFromTrash,
+} from "./api";
 import type { EditorHandle, OpenDrawing } from "./Editor";
 import { drawingName, fileName, flatten, isWithin, join, parentOf } from "./paths";
 
@@ -33,6 +42,8 @@ export interface Actions {
   moveInto(path: string, folder: string): Promise<void>;
   /** Sends a drawing or folder to the trash. If the open drawing goes too, another is opened. */
   moveToTrash(path: string): Promise<void>;
+  /** Puts an item from the trash back, and returns where it ended up. */
+  restore(id: string): Promise<string>;
 }
 
 /** A name the user typed, as a file or folder name. */
@@ -91,7 +102,7 @@ export function useWorkspace() {
   const refresh = async () => setTree(await readTree());
 
   /** Runs actions one at a time, so that two quick clicks can't interleave. */
-  function inTurn(action: () => Promise<void>): Promise<void> {
+  function inTurn<T>(action: () => Promise<T>): Promise<T> {
     const result = queue.current.then(action);
     queue.current = result.catch(() => {});
     return result;
@@ -159,7 +170,7 @@ export function useWorkspace() {
   }, []);
 
   /** Runs an action in turn, then shows what is on disk now, even if it failed. */
-  const andRefresh = (action: () => Promise<void>) => inTurn(() => action().finally(refresh));
+  const andRefresh = <T,>(action: () => Promise<T>) => inTurn(() => action().finally(refresh));
 
   const actions: Actions = {
     open: (path) => andRefresh(() => switchTo(path)),
@@ -177,6 +188,7 @@ export function useWorkspace() {
       }),
     moveInto: (path, folder) => andRefresh(() => relocate(path, join(folder, fileName(path)))),
     moveToTrash: (path) => andRefresh(() => trash(path)),
+    restore: (id) => andRefresh(() => restoreFromTrash(id)),
   };
 
   return { tree, view, editor, actions };

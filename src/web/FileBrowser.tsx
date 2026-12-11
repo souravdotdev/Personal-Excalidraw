@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { TreeNode } from "../shared/protocol";
 import { MoveForm, NameForm } from "./forms";
 import { flatten, isWithin, parentOf } from "./paths";
+import { TrashButton } from "./TrashView";
 import type { Actions } from "./workspace";
 
 interface Props {
@@ -184,6 +185,7 @@ export function FileBrowser({ tree, openPath, actions }: Props) {
       {error && <p role="alert">{error}</p>}
       {newForms("")}
       <div className="file-tree">{list(tree)}</div>
+      <TrashButton actions={actions} />
     </nav>
   );
 }
