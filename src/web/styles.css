@@ -30,6 +30,56 @@ body {
   color: #a61e1e;
 }
 
+.icons {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 8px 12px 12px;
+}
+
+.icons-search {
+  padding: 8px 10px;
+  border: 1px solid var(--default-border-color, #ccc);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.icons-results {
+  overflow-y: auto;
+}
+
+.icons-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+  gap: 6px;
+}
+
+.icons-item {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  padding: 8px;
+  border: 1px solid var(--default-border-color, #ddd);
+  border-radius: 8px;
+  /* Many logos are black, so they need a light tile in the dark theme too. */
+  background: #fff;
+  cursor: pointer;
+}
+
+.icons-item:hover,
+.icons-item:focus-visible {
+  border-color: var(--color-primary, #6965db);
+}
+
+.icons-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
 .message {
   display: grid;
   place-content: center;

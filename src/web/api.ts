@@ -1,4 +1,4 @@
-import type { ErrorBody, ErrorCode, WriteResult } from "../shared/protocol";
+import type { ErrorBody, ErrorCode, IconSearchResult, WriteResult } from "../shared/protocol";
 
 export class ApiError extends Error {
   constructor(
@@ -39,6 +39,18 @@ export async function saveDrawing(path: string, content: string, baseHash: strin
     signal: AbortSignal.timeout(30_000),
   });
   return response.json();
+}
+
+export const iconUrl = (id: string) => `/api/icons/svg?id=${encodeURIComponent(id)}`;
+
+/** The icon's SVG source. */
+export async function readIcon(id: string): Promise<string> {
+  return (await request(iconUrl(id))).text();
+}
+
+export async function searchIcons({ query }: { query: string }, signal?: AbortSignal): Promise<IconSearchResult> {
+  const params = new URLSearchParams({ q: query });
+  return (await request(`/api/icons/search?${params}`, { signal })).json();
 }
 
 export async function createDrawing(path: string, content: string): Promise<WriteResult> {

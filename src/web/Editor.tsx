@@ -1,10 +1,11 @@
 import { Excalidraw, serializeAsJSON } from "@excalidraw/excalidraw";
 import type { ImportedDataState } from "@excalidraw/excalidraw/data/types";
-import type { ExcalidrawProps } from "@excalidraw/excalidraw/types";
+import type { ExcalidrawImperativeAPI, ExcalidrawProps } from "@excalidraw/excalidraw/types";
 import { useEffect, useState } from "react";
 import { DRAWING_EXTENSION } from "../shared/protocol";
 import { saveDrawing } from "./api";
 import { createAutosave } from "./autosave";
+import { IconSidebar, IconSidebarTrigger } from "./IconSidebar";
 import { SaveIndicator, type SaveState } from "./SaveIndicator";
 
 export interface OpenDrawing {
@@ -64,6 +65,7 @@ const toFile = ([elements, appState, files]: Scene) => [elements, appState, file
 export function Editor({ drawing }: { drawing: OpenDrawing }) {
   const [saveState, setSaveState] = useState<SaveState>({ status: "saved" });
   const [session] = useState(() => createSession(drawing, setSaveState));
+  const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null);
   const name = drawing.path.split("/").pop()!.slice(0, -DRAWING_EXTENSION.length);
 
   useEffect(() => {
@@ -76,7 +78,16 @@ export function Editor({ drawing }: { drawing: OpenDrawing }) {
 
   return (
     <>
-      <Excalidraw autoFocus initialData={drawing.data} name={name} onChange={session.onChange} />
+      <Excalidraw
+        autoFocus
+        initialData={drawing.data}
+        name={name}
+        onChange={session.onChange}
+        excalidrawAPI={setApi}
+        renderTopRightUI={() => <IconSidebarTrigger />}
+      >
+        <IconSidebar api={api} />
+      </Excalidraw>
       <SaveIndicator state={saveState} />
     </>
   );
