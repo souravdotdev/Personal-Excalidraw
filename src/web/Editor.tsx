@@ -1,7 +1,7 @@
 import { Excalidraw, serializeAsJSON } from "@excalidraw/excalidraw";
 import type { ImportedDataState } from "@excalidraw/excalidraw/data/types";
 import type { ExcalidrawProps } from "@excalidraw/excalidraw/types";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { DRAWING_EXTENSION } from "../shared/protocol";
 import { saveDrawing } from "./api";
 import { createAutosave, type SaveStatus } from "./autosave";
@@ -47,6 +47,7 @@ function createSession(drawing: OpenDrawing, onStatus: (status: SaveStatus) => v
   }, onStatus);
 
   return {
+    hasUnsaved: autosave.hasUnsaved,
     onChange(...next: Scene) {
       scene = next;
       const print = fingerprint(...next);
@@ -64,6 +65,15 @@ export function Editor({ drawing }: { drawing: OpenDrawing }) {
   const [status, setStatus] = useState<SaveStatus>("saved");
   const [session] = useState(() => createSession(drawing, setStatus));
   const name = drawing.path.split("/").pop()!.slice(0, -DRAWING_EXTENSION.length);
+
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => {
+      if (session.hasUnsaved()) event.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [session]);
+
   return (
     <>
       <Excalidraw autoFocus initialData={drawing.data} name={name} onChange={session.onChange} />

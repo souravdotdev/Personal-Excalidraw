@@ -61,6 +61,8 @@ export function createAutosave(save: () => Promise<void>, onStatus: (status: Sav
   }
 
   return {
+    /** True until every change is on disk. */
+    hasUnsaved: () => pending || saving !== undefined,
     changed() {
       pending = true;
       if (failures > 0) return;
