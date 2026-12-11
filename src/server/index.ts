@@ -2,7 +2,7 @@ import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono, type Context } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
-import type { ErrorCode } from "../shared/protocol";
+import type { ErrorCode, MoveRequest } from "../shared/protocol";
 import { createStore, StoreError } from "./store";
 
 const port = Number(process.env.PORT ?? 3777);
@@ -32,7 +32,9 @@ const pathOf = (c: Context) => c.req.query("path") ?? "";
 
 app.get("/api/health", (c) => c.json({ status: "ok" }));
 
-app.get("/api/drawing", async (c) => {
+app.get("/api/tree", async (c) => c.json({ children: await store.tree() }));
+
+app.get("/api/drawing",async (c) => {
   const { content, hash } = await store.read(pathOf(c));
   return c.body(content, 200, {
     "Content-Type": "application/json; charset=utf-8",
@@ -51,6 +53,21 @@ app.put("/api/drawing", async (c) => {
 });
 
 app.post("/api/drawing",async (c) => c.json(await store.create(pathOf(c), await c.req.text()), 201));
+
+app.post("/api/folder", async (c) => {
+  await store.createFolder(pathOf(c));
+  return c.body(null, 201);
+});
+
+app.post("/api/move", async (c) => {
+  const body = await c.req.json<Partial<MoveRequest> | null>().catch(() => null);
+  const { from, to } = body ?? {};
+  if (typeof from !== "string" || typeof to !== "string") {
+    return c.json({ error: "invalid-content", message: "A move needs `from` and `to`" }, 400);
+  }
+  await store.move(from, to);
+  return c.json({});
+});
 
 app.use("/*", serveStatic({ root: "./dist/web" }));
 

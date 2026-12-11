@@ -1,0 +1,186 @@
+import { useState } from "react";
+import type { TreeNode } from "../shared/protocol";
+import { MoveForm, NameForm } from "./forms";
+import { flatten, isWithin, parentOf } from "./paths";
+import type { Actions } from "./workspace";
+
+interface Props {
+  tree: TreeNode[];
+  /** The drawing being shown. */
+  openPath: string | undefined;
+  actions: Actions;
+}
+
+/** What is showing under an entry, or under the toolbar when `path` is "". */
+interface Panel {
+  path: string;
+  mode: "menu" | "new-drawing" | "new-folder" | "rename" | "move";
+}
+
+const MENU: { label: string; mode: Panel["mode"]; foldersOnly?: boolean }[] = [
+  { label: "New drawing", mode: "new-drawing", foldersOnly: true },
+  { label: "New folder", mode: "new-folder", foldersOnly: true },
+  { label: "Rename", mode: "rename" },
+  { label: "Move", mode: "move" },
+];
+
+/** The sidebar: the drawings folder as a tree. */
+export function FileBrowser({ tree, openPath, actions }: Props) {
+  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
+  const [panel, setPanel] = useState<Panel>();
+  const [error, setError] = useState<string>();
+
+  async function perform(action: () => Promise<void>) {
+    setError(undefined);
+    try {
+      await action();
+      return true;
+    } catch (failure) {
+      setError((failure as Error).message);
+      return false;
+    }
+  }
+
+  /** Runs what a form asked for, keeping the form up if it fails. */
+  async function submit(action: () => Promise<void>) {
+    if (await perform(action)) setPanel(undefined);
+  }
+
+  function dismiss() {
+    setPanel(undefined);
+    setError(undefined);
+  }
+
+  function setOpen(folder: string, open: boolean) {
+    const next = new Set(closed);
+    if (open) next.delete(folder);
+    else next.add(folder);
+    setClosed(next);
+  }
+
+  function show(next: Panel) {
+    setError(undefined);
+    // So that what gets created is visible.
+    if (next.mode.startsWith("new-")) setOpen(next.path, true);
+    setPanel(next);
+  }
+
+  function newForms(folder: string) {
+    if (panel?.path !== folder) return null;
+    if (panel.mode === "new-drawing") {
+      return (
+        <NameForm
+          submitLabel="Create"
+          placeholder="Drawing name"
+          onSubmit={(name) => submit(() => actions.createDrawing(folder, name))}
+          onCancel={dismiss}
+        />
+      );
+    }
+    if (panel.mode === "new-folder") {
+      return (
+        <NameForm
+          submitLabel="Create"
+          placeholder="Folder name"
+          onSubmit={(name) => submit(() => actions.createFolder(folder, name))}
+          onCancel={dismiss}
+        />
+      );
+    }
+    return null;
+  }
+
+  function panelFor(node: TreeNode) {
+    if (panel?.path !== node.path) return null;
+    if (panel.mode === "menu") {
+      return (
+        <div className="entry-menu" role="menu" onKeyDown={(e) => e.key === "Escape" && dismiss()}>
+          {MENU.filter((item) => node.type === "folder" || !item.foldersOnly).map((item) => (
+            <button key={item.mode} role="menuitem" onClick={() => show({ path: node.path, mode: item.mode })}>
+              {item.label}
+            </button>
+          ))}
+        </div>
+      );
+    }
+    if (panel.mode === "rename") {
+      return (
+        <NameForm
+          submitLabel="Rename"
+          initial={node.name}
+          onSubmit={(name) => submit(() => actions.rename(node, name))}
+          onCancel={dismiss}
+        />
+      );
+    }
+    if (panel.mode === "move") {
+      const folders = ["", ...flatten(tree).filter((n) => n.type === "folder").map((n) => n.path)];
+      return (
+        <MoveForm
+          destinations={folders.filter((f) => f !== parentOf(node.path) && !isWithin(f, node.path))}
+          onSubmit={(folder) => submit(() => actions.moveInto(node.path, folder))}
+          onCancel={dismiss}
+        />
+      );
+    }
+    return newForms(node.path);
+  }
+
+  function list(nodes: TreeNode[]) {
+    return (
+      <ul>
+        {nodes.map((node) => {
+          const expanded = node.type === "folder" && !closed.has(node.path);
+          const menuShown = panel?.path === node.path && panel.mode === "menu";
+          return (
+            <li key={node.path} data-path={node.path}>
+              <div className="entry">
+                {node.type === "folder" ? (
+                  <button
+                    className="entry-name"
+                    aria-expanded={expanded}
+                    onClick={() => setOpen(node.path, !expanded)}
+                  >
+                    <span aria-hidden="true">{expanded ? "▾" : "▸"} </span>
+                    {node.name}
+                  </button>
+                ) : (
+                  <button
+                    className="entry-name"
+                    aria-current={node.path === openPath ? "page" : undefined}
+                    onClick={() => perform(() => actions.open(node.path))}
+                  >
+                    {node.name}
+                  </button>
+                )}
+                <button
+                  className="entry-actions"
+                  aria-label={`Actions for ${node.name}`}
+                  aria-haspopup="menu"
+                  aria-expanded={menuShown}
+                  onClick={() => (menuShown ? dismiss() : show({ path: node.path, mode: "menu" }))}
+                >
+                  ⋯
+                </button>
+              </div>
+              {panelFor(node)}
+              {node.type === "folder" && expanded && list(node.children)}
+            </li>
+          );
+        })}
+      </ul>
+    );
+  }
+
+  return (
+    <nav className="file-browser" aria-label="Drawings">
+      <div className="file-toolbar">
+        <button onClick={() => show({ path: "", mode: "new-drawing" })}>New drawing</button>
+        <button onClick={() => show({ path: "", mode: "new-folder" })}>New folder</button>
+      </div>
+      {error && <p role="alert">{error}</p>}
+      {newForms("")}
+      <div className="file-tree">{list(tree)}</div>
+    </nav>
+  );
+}
