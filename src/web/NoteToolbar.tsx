@@ -27,7 +27,7 @@ interface Tool {
   /** A block, which a table's cell can't hold: a cell of a Markdown table is one line. */
   block?: boolean;
   /** Where it works though Tiptap's `can()` says it wouldn't, as it does of what it has to lift out first. */
-  lifts?: (editor: Editor) => boolean;
+  usableAnyway?: (editor: Editor) => boolean;
   /** Where else it can't be used. */
   unavailable?: (editor: Editor) => boolean;
   /** Done once it has run. */
@@ -41,7 +41,7 @@ const heading = (level: 1 | 2 | 3): Tool => ({
   face: `H${level}`,
   block: true,
   applies: (editor) => editor.isActive("heading", { level }),
-  lifts: isOn("taskItem"),
+  usableAnyway: isOn("taskItem"),
   run: (chain) => chain.toggleHeading({ level }),
 });
 
@@ -105,7 +105,7 @@ const GROUPS: Tool[][] = [
       face: <TaskListGlyph />,
       block: true,
       run: (chain) => chain.toggleTaskList(),
-      lifts: (editor) => !listAt(editor) && (editor.isActive("heading") || editor.isActive("codeBlock")),
+      usableAnyway: (editor) => !listAt(editor) && (editor.isActive("heading") || editor.isActive("codeBlock")),
     },
   ],
   [
@@ -122,7 +122,7 @@ const GROUPS: Tool[][] = [
       face: <CodeBlockGlyph />,
       block: true,
       run: (chain) => chain.toggleCodeBlock(),
-      lifts: isOn("taskItem"),
+      usableAnyway: isOn("taskItem"),
     },
     {
       name: "Table",
@@ -193,7 +193,7 @@ export function NoteToolbar({ editor, ref }: { editor: Editor; ref: Ref<HTMLDivE
         (tool) =>
           (tool.block && inTable) ||
           tool.unavailable?.(editor) ||
-          !(tool.run(editor.can().chain()).run() || tool.lifts?.(editor)),
+          !(tool.run(editor.can().chain()).run() || tool.usableAnyway?.(editor)),
       );
       return {
         inTable,

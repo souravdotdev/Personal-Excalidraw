@@ -58,7 +58,7 @@ const paintWith =
       );
   };
 
-const Code = CodeBlock.extend({
+const OnlyCodeBlock = CodeBlock.extend({
   // None of a code block's usual keys and shortcuts: they lead out to other
   // blocks, and here there are none.
   addKeyboardShortcuts() {
@@ -73,7 +73,7 @@ const Code = CodeBlock.extend({
   addProseMirrorPlugins: () => [],
 });
 
-const extensions = [Document.extend({ content: "codeBlock" }), Code, Text, UndoRedo, Highlighting];
+const extensions = [Document.extend({ content: "codeBlock" }), OnlyCodeBlock, Text, UndoRedo, Highlighting];
 
 const contentOf = (source: string) => ({
   type: "doc",
