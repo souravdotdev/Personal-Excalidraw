@@ -1218,6 +1218,11 @@ body {
   font-style: normal;
 }
 
+/* A little more air above a heading that follows something, as on the card. */
+.note-editor .ProseMirror * + :is(h1, h2, h3, h4, h5, h6) {
+  margin-top: calc(var(--note-gap) + 4px);
+}
+
 .note-editor .ProseMirror h1 {
   font-size: var(--note-h1-size);
   line-height: var(--note-h1-line);
@@ -1257,8 +1262,11 @@ body {
   list-style: "–  ";
 }
 
+/* Not a row of the dialog's lists, as the Trash has. */
 .note-editor .ProseMirror li {
   display: list-item;
+  padding: 0;
+  border-top: 0;
 }
 
 .note-editor .ProseMirror li::marker {
@@ -1269,7 +1277,8 @@ body {
   color: inherit;
 }
 
-.note-editor .ProseMirror li > * + * {
+.note-editor .ProseMirror li > * + *,
+.note-editor .ProseMirror li > div > * + * {
   margin-top: 3px;
 }
 
@@ -1303,6 +1312,7 @@ body {
 
 .note-editor .ProseMirror ul[data-type="taskList"] > li > div {
   flex: 1;
+  margin-top: 0;
   min-width: 0;
 }
 
