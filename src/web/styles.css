@@ -235,6 +235,17 @@ body {
   border-radius: 8px;
 }
 
+/* Where a dragged drawing or folder would go if dropped now. */
+.file-tree[data-drop-target="true"],
+.entry[data-drop-target="true"] {
+  background: var(--sb-active);
+  box-shadow: inset 0 0 0 1px var(--sb-accent);
+}
+
+.file-tree[data-drop-target="true"] {
+  border-radius: 8px;
+}
+
 .entry-name {
   display: flex;
   flex: 1;
