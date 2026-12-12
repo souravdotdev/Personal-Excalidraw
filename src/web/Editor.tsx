@@ -12,6 +12,7 @@ import { drawingName, parentOf } from "./paths";
 import { RemovedNotice } from "./RemovedNotice";
 import { SaveIndicator, type SaveState } from "./SaveIndicator";
 import { SnippetDialog } from "./SnippetDialog";
+import { SnippetEditTriggers } from "./SnippetEditing";
 import { insertSnippet, replaceSnippet } from "./snippets";
 import { UnsavedActions } from "./UnsavedActions";
 
@@ -231,6 +232,7 @@ export function Editor({ drawing, onSaveAgain, onConflict, onDiscard, viewOnly, 
         <LocalMainMenu onNewSnippet={viewOnly ? undefined : () => setSnippetTarget({})} />
         {!viewOnly && <IconSidebar api={api} />}
       </Excalidraw>
+      {!viewOnly && api && <SnippetEditTriggers api={api} onEdit={editSnippet} />}
       {snippetTarget && api && (
         <SnippetDialog
           initial={snippetTarget.snippet}
