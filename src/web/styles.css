@@ -525,6 +525,220 @@ body {
   color: var(--sb-danger);
 }
 
+/* The drawings folder: a button above the tree, and the dialog that changes it
+   (which shares the trash dialog's look). */
+.folder-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 10px 0;
+  padding: 7px 10px;
+  border: 1px solid var(--sb-border);
+  border-radius: 8px;
+  background: var(--sb-raised);
+  color: var(--sb-text);
+  text-align: left;
+  transition:
+    transform 150ms var(--ease-out),
+    background-color 150ms ease;
+}
+
+.folder-button:active,
+.folder-dialog button:active {
+  transform: scale(0.97);
+}
+
+.folder-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folder-change {
+  color: var(--sb-muted);
+  font-size: 12px;
+}
+
+.folder-dialog {
+  width: min(520px, calc(100vw - 48px));
+  padding-top: 0;
+}
+
+.folder-dialog header {
+  padding: 14px 0 8px;
+}
+
+.folder-dialog h2 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.folder-dialog button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: inherit;
+  font: inherit;
+}
+
+.folder-dialog button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.folder-dialog :focus-visible,
+.folder-button:focus-visible {
+  outline: 2px solid var(--sb-accent);
+  outline-offset: 1px;
+}
+
+.folder-crumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--sb-input);
+  list-style: none;
+}
+
+.folder-crumbs li {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  color: var(--sb-muted);
+}
+
+.folder-crumbs li button {
+  padding: 2px 6px;
+  border-color: transparent;
+  background: none;
+  color: var(--sb-muted);
+}
+
+.folder-crumbs [aria-current="location"] {
+  padding: 2px 6px;
+  color: var(--sb-text);
+  font-weight: 600;
+}
+
+.folder-bar {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.folder-new {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.folder-new input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--sb-border-strong);
+  border-radius: 8px;
+  background: var(--sb-input);
+  color: inherit;
+  font: inherit;
+}
+
+.folder-new input:focus {
+  border-color: var(--sb-accent);
+  box-shadow: 0 0 0 3px #a8a5ff33;
+  outline: none;
+}
+
+.folder-scroll {
+  height: 248px;
+  overflow-y: auto;
+  border: 1px solid var(--sb-border);
+  border-radius: 8px;
+  background: var(--sb-input);
+}
+
+.folder-dialog .folder-list li {
+  display: block;
+  padding: 0;
+  border-top: 0;
+}
+
+.folder-dialog .folder-list button {
+  width: 100%;
+  padding: 7px 12px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  text-align: left;
+}
+
+.folder-list span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folder-empty {
+  margin: 0;
+  padding: 10px 12px;
+  color: var(--sb-muted);
+}
+
+.folder-dialog footer {
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12px;
+}
+
+.folder-dialog footer code {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--sb-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  /* Cut at the start, so that the end of the path, the part that matters, stays. */
+  direction: rtl;
+  text-align: left;
+}
+
+.folder-dialog button.primary {
+  flex: none;
+  white-space: nowrap;
+  border-color: transparent;
+  background: var(--sb-accent);
+  color: #17171c;
+  font-weight: 600;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .folder-button:hover {
+    background: var(--sb-raised-hover);
+    border-color: var(--sb-border-strong);
+  }
+
+  .folder-dialog .folder-list button:hover,
+  .folder-crumbs li button:hover {
+    background: var(--sb-hover);
+    color: var(--sb-text);
+  }
+
+  .folder-dialog button.primary:not(:disabled):hover {
+    background: var(--sb-accent);
+    filter: brightness(1.08);
+  }
+}
+
 /* Reduced motion keeps the fades and drops the movement. */
 @media (prefers-reduced-motion: reduce) {
   .file-browser,

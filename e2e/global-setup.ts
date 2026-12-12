@@ -33,6 +33,8 @@ export default async function globalSetup() {
   return async function globalTeardown() {
     const strays = await docker("ps", "-aq", "--filter", `label=${RUN_LABEL}=${runId}`);
     if (strays) await docker("rm", "-f", ...strays.split("\n"));
+    const volumes = await docker("volume", "ls", "-q", "--filter", `label=${RUN_LABEL}=${runId}`);
+    if (volumes) await docker("volume", "rm", "-f", ...volumes.split("\n"));
     if (ownImage) await docker("image", "rm", "-f", image);
   };
 }

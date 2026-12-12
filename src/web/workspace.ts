@@ -3,7 +3,7 @@ import { loadFromBlob, serializeAsJSON } from "@excalidraw/excalidraw";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { isPlainName, PLAIN_NAME_RULE } from "../shared/names";
-import { DRAWING_EXTENSION, type TreeNode } from "../shared/protocol";
+import { DRAWING_EXTENSION, type DrawingsFolder, type TreeNode } from "../shared/protocol";
 import {
   ApiError,
   createDrawing,
@@ -11,10 +11,12 @@ import {
   move,
   moveToTrash,
   readDrawing,
+  readDrawingsFolder,
   readHash,
   readTree,
   restoreFromTrash,
   saveDrawing,
+  selectDrawingsFolder,
 } from "./api";
 import { connectBridge } from "./bridgeClient";
 import { createClaudeRequests } from "./claudeRequests";
@@ -69,6 +71,8 @@ export interface Actions {
   moveToTrash(path: string): Promise<void>;
   /** Puts an item from the trash back, and returns where it ended up. */
   restore(id: string): Promise<string>;
+  /** Keeps drawings in another folder, once the open drawing is saved. */
+  chooseFolder(path: string): Promise<void>;
 }
 
 /** A name the user typed, as a file or folder name. */
@@ -136,6 +140,10 @@ export function useWorkspace() {
   const [tree, setTree] = useState<TreeNode[]>([]);
   const [view, setView] = useState<View>({ status: "loading" });
   const [conflict, setConflict] = useState<Conflict>();
+  /** The folder drawings are kept in; undefined until the server says. */
+  const [folder, setFolder] = useState<DrawingsFolder>();
+  /** Its path as this tab has loaded the tree from it. */
+  const folderPath = useRef<string>(undefined);
   /** Whether this tab is the one that may edit; undefined until the server says. */
   const [active, setActive] = useState<boolean>();
   /** False once this tab has handed over: from then on, changes aren't saved. */
@@ -265,6 +273,27 @@ export function useWorkspace() {
     }
   }
 
+  /** Switches to the drawings folder the server uses now. */
+  async function arriveIn(next: DrawingsFolder) {
+    folderPath.current = next.path;
+    setFolder(next);
+    const found = await readTree();
+    setTree(found);
+    show(await load(await startingPath(found)));
+  }
+
+  /** The server uses another folder, which another tab chose. */
+  async function followFolder(path: string) {
+    // Our own choice comes back here too.
+    if (path === folderPath.current) return;
+    // Switching away from changes that aren't saved would lose them.
+    if (editor.current?.hasUnsaved()) {
+      return setFolder((last) => last && { ...last, notice: "The drawings folder was changed elsewhere. Save or discard your changes here, then reload." });
+    }
+    show({ status: "loading" });
+    await arriveIn(await readDrawingsFolder());
+  }
+
   /** This tab has become the one that edits. */
   async function takeOver() {
     const view = current.current;
@@ -272,6 +301,9 @@ export function useWorkspace() {
     mayEdit.current = true;
     if (view.status === "loading") {
       // The first time. Loaded only now, after any other tab has saved.
+      const inUse = await readDrawingsFolder();
+      folderPath.current = inUse.path;
+      setFolder(inUse);
       const next = await load(await startingPath(await readTree()));
       setActive(true);
       show(next);
@@ -307,6 +339,7 @@ export function useWorkspace() {
 
   useEffect(() => {
     const connection = connectBridge({
+      onFolder: (path) => void inTurn(() => followFolder(path)).catch((error: Error) => show({ status: "error", message: error.message })),
       onActive: () =>
         void inTurn(takeOver).catch((error: Error) => {
           setActive(true);
@@ -411,11 +444,27 @@ export function useWorkspace() {
       }),
     moveToTrash: (path) => andRefresh(() => trash(path)),
     restore: (id) => andRefresh(() => restoreFromTrash(id)),
+    chooseFolder: (path) =>
+      andRefresh(async () => {
+        if (path === folderPath.current) return;
+        await saveOpen("the folder wasn't changed");
+        // Closed first, so that autosave can't write into the new folder.
+        show({ status: "loading" });
+        try {
+          const next = await selectDrawingsFolder(path);
+          await arriveIn(next);
+        } finally {
+          // If the switch failed, this opens the same drawing again.
+          if (current.current.status === "loading") show(await load(await startingPath(await readTree())));
+        }
+      }),
   };
 
   return {
     tree,
     view,
+    folder,
+    dismissFolderNotice: () => setFolder((last) => last && { ...last, notice: undefined }),
     editor,
     actions,
     conflict,

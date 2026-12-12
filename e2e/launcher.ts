@@ -58,6 +58,8 @@ export interface Launcher {
   /** Address the app is expected on. */
   url: string;
   container: string;
+  /** The user's "home folder" in this test: the folder the app can see. */
+  home: string;
   /** Makes a new empty folder and returns its path. */
   folder(name: string): Promise<string>;
   /** What the user will pick in the next dialogs; null means they press Cancel. */
@@ -126,11 +128,14 @@ export const test = base.extend<{ launcher: Launcher }>({
       APP_PORT: String(port),
     };
     delete env.DRAWINGS_DIR;
+    // Folders made by the test live in `base`, outside the real home folder.
+    env.HOME_DIR = base;
 
     try {
       await use({
         url: `http://localhost:${port}`,
         container: id,
+        home: base,
         async folder(name) {
           const path = join(base, name);
           await mkdir(path, { recursive: true });
@@ -165,6 +170,7 @@ export const test = base.extend<{ launcher: Launcher }>({
       await docker("rm", "-f", id).catch(() => {});
       await docker("network", "rm", `${id}_default`).catch(() => {});
       await docker("image", "rm", "-f", id).catch(() => {});
+      await docker("volume", "rm", "-f", `${id}_settings`).catch(() => {});
       await rm(base, { recursive: true, force: true });
     }
   },

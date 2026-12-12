@@ -25,6 +25,12 @@
  *      that it works offline; does nothing for a built-in one
  * POST /mcp                  MCP over HTTP, for Claude Code
  * POST /api/tool/:name       run one of Claude's tools; the body is its arguments
+ * GET  /api/browse?path=…   FolderListing: the sub-folders of a folder inside the browse root
+ *      (the user's home folder); default the folder in use. Names only, no hidden ones
+ * POST /api/browse/folder    { parent, name }: create a folder inside the browse root: { path }
+ * GET  /api/drawings-folder  DrawingsFolder, the folder in use
+ * PUT  /api/drawings-folder  { path }: use another folder, live; remembered across restarts
+ *      The four above need the X-Excalidraw-App header, and take absolute paths.
  * WS   /ws                     the tab bridge: ServerMessage and TabMessage, as JSON
  *
  * Paths are relative to the drawings folder and use "/".
@@ -106,6 +112,26 @@ export interface IconSearchResult {
   total: number;
   /** Iconify should have been searched too, but couldn't be. */
   iconifyUnreachable?: boolean;
+}
+
+/** The folder drawings are kept in now. Paths are absolute, as on the user's Mac. */
+export interface DrawingsFolder {
+  path: string;
+  /** The last part of `path`. */
+  name: string;
+  /** The top of what can be browsed. */
+  root: string;
+  /** Set when the folder that was chosen earlier is gone and another is used instead. */
+  notice?: string;
+}
+
+/** The sub-folders of one folder, for choosing a drawings folder. */
+export interface FolderListing {
+  path: string;
+  root: string;
+  /** The folder above, or null at the root. */
+  parent: string | null;
+  folders: { name: string; path: string }[];
 }
 
 // The tab bridge. Each tab keeps a WebSocket open. One tab at a time is the
@@ -220,6 +246,8 @@ export type TabRequestName = keyof TabRequests;
 
 export type ServerMessage =
   | { type: "active" }
+  /** The folder drawings are kept in was changed, by this or another tab. */
+  | { type: "folder"; path: string }
   | {
       [N in TabRequestName]: { type: "request"; id: number; name: N; params: TabRequests[N]["params"] };
     }[TabRequestName];

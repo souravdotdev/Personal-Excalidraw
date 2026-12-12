@@ -1,7 +1,9 @@
 import { APP_HEADER } from "../shared/protocol";
 import type {
   ErrorBody,
+  DrawingsFolder,
   ErrorCode,
+  FolderListing,
   IconCategory,
   IconSearchResult,
   IconShape,
@@ -170,4 +172,34 @@ export async function createDrawing(path: string, content: string): Promise<Writ
 /** Puts a copy of the drawing as saved in the trash, before Claude changes it. Throws if that fails. */
 export async function copyBeforeEdit(path: string): Promise<void> {
   await request(`/api/drawing/pre-edit-copy?path=${encodeURIComponent(path)}`, { method: "POST" });
+}
+
+/** The folder drawings are kept in now. */
+export async function readDrawingsFolder(): Promise<DrawingsFolder> {
+  return (await request("/api/drawings-folder", { cache: "no-store" })).json();
+}
+
+/** Makes the server use another folder, for everything, from now on. */
+export async function selectDrawingsFolder(path: string): Promise<DrawingsFolder> {
+  const response = await request("/api/drawings-folder", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ path }),
+  });
+  return response.json();
+}
+
+/** The sub-folders of a folder inside the browsable area; names only. */
+export async function browseFolders(path?: string): Promise<FolderListing> {
+  const query = path === undefined ? "" : `?path=${encodeURIComponent(path)}`;
+  return (await request(`/api/browse${query}`, { cache: "no-store" })).json();
+}
+
+export async function createBrowsedFolder(parent: string, name: string): Promise<string> {
+  const response = await request("/api/browse/folder", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ parent, name }),
+  });
+  return (await response.json()).path;
 }

@@ -1,7 +1,7 @@
 # Personal Excalidraw
 
 Excalidraw that runs in Docker on your Mac and keeps your drawings as ordinary
-`.excalidraw` files in a folder you choose.
+`.excalidraw` files in a folder you choose, from the app or when you start it.
 
 ## Start
 
@@ -11,9 +11,9 @@ You need [OrbStack](https://orbstack.dev/) or [Docker Desktop](https://www.docke
 ./start.sh
 ```
 
-The first run asks you to choose your **drawings folder**, the only folder on
-your Mac the app can see. It then builds the app, starts it and opens
-<http://localhost:3777> in your browser. The first build takes a few minutes.
+The first run asks you to choose the folder to start with. It then builds the app,
+starts it and opens <http://localhost:3777> in your browser. The first build takes
+a few minutes.
 
 Keep the drawings folder **out of iCloud Drive**. iCloud can remove local copies
 of files to save space and can create sync conflicts. If "Desktop & Documents
@@ -25,13 +25,39 @@ restarts, unless you stopped it.
 | To | Run |
 | --- | --- |
 | Start, or apply an update | `./start.sh` |
-| Use a different drawings folder | `./start.sh --choose-folder` |
+| Choose the folder to start with | `./start.sh --choose-folder` |
 | Stop | `docker compose down` |
 
-Choosing a different folder doesn't move or delete anything in the old one.
-
 The chosen path is stored in `.env`, which git ignores. To use another port, add
-a line such as `APP_PORT=4000` to that file and run `./start.sh` again.
+a line such as `APP_PORT=4000` to that file and run `./start.sh` again. Plain
+`docker compose up -d` works too, with no changes to `.env`.
+
+## Choosing the drawings folder in the app
+
+The button above the file tree shows the folder your drawings are in. Press it to
+open "Choose drawings folder": move through the folders (the breadcrumb and **Up**
+go back), make one with **New folder**, and press **Use this folder**. The switch
+is immediate, with no restart: the tree, the trash, your library, Claude's tools
+and every open tab follow, and the folder's own drawing (or the one you had open
+there last) opens. If the drawing you have open can't be saved first, the switch
+is refused and nothing changes. Hidden folders (names starting with a dot) aren't
+listed, and the button isn't there in a view-only tab.
+
+The app remembers your choice, also after a restart, in a small settings file
+kept in a Docker volume, outside your drawings. `./start.sh` only decides the
+folder used when nothing has been chosen in the app yet, or when the chosen folder
+has gone (the app then says so and uses the starting folder). Choosing a different
+folder doesn't move or delete anything in the old one.
+
+**What the app can see.** To let you browse, Docker gives the app your whole home
+folder, read and write, at the same path as on your Mac. The app lists only folder
+names there and reads and writes drawings only in the folder in use, but it could
+reach any folder you choose in your home. To allow less, add a line such as
+`HOME_DIR=/Users/you/Documents` to `.env` and run `./start.sh` again: the app then
+sees only that folder. The folder you start with has to be inside it. See
+[docs/adr/0004-the-app-can-see-the-home-folder.md](docs/adr/0004-the-app-can-see-the-home-folder.md).
+Choosing your home folder itself makes the app list everything in it, which is
+slow if it holds a lot.
 
 ## Not losing work
 
@@ -52,6 +78,12 @@ libraries. Their authors and the licence are listed in
 
 Your own Excalidraw library is saved in your drawings folder, as
 `.excalidraw-app/library.excalidrawlib`.
+
+## Icon names
+
+A logo or cloud icon from the Icons panel is added with its name under it ("PostgreSQL",
+"AWS"), in Excalidraw's hand-drawn font. The two are grouped, so they move together;
+ungroup them to keep only the logo.
 
 ## Icons from Iconify
 
@@ -78,12 +110,6 @@ to try again in a moment. `./start.sh` prints these instructions with the right
 values for your Mac.
 
 ### Claude Code
-
-## Icon names
-
-A logo or cloud icon from the Icons panel is added with its name under it ("PostgreSQL",
-"AWS"), in Excalidraw's hand-drawn font. The two are grouped, so they move together;
-ungroup them to keep only the logo.
 
 Run this once:
 

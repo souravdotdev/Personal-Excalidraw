@@ -2,18 +2,28 @@ import type { Server } from "node:http";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { createMcpHandler } from "@modelcontextprotocol/server";
-import { Hono, type Context } from "hono";
+import { Hono, type Context, type MiddlewareHandler } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { APP_HEADER, type ErrorCode, type MoveRequest } from "../shared/protocol";
 import { createBridge } from "./bridge";
 import { createIconify, IconifyUnreachable } from "./iconify";
 import { createIcons } from "./icons";
 import { guardUpgrades, securityGuard } from "./security";
-import { createStore, StoreError } from "./store";
+import { createFolders } from "./folders";
+import { StoreError } from "./store";
 import { createMcpServer, runTool } from "./tools";
 
 const port = Number(process.env.PORT ?? 3777);
-const store = createStore(process.env.DRAWINGS_DIR ?? "/drawings");
+const drawingsDir = process.env.DRAWINGS_DIR ?? "/drawings";
+// Announced to the tabs through the bridge, which needs the server first.
+const folders = await createFolders({
+  root: process.env.BROWSE_ROOT ?? drawingsDir,
+  initial: drawingsDir,
+  settingsDir: process.env.SETTINGS_DIR ?? "/settings",
+  onChange: (folder) => bridge.announce({ type: "folder", path: folder.path }),
+});
+// Follows the folder in use, so everything below switches with it.
+const { store } = folders;
 const iconify = createIconify(process.env.ICONIFY_URL ?? "https://api.iconify.design");
 const icons = createIcons("./dist/icons", iconify, store);
 
@@ -125,6 +135,30 @@ const numberOf = (c: Context, name: string, fallback: number, max: number) =>
  * so that no other website can make this app contact it with a plain GET.
  */
 const fromApp = (c: Context) => c.req.header(APP_HEADER) !== undefined;
+
+/** The folder picker's routes only answer the app's own page. */
+const appOnly: MiddlewareHandler = async (c, next) => {
+  if (!fromApp(c)) return c.json({ message: "Only the app itself may do this" }, 403);
+  await next();
+};
+
+app.use("/api/browse/*", appOnly);
+app.use("/api/browse", appOnly);
+app.use("/api/drawings-folder", appOnly);
+
+app.get("/api/browse", async (c) => c.json(await folders.list(c.req.query("path"))));
+
+app.post("/api/browse/folder", async (c) => {
+  const body = await c.req.json<{ parent?: unknown; name?: unknown } | null>().catch(() => null);
+  return c.json(await folders.create(body?.parent, body?.name), 201);
+});
+
+app.get("/api/drawings-folder", (c) => c.json(folders.describe()));
+
+app.put("/api/drawings-folder", async (c) => {
+  const body = await c.req.json<{ path?: unknown } | null>().catch(() => null);
+  return c.json(await folders.choose(body?.path));
+});
 
 const noIcon = (c: Context, id: string) => c.json({ error: "not-found", message: `No icon called ${id}` }, 404);
 

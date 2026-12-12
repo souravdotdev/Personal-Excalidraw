@@ -42,6 +42,29 @@ remember_folder() {
   } >.env
 }
 
+# The folder the app can see (HOME_DIR in the environment or .env, else your home
+# folder). Docker Compose reads the same setting.
+visible_root() {
+  local root=${HOME_DIR:-}
+  if [ -z "$root" ] && [ -f .env ]; then
+    root=$(sed -n 's/^HOME_DIR=//p' .env | tail -n 1 | sed 's/^"\(.*\)"$/\1/; s/^'"'"'\(.*\)'"'"'$/\1/')
+  fi
+  printf '%s' "${root:-$HOME}"
+}
+
+# Fails unless $folder is inside what the app can see.
+check_visible() {
+  local root real_root real_folder
+  root=$(visible_root)
+  real_root=$(cd "$root" 2>/dev/null && pwd -P) ||
+    fail "The folder the app can see is not there: $root. Fix HOME_DIR in .env."
+  real_folder=$(cd "$folder" 2>/dev/null && pwd -P) || return 0
+  case "$real_folder/" in
+    "$real_root"/*) ;;
+    *) fail "$folder is outside $root, the only folder the app can see. Choose a folder inside it, or set HOME_DIR in .env to a folder that contains it." ;;
+  esac
+}
+
 # Shows the macOS folder dialog and sets $folder, or exits if the user cancels.
 ask_for_folder() {
   local errors
@@ -69,8 +92,11 @@ if [ -n "$folder" ] && [ ! -d "$folder" ]; then
 fi
 if $choose || [ -z "$folder" ]; then
   ask_for_folder
+  # Before remembering it, so that a folder that can't be used isn't kept.
+  check_visible
   remember_folder "$folder"
 fi
+check_visible
 export DRAWINGS_DIR="$folder"
 
 # --wait returns only once the app's health check passes.
@@ -81,6 +107,7 @@ address=$(docker compose port app 3777)
 url="http://localhost:${address##*:}"
 echo "Personal Excalidraw is running at $url"
 echo "Drawings folder: $DRAWINGS_DIR"
+echo "(Starting folder. Once the app is open, you can pick another one in the sidebar, and the app remembers it.)"
 
 # Claude Desktop doesn't search the shell's PATH, so it needs Docker's full path.
 container=$(docker compose ps --format '{{.Name}}' app)

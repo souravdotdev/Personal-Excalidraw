@@ -12,7 +12,7 @@ _Avoid_: Scene, board, document
 A named container for **Drawings** and other **Folders**.
 
 **Drawings folder**:
-The one folder on the user's Mac that holds everything the app knows about.
+The one folder on the user's Mac that holds everything the app knows about, the one in use now. The user can change it at any time.
 
 **Trash**:
 Where deleted **Drawings**, deleted **Folders** and **Pre-edit copies** wait until the user empties it.

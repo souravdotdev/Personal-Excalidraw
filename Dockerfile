@@ -18,10 +18,11 @@ RUN npm run build
 # The server is bundled into one file, so the final image needs no node_modules.
 FROM node:24-slim
 WORKDIR /app
-ENV NODE_ENV=production PORT=3777 DRAWINGS_DIR=/drawings
+ENV NODE_ENV=production PORT=3777 DRAWINGS_DIR=/drawings SETTINGS_DIR=/settings
 COPY package.json ./
 COPY --from=build /app/dist ./dist
-RUN mkdir /drawings && chown node:node /drawings
+# /drawings is only the default. The settings volume remembers the folder chosen in the app.
+RUN mkdir /drawings /settings && chown node:node /drawings /settings
 USER node
 EXPOSE 3777
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --start-interval=1s \

@@ -11,10 +11,17 @@ import { watchForLeaks } from "./leaks";
 export const DEFAULT_DRAWING = "Untitled.excalidraw";
 
 export interface App {
-  /** Base URL of this test's own container. */
-  url: string;
-  /** The temporary drawings folder mounted into it. */
+  /** Base URL of this test's own container. Changes when `restart` gives it another port. */
+  readonly url: string;
+  /** The drawings folder the app starts with, inside `home`. */
   dir: string;
+  /**
+   * The user's "home folder" in this test: what the app can browse. Mounted into
+   * the container at the same path.
+   */
+  home: string;
+  /** Restarts the container, keeping its settings volume. */
+  restart(): Promise<void>;
   /** Name of the container, for `docker exec`. */
   container: string;
   read(path?: string): Promise<string>;
@@ -55,29 +62,47 @@ export const test = base.extend<{ app: App; iconify: IconifyStub; appEnv: Record
   },
   app: async ({ iconify, appEnv }, use, testInfo) => {
     const runId = process.env.E2E_RUN_ID!;
-    const dir = await mkdtemp(join(tmpdir(), "excalidraw-e2e-"));
+    const home = await mkdtemp(join(tmpdir(), "excalidraw-e2e-"));
+    const dir = join(home, "Drawings");
+    await mkdir(dir);
     const container = `excalidraw-e2e-${runId}-${randomBytes(4).toString("hex")}`;
+    const settings = `${container}-settings`;
     try {
+      // Where the folder chosen in the app is remembered.
+      await docker("volume", "create", "--label", `${RUN_LABEL}=${runId}`, settings);
       await docker(
         "run", "-d",
         "--name", container,
         "--label", `${RUN_LABEL}=${runId}`,
         // Docker picks a free host port.
         "-p", "127.0.0.1::3777",
-        "--mount", `type=bind,source=${dir},target=/drawings`,
+        // The home folder at its own path, as the compose file does.
+        "--mount", `type=bind,source=${home},target=${home}`,
+        "--mount", `type=volume,source=${settings},target=/settings`,
+        "-e", `BROWSE_ROOT=${home}`,
+        "-e", `DRAWINGS_DIR=${dir}`,
         "-e", `ICONIFY_URL=${iconify.url}`,
         ...Object.entries(appEnv).flatMap(([name, value]) => ["-e", `${name}=${value}`]),
         process.env.E2E_IMAGE!,
       );
-      const address = (await docker("port", container, "3777/tcp")).split("\n")[0];
-      const url = `http://${address}`;
+      const addressOf = async () => `http://${(await docker("port", container, "3777/tcp")).split("\n")[0]}`;
+      let url = await addressOf();
       await waitUntilHealthy(url, container);
 
       const read = (path = DEFAULT_DRAWING) => readFile(join(dir, path), "utf8");
       await use({
-        url,
+        get url() {
+          return url;
+        },
         dir,
+        home,
         container,
+        async restart() {
+          await docker("restart", "--time", "3", container);
+          // Docker may publish the port elsewhere.
+          url = await addressOf();
+          await waitUntilHealthy(url, container);
+        },
         read,
         async drawing(path) {
           try {
@@ -102,7 +127,8 @@ export const test = base.extend<{ app: App; iconify: IconifyStub; appEnv: Record
       }
     } finally {
       await docker("rm", "-f", container).catch(() => {});
-      await rm(dir, { recursive: true, force: true });
+      await docker("volume", "rm", "-f", settings).catch(() => {});
+      await rm(home, { recursive: true, force: true });
     }
   },
 });

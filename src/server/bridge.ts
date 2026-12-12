@@ -98,6 +98,10 @@ export function createBridge(server: Server) {
   });
 
   return {
+    /** Tells every open tab something. */
+    announce(message: ServerMessage) {
+      for (const tab of sockets.clients) if (tab.readyState === WebSocket.OPEN) send(tab, message);
+    },
     /** Asks the active tab to do something. Rejects with a TabError if it can't. */
     async request<N extends TabRequestName>(
       name: N,

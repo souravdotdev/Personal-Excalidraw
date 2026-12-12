@@ -1,4 +1,6 @@
-import { readdir, rm } from "node:fs/promises";
+import { mkdtemp, readdir, realpath, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { isAbsolute } from "node:path";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { drawingWith } from "./api";
@@ -26,8 +28,14 @@ async function expectDrawingsIn(launcher: Launcher, folder: string, name = "New.
   });
   expect(created.status).toBe(201);
   expect(await readdir(folder)).toContain(name);
-  const mounts = JSON.parse(await docker("inspect", "--format", "{{json .Mounts}}", launcher.container));
-  expect(mounts).toHaveLength(1);
+  // The app is given the home folder, at its own path, and a place for its settings: no more.
+  const mounts: { Type: string; Source: string; Destination: string }[] = JSON.parse(
+    await docker("inspect", "--format", "{{json .Mounts}}", launcher.container),
+  );
+  expect(mounts.map((mount) => mount.Type).sort()).toEqual(["bind", "volume"]);
+  const bind = mounts.find((mount) => mount.Type === "bind")!;
+  expect(bind.Destination).toBe(launcher.home);
+  expect(await realpath(bind.Source)).toBe(await realpath(launcher.home));
 }
 
 test("the first run asks for a folder, starts the app and opens the browser", async ({ launcher }) => {
@@ -174,4 +182,53 @@ test("--choose-folder switches to a different folder, which is then remembered",
   await succeeds(launcher.start());
   expect(await launcher.dialogs()).toBe(2);
   await expectDrawingsIn(launcher, second, "Still-second.excalidraw");
+});
+
+test("says that the folder can be changed in the app", async ({ launcher }) => {
+  await launcher.willChoose(await launcher.folder("Drawings"));
+
+  const { output } = await succeeds(launcher.start());
+
+  expect(output).toContain("you can pick another one in the sidebar");
+});
+
+test("refuses a folder the app couldn't see, and says how to fix it", async ({ launcher }) => {
+  const elsewhere = await mkdtemp(join(tmpdir(), "excalidraw-outside-"));
+  try {
+    await launcher.willChoose(elsewhere);
+
+    const run = await launcher.start();
+
+    expect(run.code).toBe(1);
+    expect(run.output).toContain("HOME_DIR");
+    expect(run.output).toContain(elsewhere);
+    expect(await containers(launcher)).toBe("");
+  } finally {
+    await rm(elsewhere, { recursive: true, force: true });
+  }
+});
+
+test("HOME_DIR in .env narrows what the app can see", async ({ launcher }) => {
+  const inside = await launcher.folder("Narrow/Drawings");
+  await launcher.writeSettings(`HOME_DIR="${join(launcher.home, "Narrow")}"\n`);
+  await launcher.willChoose(await launcher.folder("Wide"));
+  const env = { HOME_DIR: undefined };
+
+  expect((await launcher.start([], env)).output).toContain("outside");
+
+  await launcher.willChoose(inside);
+  await succeeds(launcher.start([], env));
+  const listing = await (await fetch(`${launcher.url}/api/browse`, { headers: { "X-Excalidraw-App": "1" } })).json();
+  expect(listing.root).toBe(join(launcher.home, "Narrow"));
+});
+
+test("plain docker compose works with what start.sh left in .env", async ({ launcher }) => {
+  const drawings = await launcher.folder("Drawings");
+  await launcher.willChoose(drawings);
+  await succeeds(launcher.start());
+  await launcher.compose("down");
+
+  await launcher.compose("up", "-d", "--wait");
+
+  await expectDrawingsIn(launcher, drawings, "From-compose.excalidraw");
 });

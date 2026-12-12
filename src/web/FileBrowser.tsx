@@ -1,5 +1,6 @@
 import { useState } from "react";
-import type { TreeNode } from "../shared/protocol";
+import type { DrawingsFolder, TreeNode } from "../shared/protocol";
+import { FolderButton } from "./FolderPicker";
 import { MoveForm, NameForm } from "./forms";
 import { ChevronGlyph, DotsGlyph, DrawingGlyph, FolderGlyph, FolderPlusGlyph, PlusGlyph, SidebarGlyph } from "./glyphs";
 import { flatten, isWithin, parentOf } from "./paths";
@@ -8,6 +9,8 @@ import type { Actions } from "./workspace";
 
 interface Props {
   tree: TreeNode[];
+  /** Where the drawings are kept. */
+  folder: DrawingsFolder | undefined;
   /** The drawing being shown. */
   openPath: string | undefined;
   actions: Actions;
@@ -32,7 +35,7 @@ const MENU: { label: string; mode: Panel["mode"]; foldersOnly?: boolean }[] = [
 ];
 
 /** The sidebar: the drawings folder as a tree. */
-export function FileBrowser({ tree, openPath, actions, viewOnly, shown, onHide }: Props) {
+export function FileBrowser({ tree, folder, openPath, actions, viewOnly, shown, onHide }: Props) {
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const [panel, setPanel] = useState<Panel>();
   const [error, setError] = useState<string>();
@@ -197,6 +200,7 @@ export function FileBrowser({ tree, openPath, actions, viewOnly, shown, onHide }
           <SidebarGlyph />
         </button>
       </header>
+      {!viewOnly && <FolderButton folder={folder} actions={actions} />}
       {!viewOnly && (
         <div className="file-toolbar">
           <button className="primary" onClick={() => show({ path: "", mode: "new-drawing" })}>

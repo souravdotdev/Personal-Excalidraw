@@ -17,11 +17,13 @@ export type TabHandlers = {
 interface Options {
   /** This tab is now the one that may edit. */
   onActive(): void;
+  /** The server now uses another drawings folder. */
+  onFolder(path: string): void;
   handlers: TabHandlers;
 }
 
 /** Connects, asking to be the active tab, and stays connected. */
-export function connectBridge({ onActive, handlers }: Options) {
+export function connectBridge({ onActive, onFolder, handlers }: Options) {
   let socket: WebSocket;
   let reconnect: number | undefined;
   let closed = false;
@@ -44,6 +46,7 @@ export function connectBridge({ onActive, handlers }: Options) {
     current.onmessage = async ({ data }) => {
       const message: ServerMessage = JSON.parse(data);
       if (message.type === "active") return onActive();
+      if (message.type === "folder") return onFolder(message.path);
 
       const { id, name, params } = message;
       if (name === "release") wantsActive = false;

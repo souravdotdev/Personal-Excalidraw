@@ -10,7 +10,7 @@ import { pathOf, useWorkspace } from "./workspace";
 
 export function App() {
   const workspace = useWorkspace();
-  const { tree, view, editor, actions, conflict, dismissConflict, onConflict, viewOnly } = workspace;
+  const { tree, folder, view, editor, actions, conflict, dismissConflict, onConflict, viewOnly } = workspace;
   const [error, setError] = useState<string>();
   const [sidebarShown, setSidebarShown] = useSidebar();
 
@@ -25,6 +25,7 @@ export function App() {
       <div className="sidebar-slot" data-shown={sidebarShown}>
         <FileBrowser
           tree={tree}
+          folder={folder}
           openPath={pathOf(view)}
           actions={actions}
           viewOnly={viewOnly}
@@ -43,6 +44,12 @@ export function App() {
             <div className="notice">
               <span>You're editing in another tab, so this one is view-only.</span>
               <button onClick={workspace.useHere}>Use here</button>
+            </div>
+          )}
+          {folder?.notice && (
+            <div className="notice" role="status">
+              <span>{folder.notice}</span>
+              <button onClick={workspace.dismissFolderNotice}>Dismiss</button>
             </div>
           )}
           {conflict && (
