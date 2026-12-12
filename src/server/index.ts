@@ -23,7 +23,7 @@ const folders = await createFolders({
   onChange: (folder) => bridge.announce({ type: "folder", path: folder.path }),
 });
 // Follows the folder in use, so everything below switches with it.
-const { store } = folders;
+const { store, history } = folders;
 const iconify = createIconify(process.env.ICONIFY_URL ?? "https://api.iconify.design");
 const icons = createIcons("./dist/icons", iconify, store);
 
@@ -145,6 +145,17 @@ const appOnly: MiddlewareHandler = async (c, next) => {
 app.use("/api/browse/*", appOnly);
 app.use("/api/browse", appOnly);
 app.use("/api/drawings-folder", appOnly);
+app.use("/api/history", appOnly);
+app.use("/api/history/*", appOnly);
+
+app.get("/api/history", async (c) => c.json({ versions: await history.versions(pathOf(c)) }));
+
+app.get("/api/history/version", async (c) =>
+  c.body(await history.read(pathOf(c), c.req.query("id") ?? ""), 200, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+  }),
+);
 
 app.get("/api/browse", async (c) => c.json(await folders.list(c.req.query("path"))));
 

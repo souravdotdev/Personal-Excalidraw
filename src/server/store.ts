@@ -86,7 +86,13 @@ function isLibrary(content: string): boolean {
   }
 }
 
-export function createStore(root: string) {
+/** What the store tells the folder's history about. */
+export interface HistoryEvents {
+  /** A drawing was saved or created. */
+  changed(): void;
+}
+
+export function createStore(root: string, history?: HistoryEvents) {
   const trash = createTrash(join(root, APP_DIR, "trash"));
 
   /**
@@ -429,6 +435,7 @@ export function createStore(root: string) {
           await rm(staged, { force: true });
         }
         await syncDirectory(dirname(file));
+        history?.changed();
         return { hash };
       });
     },
@@ -587,6 +594,7 @@ export function createStore(root: string) {
           await rm(staged, { force: true });
         }
         await syncDirectory(dirname(file));
+        history?.changed();
         return { hash: hashOf(content) };
       });
     },

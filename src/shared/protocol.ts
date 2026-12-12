@@ -31,6 +31,10 @@
  * GET  /api/drawings-folder  DrawingsFolder, the folder in use
  * PUT  /api/drawings-folder  { path }: use another folder, live; remembered across restarts
  *      The four above need the X-Excalidraw-App header, and take absolute paths.
+ * GET  /api/history?path=…   { versions: Version[] }, the drawing's kept Versions, newest first,
+ *      following it across renames and moves
+ * GET  /api/history/version?path=…&id=…  the drawing's content as it was in that Version
+ *      These two need the X-Excalidraw-App header.
  * WS   /ws                     the tab bridge: ServerMessage and TabMessage, as JSON
  *
  * Paths are relative to the drawings folder and use "/".
@@ -81,6 +85,15 @@ export interface TrashEntry {
   reason: "deleted" | "before-ai-edit";
   /** ISO 8601. */
   trashedAt: string;
+}
+
+/** An earlier state of a drawing, kept in its history. */
+export interface Version {
+  id: string;
+  /** When it was kept, ISO 8601. */
+  date: string;
+  /** Where the drawing was then, relative to the drawings folder. */
+  path: string;
 }
 
 export interface IconCategory {

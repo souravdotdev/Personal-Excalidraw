@@ -1,0 +1,172 @@
+// The private version history of one drawings folder: a git repository whose
+// data lives in the app's hidden folder and whose work tree is the drawings
+// folder. No repository of the user's is read or changed, and none of the
+// user's or the system's git configuration applies.
+import { execFile } from "node:child_process";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { isPlainName } from "../shared/names";
+import { DRAWING_EXTENSION, type Version } from "../shared/protocol";
+import { StoreError } from "./store";
+
+/** The app's own hidden directory inside the drawings folder. */
+const APP_DIR = ".excalidraw-app";
+
+/** How long a changed drawing stays quiet before a version is kept. */
+const QUIET_MS = Number(process.env.HISTORY_QUIET_MS ?? 2 * 60_000);
+
+/** Left out of the history, in gitignore syntax. */
+const EXCLUDED = [`/${APP_DIR}/`, "*.excalidraw.svg", "*.excalidraw.png"];
+
+/** Git commands that don't come back in this time count as failed. */
+const COMMAND_TIMEOUT_MS = 60_000;
+
+/** Every command gets its configuration here, so nothing on the machine changes what it does. */
+const CONFIG = [
+  "safe.directory=*",
+  "core.hooksPath=/dev/null",
+  "core.quotePath=off",
+  "commit.gpgSign=false",
+  "gc.auto=0",
+  "user.name=Personal Excalidraw",
+  "user.email=history@personal-excalidraw.invalid",
+].flatMap((setting) => ["-c", setting]);
+
+class GitError extends Error {
+  constructor(
+    message: string,
+    readonly exitCode: number | undefined,
+  ) {
+    super(message);
+  }
+}
+
+/** Checks that `path` names a drawing inside the folder, as the store would. */
+function checkDrawingPath(path: string) {
+  if (!path.split("/").every(isPlainName) || !path.endsWith(DRAWING_EXTENSION)) {
+    throw new StoreError("invalid-path", `Not a drawing in the drawings folder: ${path}`);
+  }
+}
+
+export function createHistory(root: string) {
+  const gitDir = join(root, APP_DIR, "history.git");
+
+  function git(args: string[]): Promise<string> {
+    return new Promise((resolve, reject) => {
+      execFile(
+        "git",
+        [...CONFIG, ...args],
+        {
+          cwd: root,
+          env: {
+            PATH: process.env.PATH,
+            HOME: "/nonexistent",
+            GIT_DIR: gitDir,
+            GIT_WORK_TREE: root,
+            GIT_CONFIG_NOSYSTEM: "1",
+            GIT_CONFIG_GLOBAL: "/dev/null",
+            GIT_LITERAL_PATHSPECS: "1",
+            GIT_TERMINAL_PROMPT: "0",
+            LC_ALL: "C",
+          },
+          maxBuffer: 256 * 1024 * 1024,
+          timeout: COMMAND_TIMEOUT_MS,
+        },
+        (error, stdout, stderr) => {
+          if (!error) return resolve(stdout);
+          const code = typeof error.code === "number" ? error.code : undefined;
+          reject(new GitError((stderr || error.message).trim(), code));
+        },
+      );
+    });
+  }
+
+  /** Settles when the last git command queued so far is done. */
+  let queue: Promise<unknown> = Promise.resolve();
+
+  /** Runs git work for this folder one piece at a time. */
+  function serialised<T>(work: () => Promise<T>): Promise<T> {
+    const result = queue.then(work);
+    queue = result.catch(() => {});
+    return result;
+  }
+
+  let ready: Promise<void> | undefined;
+
+  /** Makes the repository if there isn't one yet. */
+  function prepare(): Promise<void> {
+    ready ??= (async () => {
+      await git(["init", "--quiet"]);
+      // Only the user's drawings: not the app's own data, nor exports.
+      await mkdir(join(gitDir, "info"), { recursive: true });
+      await writeFile(join(gitDir, "info", "exclude"), EXCLUDED.join("\n") + "\n");
+      // A repository of the user's around the drawings folder ignores the app's data.
+      await writeFile(join(root, APP_DIR, ".gitignore"), "*\n");
+    })();
+    // Tried again next time if it failed.
+    ready.catch(() => (ready = undefined));
+    return ready;
+  }
+
+  /** Keeps a version if anything changed since the last one. */
+  async function commit(message: string) {
+    await prepare();
+    await git(["add", "--all"]);
+    try {
+      await git(["diff", "--cached", "--quiet"]);
+      return; // nothing changed
+    } catch (error) {
+      if (!(error instanceof GitError && error.exitCode === 1)) throw error;
+    }
+    await git(["commit", "--quiet", "--no-verify", "-m", message]);
+  }
+
+  let quietTimer: NodeJS.Timeout | undefined;
+
+  function record(message: string) {
+    clearTimeout(quietTimer);
+    quietTimer = undefined;
+    return serialised(() => commit(message)).catch((error) => console.error("History:", error.message));
+  }
+
+  return {
+    /** A drawing was saved or created; a version is kept once things are quiet. */
+    changed() {
+      clearTimeout(quietTimer);
+      quietTimer = setTimeout(() => void record("Edited"), QUIET_MS);
+    },
+
+    /** The versions of a drawing, newest first, following it across renames and moves. */
+    async versions(path: string): Promise<Version[]> {
+      checkDrawingPath(path);
+      return serialised(async () => {
+        await prepare();
+        let log: string;
+        try {
+          log = await git(["log", "--follow", "--name-only", "--format=%x00%H%x09%cI", "--", path]);
+        } catch (error) {
+          // A repository without any commit yet.
+          if (error instanceof GitError && /does not have any commits/.test(error.message)) return [];
+          throw error;
+        }
+        return log
+          .split("\0")
+          .slice(1)
+          .map((entry) => {
+            const [header, ...names] = entry.split("\n").filter(Boolean);
+            const [id, date] = header.split("\t");
+            return { id, date, path: names[0] ?? path };
+          });
+      });
+    },
+
+    /** One version's content: the drawing at `path` as it was in version `id`. */
+    async read(path: string, id: string): Promise<string> {
+      const found = (await this.versions(path)).find((version) => version.id === id);
+      if (!found) throw new StoreError("not-found", "That version of the drawing isn't in its history");
+      return serialised(() => git(["show", `${found.id}:${found.path}`]));
+    },
+  };
+}
+
+export type History = ReturnType<typeof createHistory>;
