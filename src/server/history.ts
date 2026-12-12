@@ -129,7 +129,8 @@ export function createHistory(root: string) {
   /** Runs out a while after the first change not yet kept, however busy things are. */
   let longestTimer: NodeJS.Timeout | undefined;
 
-  function record(message: string) {
+  /** Keeps a version now if anything changed. Never fails: a problem is logged. */
+  function record(message: string): Promise<void> {
     clearTimeout(quietTimer);
     clearTimeout(longestTimer);
     quietTimer = longestTimer = undefined;
@@ -137,6 +138,8 @@ export function createHistory(root: string) {
   }
 
   return {
+    record,
+
     /** A drawing was saved or created; a version is kept once things are quiet. */
     changed() {
       clearTimeout(quietTimer);

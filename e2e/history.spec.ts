@@ -1,5 +1,30 @@
-import { createDrawing, drawingWith, etagOf, getVersion, getVersions, saveDrawing } from "./api";
+import { execFile } from "node:child_process";
+import { join } from "node:path";
+import { promisify } from "node:util";
+import {
+  createDrawing,
+  createFolder,
+  drawingWith,
+  etagOf,
+  getVersion,
+  getVersions,
+  move,
+  restore,
+  saveDrawing,
+  trashed,
+} from "./api";
 import { DEFAULT_DRAWING, expect, test, type App } from "./fixtures";
+
+/** Runs git on this machine, untouched by the user's own git configuration. */
+async function git(cwd: string, ...args: string[]): Promise<string> {
+  const env = { ...process.env, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null" };
+  const { stdout } = await promisify(execFile)("git", ["-c", "safe.directory=*", ...args], { cwd, env });
+  return stdout.trim();
+}
+
+/** How many versions the app's private history holds, of all drawings. */
+const commits = async (app: App, dir = app.dir) =>
+  Number(await git(dir, "--git-dir", join(dir, ".excalidraw-app/history.git"), "rev-list", "--count", "--all"));
 
 /** Saves new content over what the drawing holds now, as the tab would. */
 async function edit(app: App, content: string, path = DEFAULT_DRAWING) {
@@ -35,6 +60,32 @@ test.describe("after a quiet moment", () => {
 
     expect(await versionCount(app)).toBe(1);
   });
+});
+
+test("a rename or move keeps a version at once, and the history follows the drawing", async ({ app }) => {
+  await createDrawing(app, drawingWith("first"), "a.excalidraw");
+  await edit(app, drawingWith("second"), "a.excalidraw");
+  expect(await versionCount(app, "a.excalidraw")).toBe(0);
+
+  await move(app, "a.excalidraw", "b.excalidraw");
+  await createFolder(app, "Work");
+  await move(app, "b.excalidraw", "Work/c.excalidraw");
+
+  // The drawing as it was before each step, and after.
+  const versions = await getVersions(app, "Work/c.excalidraw");
+  expect(versions.map((version) => version.path)).toEqual(["Work/c.excalidraw", "b.excalidraw", "a.excalidraw"]);
+  expect(await (await getVersion(app, "Work/c.excalidraw", versions[2].id)).text()).toBe(drawingWith("second"));
+});
+
+test("sending to the trash and restoring keep a version at once", async ({ app }) => {
+  await createDrawing(app, drawingWith("first"), "a.excalidraw");
+
+  const id = await trashed(app, "a.excalidraw");
+  // Kept as it was, then gone.
+  expect(await commits(app)).toBe(2);
+
+  await restore(app, id);
+  expect(await versionCount(app, "a.excalidraw")).toBe(3);
 });
 
 test.describe("while editing goes on", () => {
