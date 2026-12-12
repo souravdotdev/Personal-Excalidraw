@@ -1478,7 +1478,10 @@ body {
   outline-offset: 1px;
 }
 
-.snippets-search {
+/* Beats the editor's own text box look, which would make it white. */
+.snippets-panel .snippets .snippets-search,
+.snippets-panel .snippets .snippets-search:not(:focus):hover {
+  box-sizing: border-box;
   height: 32px;
   padding: 0 10px;
   border: 1px solid var(--sb-border-strong);
@@ -1495,7 +1498,7 @@ body {
   color: var(--sb-muted);
 }
 
-.snippets .snippets-search:focus {
+.snippets-panel .snippets .snippets-search:focus {
   border-color: var(--sb-accent);
   box-shadow: 0 0 0 3px #a8a5ff33;
   outline: none;
@@ -1513,6 +1516,8 @@ body {
   border: 1px solid var(--sb-border);
   border-radius: 8px;
   background: var(--sb-raised);
+  font-weight: 500;
+  white-space: nowrap;
 }
 
 .snippets [role="alert"] {
@@ -1522,21 +1527,28 @@ body {
 
 .snippets-results {
   min-height: 0;
+  margin: 0 -4px;
+  padding: 4px 4px 0;
   overflow-y: auto;
   scrollbar-color: #ffffff26 transparent;
   scrollbar-width: thin;
 }
 
 .snippets-empty {
-  margin: 12px 4px;
+  margin: 4px 0 0;
+  padding: 20px 14px;
+  border: 1px dashed var(--sb-border-strong);
+  border-radius: 10px;
   color: var(--sb-muted);
   line-height: 1.45;
+  text-align: center;
+  text-wrap: pretty;
 }
 
 .snippets-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 12px 10px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1552,27 +1564,34 @@ body {
   padding: 0;
   border: 1px solid var(--sb-border);
   border-radius: 10px;
-  background: none;
+  background: var(--sb-raised);
   overflow: hidden;
 }
 
 /* A fixed-height window onto the card's top, which is where its heading or
-   first lines are. */
+   first lines are. The card sits on the tile, so both themes read as cards. */
 .snippets-preview {
   display: grid;
   place-items: start center;
-  height: 96px;
+  height: 88px;
+  padding: 8px 8px 0;
   overflow: hidden;
-  background: var(--sb-input);
-}
-
-.snippets-preview[data-theme="light"] {
-  background: #fff;
 }
 
 .snippets-preview img {
   width: 100%;
   height: auto;
+  border-radius: 4px;
+  box-shadow: 0 2px 8px #0005;
+}
+
+/* Where the picture goes while it is drawn. */
+.snippets-drawing {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 4px 4px 0 0;
+  background: var(--sb-input);
 }
 
 .snippets-caption {
@@ -1585,6 +1604,7 @@ body {
 
 .snippets-name {
   flex: 1;
+  font-size: 12px;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1623,16 +1643,29 @@ body {
   padding: 6px 0 0;
 }
 
+/* A tile is narrow: the form's buttons take a line each, at full width. */
+.snippets .inline-form button {
+  flex: 1 1 auto;
+  height: 30px;
+}
+
+.snippets .entry-menu button {
+  font-size: 12.5px;
+}
+
 .snippets-confirm span {
   width: 100%;
+  margin-bottom: 2px;
   color: var(--sb-muted);
+  font-size: 12px;
   line-height: 1.4;
+  text-wrap: pretty;
 }
 
 .snippets-confirm button.danger {
   border-color: transparent;
-  background: var(--sb-danger);
-  color: #17171c;
+  background: #e03131;
+  color: #fff;
   font-weight: 600;
 }
 
@@ -1644,6 +1677,7 @@ body {
 
   .snippets-insert:hover {
     border-color: var(--sb-accent);
+    background: var(--sb-raised-hover);
   }
 
   .snippets-actions:hover {
