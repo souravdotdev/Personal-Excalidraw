@@ -152,18 +152,28 @@ body {
   transform: scale(0.97);
 }
 
-/* Shown again from the editor's corner, next to its own menu. */
+/* Shown again from the editor's corner, as the pair of its own menu button: 16px
+   in like that one, which is 36px wide, and 8px past it, and painted like it.
+   The editor keeps its colours to itself, so they're repeated here, from
+   @excalidraw/excalidraw 0.18.1; e2e/sidebar.spec.ts compares the two. With no
+   editor open, the page is light. */
 .sidebar-show {
+  --corner-surface: #ececf4;
+  --corner-hover: #f1f0ff;
+  --corner-ring: #fff;
+  --corner-pressed-ring: #4440bf;
+  --corner-glyph: #1b1b1f;
   position: absolute;
-  top: 12px;
-  left: 64px;
+  top: 16px;
+  left: 60px;
   z-index: 5;
   width: 36px;
   height: 36px;
-  border: 1px solid var(--sb-border);
-  border-radius: 10px;
-  background: var(--sb-raised);
-  color: var(--sb-text);
+  border: 0;
+  border-radius: 8px;
+  background: var(--corner-surface);
+  box-shadow: 0 0 0 1px var(--corner-ring);
+  color: var(--corner-glyph);
   cursor: pointer;
   transition:
     transform 150ms var(--ease-out),
@@ -174,6 +184,18 @@ body {
     opacity: 0;
     transform: scale(0.9);
   }
+}
+
+main:has(.excalidraw.theme--dark) .sidebar-show {
+  --corner-surface: #232329;
+  --corner-hover: #363541;
+  --corner-ring: #121212;
+  --corner-pressed-ring: #d0ccff;
+  --corner-glyph: #e3e3e8;
+}
+
+.sidebar-show:active {
+  box-shadow: 0 0 0 1px var(--corner-pressed-ring);
 }
 
 .file-toolbar {
@@ -328,7 +350,10 @@ body {
     color: var(--sb-text);
   }
 
-  .sidebar-show:hover,
+  .sidebar-show:hover {
+    background: var(--corner-hover);
+  }
+
   .file-toolbar button:hover {
     background: var(--sb-raised-hover);
     border-color: var(--sb-border-strong);
