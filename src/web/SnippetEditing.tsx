@@ -4,7 +4,7 @@ import { getCommonBounds, sceneCoordsToViewportCoords, viewportCoordsToSceneCoor
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { useEffect, useState } from "react";
-import { snippetOf, type CodeSnippet } from "../shared/snippet";
+import { snippetOf, type Snippet } from "../shared/snippet";
 
 /** The snippet to offer editing for: the only thing selected, and left alone for now. */
 function selectedSnippet(elements: readonly ExcalidrawElement[], appState: AppState) {
@@ -32,7 +32,7 @@ const GAP = 10;
 
 interface Props {
   api: ExcalidrawImperativeAPI;
-  onEdit: (id: string, snippet: CodeSnippet) => void;
+  onEdit: (id: string, snippet: Snippet) => void;
 }
 
 export function SnippetEditTriggers({ api, onEdit }: Props) {

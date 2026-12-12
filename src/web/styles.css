@@ -1096,6 +1096,11 @@ body {
   color: var(--sb-text);
 }
 
+.snippet-hint {
+  color: var(--sb-muted);
+  font-size: 12px;
+}
+
 /* Two segments, the chosen one raised. */
 .snippet-theme {
   display: flex;
@@ -1185,6 +1190,22 @@ body {
 
 .snippet-preview[data-stale="true"] img {
   opacity: 0.6;
+}
+
+/* A note is read at its real size: a tall one scrolls from its top instead of
+   shrinking to unreadable text. */
+.snippet-dialog[data-kind="note"] .snippet-preview {
+  place-items: start center;
+  height: 280px;
+}
+
+.snippet-dialog[data-kind="note"] .snippet-preview img {
+  max-height: none;
+  margin: 12px 0;
+}
+
+.snippet-dialog[data-kind="note"] .snippet-preview > span {
+  align-self: center;
 }
 
 .snippet-dialog [role="alert"] {
