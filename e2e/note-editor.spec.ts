@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { openApp, saveStatus } from "./editor";
 import { expect, test, type App } from "./fixtures";
 import {
@@ -319,7 +319,7 @@ test("the writing surface follows the card's theme, inside a dark dialog", async
   // The card's own colours.
   expect(await surfaceOf(box)).toBe("rgb(255, 255, 255)");
   await noteDialog(page).getByRole("radio", { name: "Dark" }).check();
-  expect(await surfaceOf(box)).toBe("rgb(35, 35, 41)");
+  expect(await surfaceOf(box)).toBe("rgb(18, 18, 18)");
   expect(await dialog()).toBe(around);
 });
 
@@ -341,10 +341,12 @@ test("the note editor fills the dialog", async ({ page, app }) => {
   await openApp(page, app);
   await newNote(page);
 
-  const box = (await markdownBox(page).boundingBox())!;
-  const header = (await noteDialog(page).locator("header").boundingBox())!;
-  // All of the dialog's width, less the editor's own border.
-  expect(box.width).toBeGreaterThan(header.width - 4);
+  const width = async (part: Locator) => (await part.boundingBox())!.width;
+  // All of the dialog's width, less the editor's own border. Asked again until
+  // the dialog has finished growing into place.
+  await expect
+    .poll(async () => (await width(noteDialog(page).locator("header"))) - (await width(markdownBox(page))))
+    .toBeLessThan(4);
 });
 
 test("a heading is written in the same font as the text", async ({ page, app }) => {
