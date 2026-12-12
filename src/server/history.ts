@@ -24,6 +24,9 @@ const LONGEST_MS = Number(process.env.HISTORY_MAX_MS ?? 10 * 60_000);
  */
 const EXCLUDED = ["*", "!*/", `!*${DRAWING_EXTENSION}`, "*.excalidraw.svg", "*.excalidraw.png", `/${APP_DIR}/`];
 
+/** After this many versions, the repository is packed tightly again. */
+const HOUSEKEEPING_EVERY = Number(process.env.HISTORY_HOUSEKEEPING_EVERY ?? 100);
+
 /** Git commands that don't come back in this time count as failed. */
 const COMMAND_TIMEOUT_MS = 60_000;
 
@@ -138,6 +141,19 @@ export function createHistory(root: string) {
     return ready;
   }
 
+  /** Versions kept since the repository was last packed. */
+  let sinceHousekeeping = 0;
+
+  /**
+   * Packs the repository's loose objects, so that it stays small and quick.
+   * Queued behind the version just kept, it never holds up a save, which
+   * doesn't wait on the history.
+   */
+  function housekeeping() {
+    sinceHousekeeping = 0;
+    serialised(() => git(["gc", "--quiet"])).catch((error) => console.error("History:", error.message));
+  }
+
   /** Keeps a version if anything changed since the last one. */
   async function commit(message: string) {
     await prepare();
@@ -152,6 +168,7 @@ export function createHistory(root: string) {
       if (!(error instanceof GitError && error.exitCode === 1)) throw error;
     }
     await git(["commit", "--quiet", "--no-verify", "-m", message]);
+    if (++sinceHousekeeping >= HOUSEKEEPING_EVERY) housekeeping();
   }
 
   /** Runs out once changes have been quiet for a while. */
