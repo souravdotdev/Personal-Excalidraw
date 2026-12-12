@@ -17,6 +17,7 @@ import {
   unlink,
 } from "node:fs/promises";
 import { basename, dirname, join, relative, sep } from "node:path";
+import { isPlainName } from "../shared/names";
 import { DRAWING_EXTENSION, type ErrorCode, type TrashEntry, type TreeNode } from "../shared/protocol";
 import { createTrash } from "./trash";
 
@@ -98,7 +99,7 @@ export function createStore(root: string) {
     const segments = path.split("/");
     // An empty segment means an absolute path or a doubled slash; a leading dot
     // covers ".", ".." and hidden names.
-    if (path.includes("\0") || segments.some((s) => s === "" || s.startsWith("."))) throw invalid();
+    if (!segments.every(isPlainName)) throw invalid();
 
     const realRoot = await realpath(root);
     let current = realRoot;
@@ -116,7 +117,7 @@ export function createStore(root: string) {
       }
       if (!current.startsWith(realRoot + sep)) throw invalid();
       // A symlink must not be a way into a hidden folder either.
-      if (relative(realRoot, current).split(sep).some((s) => s.startsWith("."))) throw invalid();
+      if (relative(realRoot, current).split(sep).some((s) => !isPlainName(s))) throw invalid();
     }
     return current;
   }

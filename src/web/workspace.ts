@@ -2,6 +2,7 @@
 import { loadFromBlob, serializeAsJSON } from "@excalidraw/excalidraw";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { isPlainName, PLAIN_NAME_RULE } from "../shared/names";
 import { DRAWING_EXTENSION, type TreeNode } from "../shared/protocol";
 import {
   ApiError,
@@ -73,9 +74,7 @@ export interface Actions {
 /** A name the user typed, as a file or folder name. */
 function checkName(typed: string): string {
   const name = typed.trim();
-  if (name === "" || name.includes("/") || name.startsWith(".")) {
-    throw new Error('A name can\'t be empty, contain "/" or start with a dot.');
-  }
+  if (!isPlainName(name)) throw new Error(PLAIN_NAME_RULE);
   return name;
 }
 
