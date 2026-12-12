@@ -1,5 +1,5 @@
 // Exporting a drawing to SVG and PNG files beside it, only when asked.
-import { readdir, readFile } from "node:fs/promises";
+import { readdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { drawingWith, FROM_APP } from "./api";
@@ -218,4 +218,33 @@ test("a drawing that isn't open can be exported from its menu in the sidebar, in
   await expect(entry(page, "Work/Plan.excalidraw.svg")).toBeHidden();
   await expectOpen(page, DEFAULT_DRAWING);
   expect(await filesIn(app)).toEqual([DEFAULT_DRAWING, "Work"]);
+});
+
+test.describe("when writing one of the files fails", () => {
+  // As if the disk refused the PNG after the SVG was already in place.
+  test.use({ appEnv: { SIMULATE_EXPORT_FAILURE: "png" } });
+
+  test("an export writes all of its files or none", async ({ app }) => {
+    await app.write("Plan.excalidraw", drawingWith("box"));
+    await app.write("Plan.excalidraw.svg", "earlier svg");
+    const files = [
+      { format: "svg", base64: btoa("<svg/>") },
+      { format: "png", base64: btoa("png") },
+    ];
+    const post = (replace: boolean) =>
+      fetch(`${app.url}/api/export?path=Plan.excalidraw`, {
+        method: "POST",
+        headers: { ...FROM_APP, "Content-Type": "application/json" },
+        body: JSON.stringify({ replace, files }),
+      });
+
+    expect((await post(true)).ok).toBe(false);
+    expect(await readFile(join(app.dir, "Plan.excalidraw.svg"), "utf8")).toBe("earlier svg");
+    expect(await filesIn(app)).toEqual(["Plan.excalidraw", "Plan.excalidraw.svg"]);
+
+    await rm(join(app.dir, "Plan.excalidraw.svg"));
+    expect((await post(false)).ok).toBe(false);
+    expect(await filesIn(app)).toEqual(["Plan.excalidraw"]);
+    expect(await readdir(join(app.dir, ".excalidraw-app/tmp")).catch(() => [])).toEqual([]);
+  });
 });

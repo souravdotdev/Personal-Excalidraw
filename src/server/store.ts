@@ -52,6 +52,9 @@ const EDIT_COPY_WINDOW_MS = Number(process.env.EDIT_COPY_WINDOW_MS ?? 10 * 60_00
 /** Set by tests, to behave as on a disk that can't make hard links. */
 const SIMULATE_NO_HARD_LINKS = process.env.SIMULATE_NO_HARD_LINKS === "1";
 
+/** Set by tests, to behave as if the disk refused to write the export of this format. */
+const SIMULATE_EXPORT_FAILURE = process.env.SIMULATE_EXPORT_FAILURE;
+
 /** What link() fails with on a disk without hard links (FAT, exFAT, some network shares). */
 const NO_HARD_LINKS = new Set(["EPERM", "ENOTSUP", "EOPNOTSUPP", "ENOSYS", "EXDEV", "EACCES"]);
 
@@ -742,7 +745,8 @@ export function createStore(root: string, history?: HistoryEvents) {
      * Writes exports beside a drawing: "Plan.excalidraw" gets "Plan.excalidraw.svg"
      * and so on. Existing files of those names are only replaced if `replace` is
      * true, and then each in one step. Every target is checked before anything is
-     * written, so a refusal leaves all of them as they were. Exports are ordinary
+     * written, so a refusal leaves all of them as they were, and if writing one
+     * fails, those already written are put back as they were. Exports are ordinary
      * files from then on: nothing else here ever touches them.
      */
     async writeExports(
@@ -755,7 +759,7 @@ export function createStore(root: string, history?: HistoryEvents) {
         if (!(await stat(drawing).catch(() => null))?.isFile()) {
           throw new StoreError("not-found", `No drawing at ${path}`);
         }
-        const targets = files.map(({ format, bytes }) => ({ file: `${drawing}.${format}`, bytes }));
+        const targets = files.map(({ format, bytes }) => ({ format, file: `${drawing}.${format}`, bytes }));
         for (const { file } of targets) {
           const info = await lstat(file).catch(() => null);
           if (!info) continue;
@@ -766,17 +770,37 @@ export function createStore(root: string, history?: HistoryEvents) {
           if (!replace) throw new StoreError("exists", `"${name}" already exists`);
         }
         const staged: string[] = [];
+        /** Copies of the files about to be replaced, by target, to put back if a later one fails. */
+        const earlier = new Map<string, string>();
+        /** Targets written so far. */
+        const written: string[] = [];
         try {
           for (const { bytes } of targets) staged.push(await stage(bytes));
-          for (const [index, { file }] of targets.entries()) {
+          if (replace) {
+            for (const { file } of targets) {
+              const content = await readFile(file).catch((error) => {
+                if (isErrno(error, "ENOENT")) return null;
+                throw error;
+              });
+              if (content !== null) earlier.set(file, await stage(content));
+            }
+          }
+          for (const [index, { file, format }] of targets.entries()) {
+            if (SIMULATE_EXPORT_FAILURE === format) throw Object.assign(new Error("simulated failure"), { code: "EIO" });
             if (replace) await rename(staged[index], file);
             else await addWithoutOverwriting(staged[index], file);
+            written.push(file);
           }
         } catch (error) {
+          // All or nothing: what was written is undone, and what it replaced put back.
+          for (const file of written) {
+            const copy = earlier.get(file);
+            await (copy ? rename(copy, file) : rm(file, { force: true })).catch((undo) => console.error(undo));
+          }
           if (isErrno(error, "EEXIST")) throw new StoreError("exists", "An export appeared meanwhile, so it wasn't replaced");
           throw error;
         } finally {
-          for (const file of staged) await rm(file, { force: true });
+          for (const file of [...staged, ...earlier.values()]) await rm(file, { force: true });
         }
         await syncDirectory(dirname(drawing));
         return targets.map(({ file, bytes }) => ({ name: basename(file), size: bytes.length }));
