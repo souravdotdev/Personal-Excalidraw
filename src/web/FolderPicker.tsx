@@ -36,15 +36,24 @@ function FolderDialog({ folder, actions, onClose }: { folder: DrawingsFolder; ac
   const [error, setError] = useState<string>();
   const [creating, setCreating] = useState(false);
   const [busy, setBusy] = useState(false);
+  /** While a listing is on its way, the one shown is about to go, so nothing is made in it. */
+  const [loading, setLoading] = useState(true);
+  /** Counts the listings asked for, so that only the last one asked for is shown. */
+  const asked = useRef(0);
 
   /** Shows the folders at `path`, or where the drawings are now if none is given. */
   async function go(path?: string) {
+    const request = ++asked.current;
     setError(undefined);
+    setCreating(false);
+    setLoading(true);
     try {
-      setListing(await browseFolders(path));
-      setCreating(false);
+      const next = await browseFolders(path);
+      if (request === asked.current) setListing(next);
     } catch (failure) {
-      setError((failure as Error).message);
+      if (request === asked.current) setError((failure as Error).message);
+    } finally {
+      if (request === asked.current) setLoading(false);
     }
   }
 
@@ -102,7 +111,7 @@ function FolderDialog({ folder, actions, onClose }: { folder: DrawingsFolder; ac
               <UpGlyph />
               Up
             </button>
-            <button onClick={() => setCreating(true)}>
+            <button disabled={loading} onClick={() => setCreating(true)}>
               <FolderPlusGlyph />
               New folder
             </button>
@@ -124,7 +133,7 @@ function FolderDialog({ folder, actions, onClose }: { folder: DrawingsFolder; ac
           </div>
           <footer>
             <code title={listing.path}>{listing.path}</code>
-            <button className="primary" disabled={busy || listing.path === folder.path} onClick={use}>
+            <button className="primary" disabled={busy || loading || listing.path === folder.path} onClick={use}>
               Use this folder
             </button>
           </footer>

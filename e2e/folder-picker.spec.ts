@@ -116,6 +116,24 @@ test("a folder can be made from the dialog, and is entered", async ({ page, app 
   await expect(folderButton(page)).toContainText("Sketches");
 });
 
+test("a folder listing that arrives late doesn't close the new-folder form, nor make the folder in the wrong place", async ({ page, app }) => {
+  await openApp(page, app);
+  await openDialog(page);
+  // The listing "Up" asks for takes a while.
+  await page.route(/\/api\/browse\?/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue();
+  });
+  await dialog(page).getByRole("button", { name: "Up" }).click();
+
+  await dialog(page).getByRole("button", { name: "New folder" }).click();
+  await dialog(page).getByRole("textbox", { name: "Folder name" }).fill("Sketches");
+  await dialog(page).getByRole("button", { name: "Create" }).click();
+
+  await expect(dialog(page).getByRole("navigation", { name: "Location" }).locator("[aria-current=location]")).toHaveText("Sketches");
+  expect((await readdir(app.home)).sort()).toEqual(["Drawings", "Sketches"]);
+});
+
 test("a name that is taken or not a plain name is explained in the dialog", async ({ page, app }) => {
   await openApp(page, app);
   await openDialog(page);
