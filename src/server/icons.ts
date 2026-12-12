@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { IconifyJSON } from "@iconify/types";
 import { getIconData, iconToHTML, iconToSVG } from "@iconify/utils";
 import type { Icon, IconCategory, IconSearchResult, IconShape } from "../shared/protocol";
+import { COMMON_ICONS } from "./common-icons";
 import { NICKNAMES } from "./icon-nicknames";
 import { IconifyUnreachable, type Iconify } from "./iconify";
 import { sanitiseSvg } from "./sanitise-svg";
@@ -111,6 +112,17 @@ function bestFirst(entries: Entry[], typed: string[]): Entry[] {
         a.entry.icon.name.localeCompare(b.entry.icon.name),
     )
     .map(({ entry }) => entry);
+}
+
+const COMMON_PLACES = new Map(COMMON_ICONS.map((id, place) => [id, place]));
+
+/** Where browsing leads with the common icons: everything, and the categories they are listed in. */
+const LED_BY_COMMON = ["", "tech", "symbols"];
+
+/** The listed common icons first, in list order; the rest stay as they were. */
+function commonFirst(entries: Entry[]): Entry[] {
+  const place = ({ icon }: Entry) => COMMON_PLACES.get(icon.id) ?? COMMON_ICONS.length;
+  return entries.toSorted((a, b) => place(a) - place(b));
 }
 
 export interface IconQuery {
@@ -241,7 +253,8 @@ export function createIcons(dir: string, iconify: Iconify, store: Store) {
       const entries = [...(await catalogue()).entries, ...(await keptEntries())];
       const inCategory = category ? entries.filter((entry) => entry.icon.category === category) : entries;
       const typed = wordsOf(query);
-      const found = typed.length ? bestFirst(inCategory, typed) : inCategory;
+      const browsed = LED_BY_COMMON.includes(category) ? commonFirst(inCategory) : inCategory;
+      const found = typed.length ? bestFirst(inCategory, typed) : browsed;
       const local = found.map(({ icon }) => icon);
       const page = (matches: Icon[]) => ({ icons: matches.slice(offset, offset + limit), total: matches.length });
 

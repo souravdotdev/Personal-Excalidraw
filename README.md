@@ -212,6 +212,20 @@ left out; brands are under **Tech logos**. Symbols turn up in ordinary searches
 too, after a logo or shape that matches as well, and a few shorthands such as
 "llm", "fn" and "db" find one.
 
+## Common icons
+
+Before you type anything, the Icons panel starts with about a hundred common
+ones: languages, frameworks, databases, infrastructure, cloud, AI, concept
+symbols and shapes. Everything else follows. **Tech logos** and **Symbols** start
+with their own part of the list; searches and the other categories are not
+affected.
+
+The list is [src/server/common-icons.ts](src/server/common-icons.ts). Edit it to
+match what you draw: add, remove or reorder ids, then rebuild with `./start.sh`.
+An icon's id is in the answer to
+`http://localhost:3777/api/icons/search?q=redis`. An id that no set has is
+skipped.
+
 ## Icon names
 
 A logo, symbol or cloud icon from the Icons panel is added with its name under it ("PostgreSQL",
