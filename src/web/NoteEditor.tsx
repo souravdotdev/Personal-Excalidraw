@@ -1,5 +1,6 @@
 // Where a Note is written: rich text that looks like the card it becomes, read
 // from Markdown and kept as Markdown.
+import type { JSONContent } from "@tiptap/core";
 import { Fragment, Slice } from "@tiptap/pm/model";
 import type { EditorView } from "@tiptap/pm/view";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
@@ -9,7 +10,15 @@ import { cardVariables, loadFonts } from "./note";
 import { noteExtensions, readMarkdown, writeMarkdown } from "./noteMarkdown";
 import { focusToolbar, isToToolbar, NoteToolbar } from "./NoteToolbar";
 
-const written = (editor: Editor) => (editor.isEmpty ? "" : writeMarkdown(editor.getJSON()));
+/** Whether a block would put anything on the card to be seen. Space alone, and the markers around it, don't. */
+const shows = (node: JSONContent): boolean =>
+  node.type === "horizontalRule" || node.type === "picture" || !!node.text?.trim() || !!node.content?.some(shows);
+
+/** The Markdown of what is in the editor, or "" if its card would be blank. */
+function written(editor: Editor): string {
+  const content = editor.getJSON();
+  return shows(content) ? writeMarkdown(content) : "";
+}
 
 /** Pasted text is read as Markdown. Returns whether it was dealt with here. */
 function pasteMarkdown(view: EditorView, event: ClipboardEvent): boolean {
@@ -43,7 +52,7 @@ interface Props {
   source: string;
   theme: SnippetTheme;
   autoFocus: boolean;
-  /** Told the Note's Markdown after each edit. An edit that is taken back gives `source` again. */
+  /** Told the Note's Markdown after each edit, "" if its card would be blank. An edit that is taken back gives `source` again. */
   onChange: (source: string) => void;
 }
 

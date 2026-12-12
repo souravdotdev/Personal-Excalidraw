@@ -249,6 +249,35 @@ test("an empty note can't be inserted, and one that is too long is reported and 
   expect((await app.drawing())?.elements ?? []).toEqual([]);
 });
 
+test("a note whose card would show no words can't be inserted, though a divider can", async ({ page, app }) => {
+  const box = await write(page, app);
+  const insertButton = noteDialog(page).getByRole("button", { name: "Insert" });
+  // Each is typed as its shortcut, into a note emptied first, and given only space.
+  for (const [shortcut, shown, ...keys] of [
+    ["- ", "ul li", "Space", "Space"],
+    ["1. ", "ol li", "Space"],
+    ["[ ] ", 'ul[data-type="taskList"] li', "Space"],
+    ["> ", "blockquote", "Shift+Enter"],
+    ["``` ", "pre", "Enter"],
+    ["``` ", "pre", "Space", "Tab"],
+    ["# ", "h1", "Space"],
+  ]) {
+    await box.press("ControlOrMeta+a");
+    await box.press("Backspace");
+    await page.keyboard.type(shortcut);
+    for (const key of keys) await page.keyboard.press(key);
+    await expect(box.locator(shown)).toHaveCount(1);
+    await expect(insertButton, `${shortcut}then ${keys}`).toBeDisabled();
+  }
+
+  // Neither has words, but only the divider is something to see.
+  await paste(box, "---");
+  await expect(insertButton).toBeEnabled();
+  await paste(box, "|  |\n|---|\n|  |");
+  await expect(box.getByRole("table")).toBeVisible();
+  await expect(insertButton).toBeDisabled();
+});
+
 test("the writing surface follows the card's theme, inside a dark dialog", async ({ page, app }) => {
   const box = await write(page, app);
   const surface = () => box.evaluate((element) => getComputedStyle(element.parentElement!.parentElement!).backgroundColor);
