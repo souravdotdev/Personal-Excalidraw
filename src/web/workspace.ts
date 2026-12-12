@@ -8,6 +8,7 @@ import {
   ApiError,
   createDrawing,
   createFolder,
+  duplicateDrawing,
   move,
   moveToTrash,
   readDrawing,
@@ -61,6 +62,8 @@ export interface Actions {
   rename(node: TreeNode, name: string): Promise<void>;
   /** Moves a drawing or folder into `folder`. */
   moveInto(path: string, folder: string): Promise<void>;
+  /** Copies a drawing next to the original, as "Name copy" or the next free name. */
+  duplicate(path: string): Promise<void>;
   /** Writes the open drawing again after its file was removed. */
   saveAgain(): Promise<void>;
   /** Throws away the open drawing's unsaved changes and shows what is on disk. */
@@ -425,6 +428,12 @@ export function useWorkspace() {
         await relocate(node.path, join(parentOf(node.path), checkName(name) + extension));
       }),
     moveInto: (path, folder) => andRefresh(() => relocate(path, join(folder, fileName(path)))),
+    duplicate: (path) =>
+      andRefresh(async () => {
+        // So that the copy has what is on screen.
+        if (pathOf(current.current) === path) await saveOpen("it wasn't duplicated");
+        await duplicateDrawing(path);
+      }),
     saveAgain: () => andRefresh(async () => editor.current?.saveAgain()),
     discardChanges: () => andRefresh(discard),
     importFiles: (files) =>
