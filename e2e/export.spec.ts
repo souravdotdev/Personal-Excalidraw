@@ -2,8 +2,8 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
-import { drawingWith } from "./api";
-import { chooseAction, drawRectangle, drop, entry, expectOpen, openApp, openDrawing } from "./editor";
+import { drawingWith, FROM_APP } from "./api";
+import { chooseAction, drawRectangle, drop, entry, expectOpen, openApp, openDrawing, sidebar } from "./editor";
 import { DEFAULT_DRAWING, expect, test, type App } from "./fixtures";
 
 const exportDialog = (page: Page) => page.getByRole("dialog", { name: "Export to folder" });
@@ -127,6 +127,79 @@ test("without the drawing embedded, an export is only a picture", async ({ page,
 
   expect(await readFile(join(app.dir, "Plan.excalidraw.svg"), "utf8")).not.toContain("excalidraw+json");
   expect((await readFile(join(app.dir, "Plan.excalidraw.png"))).includes("excalidraw")).toBe(false);
+});
+
+test("renaming, moving or trashing a drawing leaves its exports where they are", async ({ page, app }) => {
+  await app.write("Plan.excalidraw", drawingWith("box"));
+  await app.write("Archive/Old.excalidraw", drawingWith("old"));
+  await openApp(page, app);
+  await openDrawing(page, "Plan.excalidraw");
+  await exportFromEditor(page);
+  await exportDialog(page).getByRole("button", { name: "Export", exact: true }).click();
+  await expect(exportDialog(page).getByRole("status")).toContainText("Plan.excalidraw.png");
+  await exportDialog(page).getByRole("button", { name: "Close" }).click();
+  const svg = await readFile(join(app.dir, "Plan.excalidraw.svg"));
+  const exports = ["Plan.excalidraw.png", "Plan.excalidraw.svg"];
+
+  await chooseAction(page, "Plan.excalidraw", "Rename");
+  await sidebar(page).getByRole("textbox", { name: "Name" }).fill("Design");
+  await sidebar(page).getByRole("button", { name: "Rename" }).click();
+  await expectOpen(page, "Design.excalidraw");
+  expect(await filesIn(app)).toEqual(["Archive", "Design.excalidraw", ...exports]);
+
+  await chooseAction(page, "Design.excalidraw", "Move");
+  await sidebar(page).getByRole("combobox", { name: "Move to" }).selectOption("Archive");
+  await sidebar(page).getByRole("button", { name: "Move" }).click();
+  await expectOpen(page, "Archive/Design.excalidraw");
+  expect(await filesIn(app)).toEqual(["Archive", ...exports]);
+
+  await chooseAction(page, "Archive/Design.excalidraw", "Move to trash");
+  await expect(entry(page, "Archive/Design.excalidraw")).toBeHidden();
+  expect(await filesIn(app)).toEqual(["Archive", ...exports]);
+  expect(await filesIn(app, "Archive")).toEqual(["Old.excalidraw"]);
+  expect(await readFile(join(app.dir, "Plan.excalidraw.svg"))).toEqual(svg);
+});
+
+test("the PNG is drawn at the chosen scale", async ({ page, app }) => {
+  await app.write("Plan.excalidraw", drawingWith("box"));
+  await openApp(page, app);
+  const dialog = exportDialog(page);
+  /** The PNG's width in pixels, from its header. */
+  const width = async () => (await readFile(join(app.dir, "Plan.excalidraw.png"))).readUInt32BE(16);
+
+  await exportFromEditor(page);
+  await dialog.getByRole("checkbox", { name: "SVG" }).uncheck();
+  await dialog.getByRole("combobox", { name: "PNG scale" }).selectOption("1");
+  await dialog.getByRole("button", { name: "Export", exact: true }).click();
+  await expect(dialog.getByRole("status")).toContainText("Plan.excalidraw.png");
+  const once = await width();
+
+  await dialog.getByRole("combobox", { name: "PNG scale" }).selectOption("3");
+  await dialog.getByRole("button", { name: "Export", exact: true }).click();
+  await dialog.getByRole("button", { name: "Replace" }).click();
+  await expect(dialog.getByRole("status")).toContainText("Plan.excalidraw.png");
+
+  expect(await width()).toBe(once * 3);
+});
+
+test("only the app itself can export", async ({ app }) => {
+  await app.write("Plan.excalidraw", drawingWith("box"));
+  const url = `${app.url}/api/export?path=Plan.excalidraw`;
+  const body = JSON.stringify({ replace: true, files: [{ format: "svg", base64: btoa("<svg/>") }] });
+
+  expect((await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body })).status).toBe(403);
+  expect((await fetch(url)).status).toBe(403);
+  expect(await filesIn(app)).toEqual(["Plan.excalidraw"]);
+
+  const sent = await fetch(url, { method: "POST", headers: { ...FROM_APP, "Content-Type": "application/json" }, body });
+  expect(sent.status).toBe(200);
+  expect(await readFile(join(app.dir, "Plan.excalidraw.svg"), "utf8")).toBe("<svg/>");
+  // Only beside a drawing.
+  const elsewhere = `${app.url}/api/export?path=${encodeURIComponent("../Plan.excalidraw")}`;
+  expect((await fetch(elsewhere, { method: "POST", headers: { ...FROM_APP, "Content-Type": "application/json" }, body })).status).toBe(400);
+  const missing = `${app.url}/api/export?path=Gone.excalidraw`;
+  expect((await fetch(missing, { method: "POST", headers: { ...FROM_APP, "Content-Type": "application/json" }, body })).status).toBe(404);
+  expect(await filesIn(app)).toEqual(["Plan.excalidraw", "Plan.excalidraw.svg"]);
 });
 
 test("a drawing that isn't open can be exported from its menu in the sidebar, in one format", async ({ page, app }) => {
