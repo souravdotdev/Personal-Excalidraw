@@ -8,6 +8,7 @@ import { SidebarGlyph } from "./glyphs";
 import { HistoryNotice } from "./HistoryView";
 import { fileName } from "./paths";
 import { useSidebar } from "./useSidebar";
+import { QuickSwitcher, useSwitcherShortcut } from "./QuickSwitcher";
 import { pathOf, useWorkspace } from "./workspace";
 
 export function App() {
@@ -15,6 +16,9 @@ export function App() {
   const { tree, folder, view, editor, actions, conflict, dismissConflict, onConflict, viewOnly } = workspace;
   const [error, setError] = useState<string>();
   const [sidebarShown, setSidebarShown] = useSidebar();
+  const [switcherShown, setSwitcherShown] = useState(false);
+
+  useSwitcherShortcut(() => setSwitcherShown(true));
   /** The drawing the export dialog is open for. */
   const [exporting, setExporting] = useState<string>();
 
@@ -35,6 +39,7 @@ export function App() {
           viewOnly={viewOnly}
           shown={sidebarShown}
           onHide={() => setSidebarShown(false)}
+          onSearch={() => setSwitcherShown(true)}
           onExport={setExporting}
         />
       </div>
@@ -101,6 +106,7 @@ export function App() {
           <ExportDialog path={exporting} actions={actions} onClose={() => setExporting(undefined)} />
         )}
       </main>
+      {switcherShown && <QuickSwitcher onOpen={actions.open} onClose={() => setSwitcherShown(false)} />}
     </div>
   );
 }

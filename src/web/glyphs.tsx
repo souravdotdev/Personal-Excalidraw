@@ -30,6 +30,14 @@ export const SidebarGlyph = () => (
   </Glyph>
 );
 
+/** A magnifying glass, for finding drawings. */
+export const SearchGlyph = () => (
+  <Glyph>
+    <circle cx="7" cy="7" r="4.25" />
+    <path d="m10.25 10.25 3.25 3.25" />
+  </Glyph>
+);
+
 export const PlusGlyph = () => (
   <Glyph>
     <path d="M8 3.5v9M3.5 8h9" />

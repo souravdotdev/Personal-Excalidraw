@@ -13,7 +13,21 @@ export const drawingWith = (id: string, padding = "") =>
     padding,
   });
 
-export const getDrawing = (app: App, path = DEFAULT_DRAWING) => fetch(url(app, path));
+/** A drawing whose text elements say `lines`, with a shape, and deleted text saying "Forgotten". */
+export const drawingSaying = (...lines: string[]) =>
+  JSON.stringify({
+    type: "excalidraw",
+    version: 2,
+    elements: [
+      ...lines.map((text, i) => ({ id: `t${i}`, type: "text", x: 0, y: i * 30, width: 100, height: 25, text, originalText: text })),
+      { id: "gone", type: "text", x: 0, y: 0, width: 10, height: 10, text: "Forgotten", isDeleted: true },
+      { id: "box", type: "rectangle", x: 0, y: 0, width: 10, height: 10 },
+    ],
+    appState: {},
+    files: {},
+  });
+
+export const getDrawing =(app: App, path = DEFAULT_DRAWING) => fetch(url(app, path));
 
 export const createDrawing = (app: App, content: string, path = DEFAULT_DRAWING) =>
   fetch(url(app, path), { method: "POST", body: content });

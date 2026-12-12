@@ -27,6 +27,10 @@ _Avoid_: Snapshot, revision, backup
 **History**:
 All kept **Versions** of the **Drawings** in one **Drawings folder**.
 
+**Quick switcher**:
+The Cmd+P dialog for opening a **Drawing**, found by its name or by the words inside it.
+_Avoid_: Command palette, search dialog
+
 **Export**:
 An SVG or PNG file of a **Drawing**, written beside it ("Name.excalidraw.svg") only when the user asks. The app never changes it afterwards.
 

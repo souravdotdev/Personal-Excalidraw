@@ -37,6 +37,9 @@
  * GET  /api/history/status  HistoryStatus: whether the history is working
  *      These three need the X-Excalidraw-App header. If the history can't be used they
  *      answer 503 with a message fit to show; saving goes on regardless.
+ * GET  /api/search?q=…       { results: SearchResult[] }, drawings in the folder in use
+ *      whose name or text matches every word, names first; at most 50. Needs the
+ *      X-Excalidraw-App header.
  * GET  /api/export?path=…    { existing: string[] }: the names of the drawing's exports already on disk
  * POST /api/export?path=…    ExportRequest: write exports beside the drawing: { written: ExportedFile[] }
  *      The two above need the X-Excalidraw-App header.
@@ -97,6 +100,18 @@ export type TreeNode =
   | { type: "folder"; name: string; path: string; children: TreeNode[] }
   /** `name` is the file name without the extension. */
   | { type: "drawing"; name: string; path: string };
+
+/** A drawing the quick switcher found. */
+export interface SearchResult {
+  path: string;
+  name: string;
+  /** The folder it is in; "" for the top of the drawings folder. */
+  folder: string;
+  /** Names that match come first. */
+  match: "name" | "content";
+  /** For a content match: the line of text that matched, shortened around the first hit. */
+  excerpt?: string;
+}
 
 /** Something waiting in the trash. */
 export interface TrashEntry {
