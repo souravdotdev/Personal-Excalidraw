@@ -1,6 +1,15 @@
 import type { BinaryFileData, DataURL } from "@excalidraw/excalidraw/types";
 
 /**
+ * What a Snippet's picture is filed as, so that it keeps its own colours. On a
+ * dark canvas the editor inverts everything, and puts back the colours of every
+ * picture except an SVG, which it takes to be an icon that should follow the
+ * theme. It goes by this label alone (@excalidraw/excalidraw 0.18.1); the
+ * data URL still says SVG, which is what the browser reads.
+ */
+export const OWN_COLOURS = "image/png";
+
+/**
  * An SVG as the editor stores images: a file embedded in the drawing, named
  * after its content so the same picture is stored once however often it is
  * used. It is decoded first, so that its size is known and any fonts inside it

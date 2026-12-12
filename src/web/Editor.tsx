@@ -16,7 +16,7 @@ import { SaveIndicator, type SaveState } from "./SaveIndicator";
 import { SnippetDialog } from "./SnippetDialog";
 import { SnippetEditTriggers } from "./SnippetEditing";
 import { SnippetsSidebar, SnippetsSidebarTrigger, type SnippetDialogRequest } from "./SnippetsPanel";
-import { insertSnippet, replaceSnippet } from "./snippets";
+import { insertSnippet, keepColours, replaceSnippet } from "./snippets";
 import { UnsavedActions } from "./UnsavedActions";
 
 export interface OpenDrawing {
@@ -216,6 +216,10 @@ export function Editor({ drawing, onSaveAgain, onConflict, onDiscard, viewOnly, 
   const newSnippet = (kind: Snippet["kind"]) =>
     setSnippetDialog({ kind, onApply: (picture) => insertSnippet(api!, picture) });
   const name = drawingName(drawing.path);
+  const [initialData] = useState<ImportedDataState>(() => ({
+    ...drawing.data,
+    files: keepColours(drawing.data.elements ?? [], drawing.data.files ?? {}),
+  }));
 
   useImperativeHandle(ref, () => session, [session]);
   useEffect(() => session.stop, [session]);
@@ -237,7 +241,7 @@ export function Editor({ drawing, onSaveAgain, onConflict, onDiscard, viewOnly, 
         {...localOnlyProps}
         autoFocus
         UIOptions={UI_OPTIONS}
-        initialData={drawing.data}
+        initialData={initialData}
         name={name}
         onChange={session.onChange}
         excalidrawAPI={(next) => {

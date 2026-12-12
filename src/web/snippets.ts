@@ -1,11 +1,11 @@
 // Putting a Snippet's picture into the drawing, and changing it later.
 import { CaptureUpdateAction, convertToExcalidrawElements, newElementWith } from "@excalidraw/excalidraw";
-import type { ExcalidrawImageElement } from "@excalidraw/excalidraw/element/types";
-import type { BinaryFileData, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import type { ExcalidrawElement, ExcalidrawImageElement } from "@excalidraw/excalidraw/element/types";
+import type { BinaryFileData, BinaryFiles, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { snippetOf, type CodeSource, type NoteSource, type Snippet } from "../shared/snippet";
 import { renderCode } from "./api";
 import { renderNote } from "./note";
-import { svgPicture } from "./picture";
+import { OWN_COLOURS, svgPicture } from "./picture";
 import { freeSpot } from "./placement";
 
 /** A drawn snippet, ready to go into the drawing. */
@@ -17,13 +17,31 @@ export interface SnippetPicture {
 /** Has the server draw the code, and gets the picture ready. */
 export async function drawCode(code: CodeSource): Promise<SnippetPicture> {
   const { file, width, height } = await svgPicture(await renderCode(code));
-  return { file, snippet: { kind: "code", version: 1, ...code, width, height } };
+  return { file: { ...file, mimeType: OWN_COLOURS }, snippet: { kind: "code", version: 1, ...code, width, height } };
 }
 
 /** Draws the note here in the page, and gets the picture ready. */
 export async function drawNote(note: NoteSource): Promise<SnippetPicture> {
   const { file, width, height } = await svgPicture(await renderNote(note));
-  return { file, snippet: { kind: "note", version: 1, source: note.source, theme: note.theme, width, height } };
+  return {
+    file: { ...file, mimeType: OWN_COLOURS },
+    snippet: { kind: "note", version: 1, source: note.source, theme: note.theme, width, height },
+  };
+}
+
+/**
+ * The files of a drawing being shown, with the pictures of Snippets made before
+ * they were filed to keep their colours now filed so. Opening a drawing doesn't
+ * write it; the next save does.
+ */
+export function keepColours(elements: readonly Partial<ExcalidrawElement>[], files: BinaryFiles): BinaryFiles {
+  const kept = { ...files };
+  for (const element of elements) {
+    if (element.type !== "image" || !element.fileId || !snippetOf(element as ExcalidrawImageElement)) continue;
+    const file = kept[element.fileId];
+    if (file) kept[element.fileId] = { ...file, mimeType: OWN_COLOURS };
+  }
+  return kept;
 }
 
 /** Adds the snippet in the middle of what is on screen, selected, as one undo step. */

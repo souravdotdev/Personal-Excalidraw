@@ -164,7 +164,8 @@ an ordinary picture still crops it. A view-only tab can't add or edit snippets.
 
 **Note**, in the editor's menu, adds a short note as a clean card: headings, bold, italic, bullet, numbered and task lists,
 inline code, code blocks, block quotes, tables and dividers, wrapped at a reading
-width, on a light card (or a dark one). You write it as rich text, in an editor
+width, on a light card (or a dark one) that keeps those colours whether the
+canvas is light or dark, as code snippets do. You write it as rich text, in an editor
 that looks like the card. Markdown typing shortcuts work (`# `, `- `, `1. `,
 `[ ] `, `> `), as do Cmd+B and Cmd+I, and Tab and Shift+Tab nest list items.
 Pasted Markdown turns into formatted text.

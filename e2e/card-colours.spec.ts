@@ -1,0 +1,62 @@
+import type { Page } from "@playwright/test";
+import { openApp, saveStatus } from "./editor";
+import { DEFAULT_DRAWING, expect, test, type App } from "./fixtures";
+import { insertNote, insertSnippet, screenMapping, snippets } from "./snippets";
+
+/** How bright the screen is just inside a card's corner, from 0 (black) to 255. */
+async function brightness(page: Page, app: App) {
+  const [card] = await snippets(app);
+  const toScreen = await screenMapping(page, card);
+  const [x, y] = toScreen(card.x + 8, card.y + 14);
+  const shot = (await page.screenshot({ clip: { x, y, width: 1, height: 1 } })).toString("base64");
+  return page.evaluate(async (data) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const context = document.createElement("canvas").getContext("2d")!;
+    context.drawImage(image, 0, 0);
+    const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
+    return (r + g + b) / 3;
+  }, shot);
+}
+
+async function expectColour(page: Page, app: App, theme: "Dark" | "Light") {
+  const poll = expect.poll(() => brightness(page, app));
+  await (theme === "Dark" ? poll.toBeLessThan(80) : poll.toBeGreaterThan(200));
+}
+
+const toggleCanvasTheme = (page: Page) => page.keyboard.press("Alt+Shift+D");
+
+for (const kind of ["note", "code"] as const) {
+  for (const theme of ["Dark", "Light"] as const) {
+    test(`a ${theme.toLowerCase()} ${kind} card is ${theme.toLowerCase()} on a light canvas and on a dark one`, async ({ page, app }) => {
+      await openApp(page, app);
+      const insert = kind === "note" ? insertNote : insertSnippet;
+      await insert(page, { source: "x", theme });
+      await expect.poll(async () => (await snippets(app)).length).toBe(1);
+      await expectColour(page, app, theme);
+
+      await toggleCanvasTheme(page);
+      await expect(page.locator(".excalidraw.theme--dark")).toBeVisible();
+      await expectColour(page, app, theme);
+    });
+  }
+}
+
+test("a card saved before this fix shows its own colours on a dark canvas, and opening it rewrites nothing", async ({ page, app }) => {
+  await openApp(page, app);
+  await insertNote(page, { source: "x", theme: "Dark" });
+  await expect.poll(async () => (await snippets(app)).length).toBe(1);
+  await expect(saveStatus(page)).toHaveText("Saved");
+  // As the app used to save it: named for what it is.
+  const drawing = (await app.drawing())!;
+  const [{ fileId }] = await snippets(app);
+  drawing.files[fileId].mimeType = "image/svg+xml";
+  await page.goto("about:blank");
+  await app.write(DEFAULT_DRAWING, JSON.stringify(drawing));
+  await openApp(page, app);
+  await toggleCanvasTheme(page);
+
+  await expectColour(page, app, "Dark");
+  expect((await app.drawing())!.files[fileId].mimeType).toBe("image/svg+xml");
+});
