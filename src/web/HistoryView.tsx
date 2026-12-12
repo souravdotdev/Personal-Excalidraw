@@ -3,8 +3,8 @@
 import { exportToSvg, loadFromBlob } from "@excalidraw/excalidraw";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import type { Version } from "../shared/protocol";
-import { readHistoryStatus, readVersion, readVersions } from "./api";
+import type { HistoryStatus, Version } from "../shared/protocol";
+import { readHistoryStatus, readVersion, readVersions, tidyHistory } from "./api";
 import { HistoryGlyph } from "./glyphs";
 import { drawingName } from "./paths";
 
@@ -144,17 +144,67 @@ export function HistoryButton({ path }: { path: string }) {
   );
 }
 
-/** Says so when versions aren't being kept. Saving goes on regardless. */
+/** A size on disk, the way people say it. */
+const megabytes = (bytes: number) => `${(bytes / 1e6).toFixed(bytes < 10e6 ? 1 : 0)} MB`;
+
+type TidyState = { kind: "offer" } | { kind: "tidying" } | { kind: "done"; message: string };
+
+/**
+ * Says so when the history has grown large, and offers to tidy it. Tidying
+ * keeps every version; if the history is still large afterwards, it says so.
+ */
+function LargeHistoryNotice({ bytes, onTidied }: { bytes: number; onTidied: (status: HistoryStatus) => void }) {
+  const [state, setState] = useState<TidyState>({ kind: "offer" });
+  const [dismissed, setDismissed] = useState(false);
+
+  async function tidy() {
+    setState({ kind: "tidying" });
+    try {
+      const status = await tidyHistory();
+      if (status.large) {
+        setState({ kind: "done", message: `Tidied, but version history still takes up ${megabytes(status.large.bytes)}.` });
+      }
+      onTidied(status);
+    } catch (error) {
+      setState({ kind: "done", message: `Couldn't tidy version history. ${(error as Error).message}` });
+    }
+  }
+
+  if (dismissed) return null;
+  return (
+    <div className="notice" role="alert">
+      {state.kind === "done" ? (
+        <span>{state.message}</span>
+      ) : (
+        <>
+          <span>Version history is taking up {megabytes(bytes)}. Tidying packs it tightly and keeps every version.</span>
+          <button onClick={tidy} disabled={state.kind === "tidying"}>
+            {state.kind === "tidying" ? "Tidying…" : "Tidy history"}
+          </button>
+        </>
+      )}
+      <button onClick={() => setDismissed(true)}>Dismiss</button>
+    </div>
+  );
+}
+
+/**
+ * Says so when versions aren't being kept (saving goes on regardless), and
+ * when the history has grown large.
+ */
 export function HistoryNotice() {
   const [problem, setProblem] = useState<string>();
   const [dismissed, setDismissed] = useState<string>();
+  const [large, setLarge] = useState<HistoryStatus["large"]>();
 
   useEffect(() => {
     let timer: number;
     let stopped = false;
     async function poll() {
       try {
-        setProblem((await readHistoryStatus()).problem);
+        const status = await readHistoryStatus();
+        setProblem(status.problem);
+        setLarge(status.large);
       } catch {
         // The server may be restarting; the next poll asks again.
       }
@@ -167,11 +217,15 @@ export function HistoryNotice() {
     };
   }, []);
 
-  if (!problem || problem === dismissed) return null;
   return (
-    <div className="notice" role="alert">
-      <span>{problem}</span>
-      <button onClick={() => setDismissed(problem)}>Dismiss</button>
-    </div>
+    <>
+      {problem && problem !== dismissed && (
+        <div className="notice" role="alert">
+          <span>{problem}</span>
+          <button onClick={() => setDismissed(problem)}>Dismiss</button>
+        </div>
+      )}
+      {large && <LargeHistoryNotice bytes={large.bytes} onTidied={(status) => setLarge(status.large)} />}
+    </>
   );
 }

@@ -24,6 +24,12 @@ const LONGEST_MS = Number(process.env.HISTORY_MAX_MS ?? 10 * 60_000);
  */
 const EXCLUDED = ["*", "!*/", `!*${DRAWING_EXTENSION}`, "*.excalidraw.svg", "*.excalidraw.png", `/${APP_DIR}/`];
 
+/** After this many versions, the repository is packed tightly again. */
+const HOUSEKEEPING_EVERY = Number(process.env.HISTORY_HOUSEKEEPING_EVERY ?? 100);
+
+/** Above this size on disk the app warns, and offers to tidy the history. */
+const WARN_BYTES = Number(process.env.HISTORY_WARN_BYTES ?? 512 * 1024 * 1024);
+
 /** Git commands that don't come back in this time count as failed. */
 const COMMAND_TIMEOUT_MS = 60_000;
 
@@ -116,6 +122,20 @@ export function createHistory(root: string) {
     return result;
   }
 
+  /** What the repository takes on disk, as of the last time it was measured. */
+  let bytes = 0;
+
+  /** Measures the repository: loose objects, packs and leftovers. Runs in the queue. */
+  async function measure() {
+    const counts = Object.fromEntries(
+      (await git(["count-objects", "-v"]))
+        .trim()
+        .split("\n")
+        .map((line) => line.split(": ")),
+    );
+    bytes = ["size", "size-pack", "size-garbage"].reduce((sum, name) => sum + Number(counts[name] ?? 0), 0) * 1024;
+  }
+
   let ready: Promise<void> | undefined;
 
   /** Makes the repository if there isn't one yet. */
@@ -132,10 +152,27 @@ export function createHistory(root: string) {
       await writeFile(join(gitDir, "info", "exclude"), EXCLUDED.join("\n") + "\n");
       // A repository of the user's around the drawings folder ignores the app's data.
       await writeFile(join(root, APP_DIR, ".gitignore"), "*\n");
+      await measure();
     })();
     // Tried again next time if it failed.
     ready.catch(() => (ready = undefined));
     return ready;
+  }
+
+  /** Versions kept since the repository was last packed. */
+  let sinceHousekeeping = 0;
+
+  /**
+   * Packs the repository's loose objects, so that it stays small and quick.
+   * Queued behind the version just kept, it never holds up a save, which
+   * doesn't wait on the history.
+   */
+  function housekeeping() {
+    sinceHousekeeping = 0;
+    serialised(async () => {
+      await git(["gc", "--quiet"]);
+      await measure();
+    }).catch((error) => console.error("History:", error.message));
   }
 
   /** Keeps a version if anything changed since the last one. */
@@ -152,6 +189,8 @@ export function createHistory(root: string) {
       if (!(error instanceof GitError && error.exitCode === 1)) throw error;
     }
     await git(["commit", "--quiet", "--no-verify", "-m", message]);
+    await measure();
+    if (++sinceHousekeeping >= HOUSEKEEPING_EVERY) housekeeping();
   }
 
   /** Runs out once changes have been quiet for a while. */
@@ -171,7 +210,25 @@ export function createHistory(root: string) {
     record,
 
     /** Why the history isn't working, if it isn't. */
-    status: (): HistoryStatus => (problem ? { problem } : {}),
+    status: (): HistoryStatus => ({
+      ...(problem && { problem }),
+      ...(bytes > WARN_BYTES && { large: { bytes } }),
+    }),
+
+    /**
+     * Makes the repository as small as it can be without losing a version:
+     * everything packed, and whatever no version needs any more thrown away.
+     */
+    async tidy(): Promise<HistoryStatus> {
+      await serialised(async () => {
+        await prepare();
+        await git(["reflog", "expire", "--expire=now", "--all"]);
+        await git(["gc", "--quiet", "--prune=now"]);
+        sinceHousekeeping = 0;
+        await measure();
+      });
+      return this.status();
+    },
 
     /** A drawing was saved or created; a version is kept once things are quiet. */
     changed() {

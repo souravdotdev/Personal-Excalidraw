@@ -1885,3 +1885,8 @@ body {
   font: inherit;
   cursor: pointer;
 }
+
+.notice button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
