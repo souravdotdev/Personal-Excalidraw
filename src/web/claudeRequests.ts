@@ -357,6 +357,8 @@ export function createClaudeRequests(workspace: ClaudeWorkspace): ClaudeHandlers
       await loadFonts();
       const { created: converted, files } = toElements(elements, await loadIconAssets(elements));
       const content = serializeAsJSON(converted, {}, Object.fromEntries(files.map((file) => [file.id, file])), "local");
+      // The user may have started a stroke while the fonts and icons loaded.
+      assertNotBusy(workspace);
 
       // Fails if the path is taken. Folders are only made once that is known.
       try {
@@ -394,6 +396,8 @@ export function createClaudeRequests(workspace: ClaudeWorkspace): ClaudeHandlers
         const why = error instanceof Error ? ` (${error.message})` : "";
         throw new Error(`Couldn't put a copy of the drawing in the trash first${why}, so it was not edited. Nothing was changed.`);
       }
+      // A stroke may have started during the save and the copy. The copy may stay.
+      assertNotBusy(workspace);
       // One call, so that one Cmd+Z undoes all of it.
       api.updateScene({ elements: plan.elements, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
       // After the elements: the other way round shows a grey placeholder for a moment.
