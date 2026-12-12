@@ -61,7 +61,7 @@ export function ExportDialog({ path, actions, onClose }: Props) {
   }
 
   return (
-    <dialog ref={dialog} className="trash export-dialog" aria-labelledby="export-title" onClose={onClose}>
+    <dialog ref={dialog} className="app-dialog export-dialog" aria-labelledby="export-title" onClose={onClose}>
       <header>
         <h2 id="export-title">Export to folder</h2>
         <button onClick={() => dialog.current!.close()}>Close</button>

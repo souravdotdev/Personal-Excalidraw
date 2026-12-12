@@ -114,7 +114,7 @@ function HistoryDialog({ path, restore, onClose }: { path: string; restore?: Res
   return createPortal(
     <dialog
       ref={dialog}
-      className="trash history-dialog"
+      className="app-dialog history-dialog"
       aria-labelledby="history-title"
       onClose={onClose}
       onKeyDown={keepFromEditor}

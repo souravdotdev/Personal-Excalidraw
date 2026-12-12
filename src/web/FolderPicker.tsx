@@ -85,7 +85,7 @@ function FolderDialog({ folder, actions, onClose }: { folder: DrawingsFolder; ac
   }
 
   return (
-    <dialog ref={dialog} className="trash folder-dialog" aria-labelledby="folder-title" onClose={onClose}>
+    <dialog ref={dialog} className="app-dialog folder-dialog" aria-labelledby="folder-title" onClose={onClose}>
       <header>
         <h2 id="folder-title">Choose drawings folder</h2>
         <button onClick={() => dialog.current!.close()}>Cancel</button>

@@ -45,7 +45,7 @@ function TrashDialog({ actions, onClose }: { actions: Actions; onClose: () => vo
   }, []);
 
   return (
-    <dialog ref={dialog} className="trash" aria-labelledby="trash-title" onClose={onClose}>
+    <dialog ref={dialog} className="app-dialog" aria-labelledby="trash-title" onClose={onClose}>
       <header>
         <h2 id="trash-title">Trash</h2>
         <button onClick={() => dialog.current!.close()}>Close</button>

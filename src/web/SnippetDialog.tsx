@@ -118,7 +118,7 @@ export function SnippetDialog({ kind, initial, name: initialName, onApply, onClo
   return (
     <dialog
       ref={dialog}
-      className="trash snippet-dialog"
+      className="app-dialog snippet-dialog"
       data-kind={kind}
       aria-labelledby="snippet-title"
       onClose={onClose}
