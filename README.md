@@ -75,6 +75,13 @@ notices drawings added or changed outside the app, and follows a switch of
 folder. Cmd+P never prints the page, and typing in the switcher never changes the
 drawing. It works in a view-only tab too, since that can open drawings.
 
+## Duplicating a drawing
+
+**Duplicate**, in a drawing's menu in the sidebar (the "…" button), makes a full
+copy next to it, images included, called "Name copy" ("Name copy 2" and so on if
+that name is taken; nothing is ever overwritten). If it's the drawing you have
+open, it is saved first, so the copy has what you see. Folders can't be duplicated.
+
 ## Not losing work
 
 Only one tab edits at a time: the one you opened last. The others are view-only
