@@ -10,6 +10,7 @@ import { createIconify, IconifyUnreachable } from "./iconify";
 import { createIcons } from "./icons";
 import { guardUpgrades, securityGuard } from "./security";
 import { createFolders } from "./folders";
+import { HistoryUnavailable } from "./history";
 import { StoreError } from "./store";
 import { createMcpServer, runTool } from "./tools";
 
@@ -46,6 +47,9 @@ app.use(securityGuard);
 app.onError((error, c) => {
   if (error instanceof StoreError) {
     return c.json({ error: error.code, message: error.message }, STATUS[error.code]);
+  }
+  if (error instanceof HistoryUnavailable) {
+    return c.json({ message: error.message }, 503);
   }
   if (error instanceof IconifyUnreachable) {
     return c.json({ error: "unreachable", message: error.message }, STATUS.unreachable);
@@ -147,6 +151,8 @@ app.use("/api/browse", appOnly);
 app.use("/api/drawings-folder", appOnly);
 app.use("/api/history", appOnly);
 app.use("/api/history/*", appOnly);
+
+app.get("/api/history/status", (c) => c.json(history.status()));
 
 app.get("/api/history", async (c) => c.json({ versions: await history.versions(pathOf(c)) }));
 

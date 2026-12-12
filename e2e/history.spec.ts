@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdir } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import {
@@ -15,6 +15,7 @@ import {
   setDrawingsFolder,
   trashed,
 } from "./api";
+import { drawRectangle, openApp } from "./editor";
 import { DEFAULT_DRAWING, expect, test, type App } from "./fixtures";
 
 /** Runs git on this machine, untouched by the user's own git configuration. */
@@ -134,6 +135,35 @@ test("the history is private: a repository of the user's gets no commits and no 
   // Only drawings go into the app's own history: no exports, other files or app data.
   const kept = await git(app.dir, "--git-dir", join(app.dir, ".excalidraw-app/history.git"), "log", "--all", "--name-only", "--format=");
   expect(kept.split("\n").filter(Boolean)).toEqual(["a.excalidraw", "a.excalidraw"]);
+});
+
+test("a lock file left behind by a crash doesn't stop versions being kept", async ({ app }) => {
+  await createDrawing(app, drawingWith("first"), "a.excalidraw");
+  await move(app, "a.excalidraw", "b.excalidraw");
+  const before = await commits(app);
+  // As git leaves it when the app is killed in the middle of keeping a version.
+  await writeFile(join(app.dir, ".excalidraw-app/history.git/index.lock"), "");
+
+  await edit(app, drawingWith("second"), "b.excalidraw");
+  await move(app, "b.excalidraw", "c.excalidraw");
+
+  expect(await commits(app)).toBe(before + 2);
+});
+
+test.describe("without git", () => {
+  // Where git isn't, so it can't be found.
+  test.use({ appEnv: { PATH: "/usr/local/bin" } });
+
+  test("drawings are still saved, and a notice says history isn't working", async ({ page, app }) => {
+    await openApp(page, app);
+
+    await drawRectangle(page);
+
+    await expect.poll(async () => (await app.drawing())?.elements.length).toBe(1);
+    await expect(page.getByRole("alert").filter({ hasText: "history" })).toContainText(
+      "Earlier versions aren't being kept",
+    );
+  });
 });
 
 test.describe("while editing goes on", () => {

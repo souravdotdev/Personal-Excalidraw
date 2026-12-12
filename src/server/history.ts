@@ -3,10 +3,10 @@
 // folder. No repository of the user's is read or changed, and none of the
 // user's or the system's git configuration applies.
 import { execFile } from "node:child_process";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { isPlainName } from "../shared/names";
-import { DRAWING_EXTENSION, type Version } from "../shared/protocol";
+import { DRAWING_EXTENSION, type HistoryStatus, type Version } from "../shared/protocol";
 import { StoreError } from "./store";
 
 /** The app's own hidden directory inside the drawings folder. */
@@ -37,6 +37,9 @@ const CONFIG = [
   "user.name=Personal Excalidraw",
   "user.email=history@personal-excalidraw.invalid",
 ].flatMap((setting) => ["-c", setting]);
+
+/** The history can't be used now. The message is fit to show. */
+export class HistoryUnavailable extends Error {}
 
 class GitError extends Error {
   constructor(
@@ -80,6 +83,7 @@ export function createHistory(root: string) {
         },
         (error, stdout, stderr) => {
           if (!error) return resolve(stdout);
+          if (error.code === "ENOENT") return reject(new GitError("git isn't installed", undefined));
           const code = typeof error.code === "number" ? error.code : undefined;
           reject(new GitError((stderr || error.message).trim(), code));
         },
@@ -90,9 +94,24 @@ export function createHistory(root: string) {
   /** Settles when the last git command queued so far is done. */
   let queue: Promise<unknown> = Promise.resolve();
 
-  /** Runs git work for this folder one piece at a time. */
+  /** Why the history isn't working, as of the last time it was used; undefined if it is. */
+  let problem: string | undefined;
+
+  /**
+   * Runs git work for this folder one piece at a time, and notes whether it
+   * worked. A failure comes out as a HistoryUnavailable.
+   */
   function serialised<T>(work: () => Promise<T>): Promise<T> {
-    const result = queue.then(work);
+    const result = queue.then(work).then(
+      (value) => {
+        problem = undefined;
+        return value;
+      },
+      (error: Error) => {
+        problem = `Version history isn't working (${error.message}). Earlier versions aren't being kept, but your drawings are still saved.`;
+        throw new HistoryUnavailable(problem);
+      },
+    );
     queue = result.catch(() => {});
     return result;
   }
@@ -117,6 +136,9 @@ export function createHistory(root: string) {
   /** Keeps a version if anything changed since the last one. */
   async function commit(message: string) {
     await prepare();
+    // No git command of ours is running (they run one at a time), so a lock
+    // file can only be left from a crash, and would make every later one fail.
+    await rm(join(gitDir, "index.lock"), { force: true });
     await git(["add", "--all"]);
     try {
       await git(["diff", "--cached", "--quiet"]);
@@ -142,6 +164,9 @@ export function createHistory(root: string) {
 
   return {
     record,
+
+    /** Why the history isn't working, if it isn't. */
+    status: (): HistoryStatus => (problem ? { problem } : {}),
 
     /** A drawing was saved or created; a version is kept once things are quiet. */
     changed() {

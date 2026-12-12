@@ -34,7 +34,9 @@
  * GET  /api/history?path=…   { versions: Version[] }, the drawing's kept Versions, newest first,
  *      following it across renames and moves
  * GET  /api/history/version?path=…&id=…  the drawing's content as it was in that Version
- *      These two need the X-Excalidraw-App header.
+ * GET  /api/history/status  HistoryStatus: whether the history is working
+ *      These three need the X-Excalidraw-App header. If the history can't be used they
+ *      answer 503 with a message fit to show; saving goes on regardless.
  * WS   /ws                     the tab bridge: ServerMessage and TabMessage, as JSON
  *
  * Paths are relative to the drawings folder and use "/".
@@ -94,6 +96,12 @@ export interface Version {
   date: string;
   /** Where the drawing was then, relative to the drawings folder. */
   path: string;
+}
+
+/** Whether versions are being kept. */
+export interface HistoryStatus {
+  /** Why not, fit to show; absent while the history works. */
+  problem?: string;
 }
 
 export interface IconCategory {

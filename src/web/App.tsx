@@ -4,6 +4,7 @@ import { Editor } from "./Editor";
 import { FileBrowser } from "./FileBrowser";
 import { useFileDrop } from "./fileDrop";
 import { SidebarGlyph } from "./glyphs";
+import { HistoryNotice } from "./HistoryView";
 import { fileName } from "./paths";
 import { useSidebar } from "./useSidebar";
 import { pathOf, useWorkspace } from "./workspace";
@@ -62,6 +63,7 @@ export function App() {
               onDismiss={dismissConflict}
             />
           )}
+          <HistoryNotice />
           {error && (
             <div className="notice" role="alert">
               <span>{error}</span>
