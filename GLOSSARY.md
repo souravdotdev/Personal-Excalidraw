@@ -41,6 +41,9 @@ A piece of highlighted code, or a **Note**, shown in a **Drawing** as a picture 
 A **Snippet** of short Markdown text (a definition, a comparison), drawn as a card.
 _Avoid_: Card, sticky
 
+**Snippets panel**:
+The panel next to Icons that keeps the user's saved **Snippets**, to insert again. Inserting puts a copy in the **Drawing**; changing a saved **Snippet** never changes those copies.
+
 **Icon**:
 A ready-made logo or symbol the user inserts into a **Drawing**.
 
