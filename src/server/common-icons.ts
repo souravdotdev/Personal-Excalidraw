@@ -112,7 +112,7 @@ export const COMMON_ICONS: string[] = [
   "tabler:api",
   "tabler:webhook",
   "tabler:function",
-  "tabler:terminal-2",
+  "tabler:terminal",
   "tabler:file",
   "tabler:mail",
   "tabler:settings",
