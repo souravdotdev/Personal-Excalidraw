@@ -1,15 +1,22 @@
 import { Excalidraw, serializeAsJSON, useHandleLibrary } from "@excalidraw/excalidraw";
 import type { ImportedDataState } from "@excalidraw/excalidraw/data/types";
 import type { ExcalidrawImperativeAPI, ExcalidrawProps } from "@excalidraw/excalidraw/types";
-import { useEffect, useImperativeHandle, useState, type Ref } from "react";
+import { useCallback, useEffect, useImperativeHandle, useState, type Ref } from "react";
+import type { Snippet } from "../shared/snippet";
 import { ApiError, createDrawing, ensureFolder, saveDrawing } from "./api";
 import { createAutosave } from "./autosave";
+import { HistoryButton, type Restore } from "./HistoryView";
 import { IconSidebar, IconSidebarTrigger } from "./IconSidebar";
 import { libraryOptions } from "./library";
 import { LocalMainMenu, localOnlyProps } from "./localOnly";
 import { drawingName, parentOf } from "./paths";
 import { RemovedNotice } from "./RemovedNotice";
+import { showVersion } from "./restoreVersion";
 import { SaveIndicator, type SaveState } from "./SaveIndicator";
+import { SnippetDialog } from "./SnippetDialog";
+import { SnippetEditTriggers } from "./SnippetEditing";
+import { SnippetsSidebar, SnippetsSidebarTrigger, type SnippetDialogRequest } from "./SnippetsPanel";
+import { insertSnippet, replaceSnippet } from "./snippets";
 import { UnsavedActions } from "./UnsavedActions";
 
 export interface OpenDrawing {
@@ -66,6 +73,8 @@ export interface EditorHandle {
   api(): ExcalidrawImperativeAPI | null;
   /** What the user is in the middle of, such as "drawing" or "typing"; nothing if they're idle. */
   busy(): string | undefined;
+  /** Shows the drawing `content` in place of what is there, as one undo step. */
+  showVersion(content: string): Promise<void>;
 }
 
 /** Tracks one open drawing and writes it back to its file. */
@@ -119,6 +128,10 @@ function createSession(
       setRemoved(false);
     },
     api: () => api,
+    async showVersion(content: string) {
+      if (!api) throw new Error("The editor hasn't started yet.");
+      await showVersion(api, content);
+    },
     setApi(next: ExcalidrawImperativeAPI | null) {
       api = next;
     },
@@ -180,15 +193,28 @@ interface Props {
   viewOnly: boolean;
   /** False once changes made here should no longer be saved. */
   mayEdit: () => boolean;
+  /** The user chose "Export to folder" from the editor's menu. */
+  onExportToFolder: () => void;
+  /** What the History dialog can do with a Version, if this tab may change things. */
+  restore?: Restore;
   ref?: Ref<EditorHandle>;
 }
 
 /** Edits one drawing. Give it a new `key` to open another. */
-export function Editor({ drawing, onSaveAgain, onConflict, onDiscard, viewOnly, mayEdit, ref }: Props) {
+export function Editor({ drawing, onSaveAgain, onConflict, onDiscard, viewOnly, mayEdit, onExportToFolder, restore, ref }: Props) {
   const [saveState, setSaveState] = useState<SaveState>({ status: "saved" });
   const [removed, setRemoved] = useState(false);
   const [session] = useState(() => createSession(drawing, setSaveState, setRemoved, onConflict, mayEdit));
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null);
+  /** The snippet dialog, when shown, and what it does with the picture. */
+  const [snippetDialog, setSnippetDialog] = useState<SnippetDialogRequest>();
+  const editSnippet = useCallback(
+    (id: string, snippet: Snippet) =>
+      setSnippetDialog({ kind: snippet.kind, initial: snippet, onApply: (picture) => replaceSnippet(api!, id, picture) }),
+    [api],
+  );
+  const newSnippet = (kind: Snippet["kind"]) =>
+    setSnippetDialog({ kind, onApply: (picture) => insertSnippet(api!, picture) });
   const name = drawingName(drawing.path);
 
   useImperativeHandle(ref, () => session, [session]);
@@ -220,11 +246,37 @@ export function Editor({ drawing, onSaveAgain, onConflict, onDiscard, viewOnly, 
         }}
         // Left undefined otherwise, so the editor's own view mode still works.
         viewModeEnabled={viewOnly ? true : undefined}
-        renderTopRightUI={() => (viewOnly ? null : <IconSidebarTrigger />)}
+        renderTopRightUI={() => (
+          <>
+            {/* Only looks, so a view-only tab has it too. */}
+            <HistoryButton path={drawing.path} restore={viewOnly ? undefined : restore} />
+            {!viewOnly && <SnippetsSidebarTrigger />}
+            {!viewOnly && <IconSidebarTrigger />}
+          </>
+        )}
       >
-        <LocalMainMenu />
+        {/* Exporting saves the drawing first, which a view-only tab doesn't do. */}
+        <LocalMainMenu
+          onExportToFolder={viewOnly ? undefined : onExportToFolder}
+          onNewSnippet={viewOnly ? undefined : () => newSnippet("code")}
+          onNewNote={viewOnly ? undefined : () => newSnippet("note")}
+        />
         {!viewOnly && <IconSidebar api={api} />}
+        {!viewOnly && <SnippetsSidebar api={api} openDialog={setSnippetDialog} />}
       </Excalidraw>
+      {!viewOnly && api && <SnippetEditTriggers api={api} onEdit={editSnippet} />}
+      {snippetDialog && api && (
+        <SnippetDialog
+          {...snippetDialog}
+          onClose={() => {
+            setSnippetDialog(undefined);
+            // Opening the dialog closed the panel it came from, which the user returns to.
+            if (snippetDialog.returnTo) api.toggleSidebar({ name: snippetDialog.returnTo, force: true });
+            // The editor only hears shortcuts, such as undo, while it has the focus.
+            else document.querySelector<HTMLElement>(".excalidraw-container")?.focus();
+          }}
+        />
+      )}
       {removed ? (
         // A view-only tab with nothing to lose has no reason to write the file.
         (!viewOnly || session.hasUnsaved()) && (

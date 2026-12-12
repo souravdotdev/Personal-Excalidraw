@@ -1,15 +1,22 @@
 import { APP_HEADER } from "../shared/protocol";
+import type { NewSavedSnippet, RenderCodeRequest, SavedSnippet, SavedSnippetChange } from "../shared/snippet";
 import type {
   ErrorBody,
   DrawingsFolder,
   ErrorCode,
+  ExportedFile,
+  ExportFormat,
+  ExportRequest,
   FolderListing,
+  HistoryStatus,
   IconCategory,
   IconSearchResult,
   IconShape,
   MoveRequest,
+  SearchResult,
   TrashEntry,
   TreeNode,
+  Version,
   WriteResult,
 } from "../shared/protocol";
 
@@ -66,6 +73,12 @@ export async function move(from: string, to: string): Promise<void> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ from, to } satisfies MoveRequest),
   });
+}
+
+/** Copies a drawing next to the original under a free name, and returns where the copy is. */
+export async function duplicateDrawing(path: string): Promise<string> {
+  const response = await request(`/api/duplicate?path=${encodeURIComponent(path)}`, { method: "POST" });
+  return (await response.json()).path;
 }
 
 export async function moveToTrash(path: string): Promise<void> {
@@ -174,6 +187,12 @@ export async function copyBeforeEdit(path: string): Promise<void> {
   await request(`/api/drawing/pre-edit-copy?path=${encodeURIComponent(path)}`, { method: "POST" });
 }
 
+/** Drawings whose name or text matches every word of `query`, names first. */
+export async function searchDrawings(query: string, signal?: AbortSignal): Promise<SearchResult[]> {
+  const response = await request(`/api/search?q=${encodeURIComponent(query)}`, { cache: "no-store", signal });
+  return (await response.json()).results;
+}
+
 /** The folder drawings are kept in now. */
 export async function readDrawingsFolder(): Promise<DrawingsFolder> {
   return (await request("/api/drawings-folder", { cache: "no-store" })).json();
@@ -189,6 +208,33 @@ export async function selectDrawingsFolder(path: string): Promise<DrawingsFolder
   return response.json();
 }
 
+/** Whether versions of the drawings are being kept. */
+export async function readHistoryStatus(): Promise<HistoryStatus> {
+  return (await request("/api/history/status", { cache: "no-store", signal: AbortSignal.timeout(10_000) })).json();
+}
+
+/** Makes the history as small as it can be, keeping every Version. */
+export async function tidyHistory(): Promise<HistoryStatus> {
+  return (await request("/api/history/tidy", { method: "POST" })).json();
+}
+
+/** The kept Versions of a drawing, newest first. */
+export async function readVersions(path: string): Promise<Version[]> {
+  const response = await request(`/api/history?path=${encodeURIComponent(path)}`, { cache: "no-store" });
+  return (await response.json()).versions;
+}
+
+/** The drawing's content as it was in one Version. */
+export async function readVersion(path: string, id: string): Promise<string> {
+  const query = `path=${encodeURIComponent(path)}&id=${encodeURIComponent(id)}`;
+  return (await request(`/api/history/version?${query}`, { cache: "no-store" })).text();
+}
+
+/** Keeps a version of whatever changed, now. Rejects if the history can't be used. */
+export async function keepVersion(): Promise<void> {
+  await request("/api/history/keep", { method: "POST" });
+}
+
 /** The sub-folders of a folder inside the browsable area; names only. */
 export async function browseFolders(path?: string): Promise<FolderListing> {
   const query = path === undefined ? "" : `?path=${encodeURIComponent(path)}`;
@@ -202,4 +248,64 @@ export async function createBrowsedFolder(parent: string, name: string): Promise
     body: JSON.stringify({ parent, name }),
   });
   return (await response.json()).path;
+}
+
+const exportUrl = (path: string) => `/api/export?path=${encodeURIComponent(path)}`;
+
+/** The names of the drawing's exports already on disk. */
+export async function readExports(path: string): Promise<string[]> {
+  return (await (await request(exportUrl(path), { cache: "no-store" })).json()).existing;
+}
+
+/** Writes exports beside the drawing. Files of the same name are only replaced if `replace` is true. */
+export async function writeExports(
+  path: string,
+  files: { format: ExportFormat; base64: string }[],
+  replace: boolean,
+): Promise<ExportedFile[]> {
+  const response = await request(exportUrl(path), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ replace, files } satisfies ExportRequest),
+  });
+  return (await response.json()).written;
+}
+
+/** The Snippets panel's saved snippets, newest first. */
+export async function readSavedSnippets(): Promise<SavedSnippet[]> {
+  const response = await request("/api/snippets", { cache: "no-store" });
+  return (await response.json()).snippets;
+}
+
+export async function createSavedSnippet(snippet: NewSavedSnippet): Promise<SavedSnippet> {
+  const response = await request("/api/snippets", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(snippet),
+  });
+  return response.json();
+}
+
+export async function updateSavedSnippet(id: string, change: SavedSnippetChange): Promise<SavedSnippet> {
+  const response = await request(`/api/snippets/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(change),
+  });
+  return response.json();
+}
+
+export async function deleteSavedSnippet(id: string): Promise<void> {
+  await request(`/api/snippets/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+/** A code snippet's picture, as SVG source. */
+export async function renderCode(code: RenderCodeRequest, signal?: AbortSignal): Promise<string> {
+  const response = await request("/api/snippets/code", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(code),
+    signal,
+  });
+  return response.text();
 }

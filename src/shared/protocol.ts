@@ -31,6 +31,27 @@
  * GET  /api/drawings-folder  DrawingsFolder, the folder in use
  * PUT  /api/drawings-folder  { path }: use another folder, live; remembered across restarts
  *      The four above need the X-Excalidraw-App header, and take absolute paths.
+ * GET  /api/history?path=…   { versions: Version[] }, the drawing's kept Versions, newest first,
+ *      following it across renames and moves
+ * GET  /api/history/version?path=…&id=…  the drawing's content as it was in that Version
+ * GET  /api/history/status  HistoryStatus: whether the history is working, and if it is large
+ * POST /api/history/keep     keep a version of whatever changed now, as before a restore
+ * POST /api/history/tidy    make the history as small as it can be, keeping every Version:
+ *      HistoryStatus afterwards
+ *      These five need the X-Excalidraw-App header. If the history can't be used they
+ *      answer 503 with a message fit to show; saving goes on regardless.
+ * GET  /api/search?q=…       { results: SearchResult[] }, drawings in the folder in use
+ *      whose name or text matches every word, names first; at most 50. Needs the
+ *      X-Excalidraw-App header.
+ * GET  /api/export?path=…    { existing: string[] }: the names of the drawing's exports already on disk
+ * POST /api/export?path=…    ExportRequest: write exports beside the drawing: { written: ExportedFile[] }
+ *      The two above need the X-Excalidraw-App header.
+ * POST /api/snippets/code    RenderCodeRequest: a code snippet's picture, as SVG.
+ * GET  /api/snippets         { snippets: SavedSnippet[] }, the Snippets panel's, newest first
+ * POST /api/snippets         NewSavedSnippet: keep one: SavedSnippet
+ * PATCH /api/snippets/:id    SavedSnippetChange: rename it or change it: SavedSnippet
+ * DELETE /api/snippets/:id   stop keeping it
+ *      The five above need the X-Excalidraw-App header.
  * WS   /ws                     the tab bridge: ServerMessage and TabMessage, as JSON
  *
  * Paths are relative to the drawings folder and use "/".
@@ -59,6 +80,22 @@ export interface WriteResult {
 
 export const DRAWING_EXTENSION = ".excalidraw";
 
+/** The kinds of file a drawing can be exported to. "Plan.excalidraw" gives "Plan.excalidraw.svg". */
+export const EXPORT_FORMATS = ["svg", "png"] as const;
+export type ExportFormat = (typeof EXPORT_FORMATS)[number];
+
+/** Body of POST /api/export. Files of the same name are only replaced if `replace` is true. */
+export interface ExportRequest {
+  replace: boolean;
+  files: { format: ExportFormat; base64: string }[];
+}
+
+/** One file an export wrote, by its name and its size in bytes. */
+export interface ExportedFile {
+  name: string;
+  size: number;
+}
+
 /** Body of POST /api/move. `to` is the full new path, not the folder to put it in. */
 export interface MoveRequest {
   from: string;
@@ -71,6 +108,18 @@ export type TreeNode =
   /** `name` is the file name without the extension. */
   | { type: "drawing"; name: string; path: string };
 
+/** A drawing the quick switcher found. */
+export interface SearchResult {
+  path: string;
+  name: string;
+  /** The folder it is in; "" for the top of the drawings folder. */
+  folder: string;
+  /** Names that match come first. */
+  match: "name" | "content";
+  /** For a content match: the line of text that matched, shortened around the first hit. */
+  excerpt?: string;
+}
+
 /** Something waiting in the trash. */
 export interface TrashEntry {
   id: string;
@@ -81,6 +130,23 @@ export interface TrashEntry {
   reason: "deleted" | "before-ai-edit";
   /** ISO 8601. */
   trashedAt: string;
+}
+
+/** An earlier state of a drawing, kept in its history. */
+export interface Version {
+  id: string;
+  /** When it was kept, ISO 8601. */
+  date: string;
+  /** Where the drawing was then, relative to the drawings folder. */
+  path: string;
+}
+
+/** Whether versions are being kept, and whether the history has grown large. */
+export interface HistoryStatus {
+  /** Why not, fit to show; absent while the history works. */
+  problem?: string;
+  /** Present when the history takes up so much disk that tidying it is worth offering. */
+  large?: { bytes: number };
 }
 
 export interface IconCategory {

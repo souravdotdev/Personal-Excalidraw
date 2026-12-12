@@ -1,11 +1,14 @@
 import { useState } from "react";
 import { ConflictNotice } from "./ConflictNotice";
 import { Editor } from "./Editor";
+import { ExportDialog } from "./ExportDialog";
 import { FileBrowser } from "./FileBrowser";
 import { useFileDrop } from "./fileDrop";
 import { SidebarGlyph } from "./glyphs";
+import { HistoryNotice } from "./HistoryView";
 import { fileName } from "./paths";
 import { useSidebar } from "./useSidebar";
+import { QuickSwitcher, useSwitcherShortcut } from "./QuickSwitcher";
 import { pathOf, useWorkspace } from "./workspace";
 
 export function App() {
@@ -13,6 +16,11 @@ export function App() {
   const { tree, folder, view, editor, actions, conflict, dismissConflict, onConflict, viewOnly } = workspace;
   const [error, setError] = useState<string>();
   const [sidebarShown, setSidebarShown] = useSidebar();
+  const [switcherShown, setSwitcherShown] = useState(false);
+
+  useSwitcherShortcut(() => setSwitcherShown(true));
+  /** The drawing the export dialog is open for. */
+  const [exporting, setExporting] = useState<string>();
 
   useFileDrop((files) => {
     if (viewOnly) return;
@@ -31,6 +39,8 @@ export function App() {
           viewOnly={viewOnly}
           shown={sidebarShown}
           onHide={() => setSidebarShown(false)}
+          onSearch={() => setSwitcherShown(true)}
+          onExport={setExporting}
         />
       </div>
       <main>
@@ -62,6 +72,7 @@ export function App() {
               onDismiss={dismissConflict}
             />
           )}
+          <HistoryNotice viewOnly={viewOnly} />
           {error && (
             <div className="notice" role="alert">
               <span>{error}</span>
@@ -88,9 +99,15 @@ export function App() {
             onSaveAgain={actions.saveAgain}
             onConflict={onConflict}
             onDiscard={() => actions.discardChanges().catch((error: Error) => setError(error.message))}
+            onExportToFolder={() => setExporting(view.drawing.path)}
+            restore={{ into: actions.restoreVersion, asCopy: actions.restoreVersionAsCopy }}
           />
         )}
+        {exporting && !viewOnly && (
+          <ExportDialog path={exporting} actions={actions} onClose={() => setExporting(undefined)} />
+        )}
       </main>
+      {switcherShown && <QuickSwitcher onOpen={actions.open} onClose={() => setSwitcherShown(false)} />}
     </div>
   );
 }

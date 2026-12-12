@@ -30,6 +30,14 @@ export const SidebarGlyph = () => (
   </Glyph>
 );
 
+/** A magnifying glass, for finding drawings. */
+export const SearchGlyph = () => (
+  <Glyph>
+    <circle cx="7" cy="7" r="4.25" />
+    <path d="m10.25 10.25 3.25 3.25" />
+  </Glyph>
+);
+
 export const PlusGlyph = () => (
   <Glyph>
     <path d="M8 3.5v9M3.5 8h9" />
@@ -73,6 +81,14 @@ export const DotsGlyph = () => (
 export const TrashGlyph = () => (
   <Glyph>
     <path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8a1 1 0 0 0 1 .9h3.8a1 1 0 0 0 1-.9l.6-8" />
+  </Glyph>
+);
+
+/** A clock with an arrow going back round it, for the history. */
+export const HistoryGlyph = () => (
+  <Glyph>
+    <path d="M2.8 8a5.2 5.2 0 1 0 1.5-3.7M2.8 2.8v2.5h2.5" />
+    <path d="M8 5.2V8l2 1.3" />
   </Glyph>
 );
 

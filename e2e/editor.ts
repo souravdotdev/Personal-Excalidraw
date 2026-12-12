@@ -29,7 +29,8 @@ export async function openDrawing(page: Page, path: string) {
 export async function chooseAction(
   page: Page,
   path: string,
-  action: "New drawing" | "New folder" | "Rename" | "Move" | "Move to trash",
+  action:
+    | "New drawing" | "New folder" | "Rename" | "Move" | "Duplicate" | "Export to folder" | "Move to trash",
 ) {
   const name = path.split("/").pop()!.replace(/\.excalidraw$/, "");
   await sidebar(page)
@@ -58,3 +59,31 @@ export async function drawRectangle(page: Page, x = 640, y = 300, width = 160, h
 }
 
 export const saveStatus = (page: Page) => page.getByTestId("save-status");
+
+const CANVAS = "canvas.excalidraw__canvas.interactive";
+
+export interface Dropped {
+  name: string;
+  content: string | Buffer;
+  type?: string;
+}
+
+/** Drops files onto the app, as if dragged from Finder. */
+export async function drop(page: Page, files: Dropped[], onto = CANVAS) {
+  const dataTransfer = await page.evaluateHandle(
+    (files) => {
+      const transfer = new DataTransfer();
+      for (const { name, base64, type } of files) {
+        const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+        transfer.items.add(new File([bytes], name, { type }));
+      }
+      return transfer;
+    },
+    files.map(({ name, content, type = "" }) => ({
+      name,
+      type,
+      base64: Buffer.from(content).toString("base64"),
+    })),
+  );
+  await page.dispatchEvent(onto, "drop", { dataTransfer, clientX: 700, clientY: 400 });
+}

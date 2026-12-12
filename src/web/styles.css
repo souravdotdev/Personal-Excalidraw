@@ -109,6 +109,11 @@ body {
   padding: 12px 10px 4px 16px;
 }
 
+.file-header-actions {
+  display: flex;
+  gap: 2px;
+}
+
 .file-header h2 {
   margin: 0;
   color: var(--sb-muted);
@@ -119,7 +124,7 @@ body {
 }
 
 /* Square buttons that only hold a glyph. */
-.sidebar-hide,
+.sidebar-icon-button,
 .sidebar-show,
 .entry-actions,
 .file-toolbar .icon-only {
@@ -130,20 +135,20 @@ body {
   color: var(--sb-muted);
 }
 
-.sidebar-hide,
+.sidebar-icon-button,
 .entry-actions {
   width: 28px;
   height: 28px;
   border-radius: 8px;
 }
 
-.sidebar-hide:active,
+.sidebar-icon-button:active,
 .sidebar-show:active,
 .entry-actions:active,
 .file-toolbar button:active,
 .inline-form button:active,
 .entry-menu button:active,
-.trash button:active {
+.app-dialog button:not(:disabled):active {
   transform: scale(0.97);
 }
 
@@ -235,6 +240,17 @@ body {
   border-radius: 8px;
 }
 
+/* Where a dragged drawing or folder would go if dropped now. */
+.file-tree[data-drop-target="true"],
+.entry[data-drop-target="true"] {
+  background: var(--sb-active);
+  box-shadow: inset 0 0 0 1px var(--sb-accent);
+}
+
+.file-tree[data-drop-target="true"] {
+  border-radius: 8px;
+}
+
 .entry-name {
   display: flex;
   flex: 1;
@@ -306,7 +322,7 @@ body {
     opacity: 1;
   }
 
-  .sidebar-hide:hover,
+  .sidebar-icon-button:hover,
   .entry-actions:hover {
     background: var(--sb-hover);
     color: var(--sb-text);
@@ -328,9 +344,13 @@ body {
   }
 
   .inline-form button:not(:disabled):hover,
-  .trash button:hover {
+  .app-dialog button:not(:disabled, .primary, .danger):hover {
     background: var(--sb-raised-hover);
     border-color: var(--sb-border-strong);
+  }
+
+  .app-dialog button:is(.primary, .danger):not(:disabled):hover {
+    filter: brightness(1.08);
   }
 }
 
@@ -437,7 +457,8 @@ body {
   text-align: left;
 }
 
-.trash {
+/* Every dialog of the app: always dark, like the sidebar, whatever the editor's theme. */
+.app-dialog {
   width: min(560px, calc(100vw - 48px));
   max-height: calc(100vh - 96px);
   padding: 0 20px 16px;
@@ -446,10 +467,13 @@ body {
   background: #1a1a1e;
   box-shadow: 0 24px 64px #000a;
   color: var(--sb-text);
-  font-size: 13px;
+  color-scheme: dark;
+  font: 13px/1.4 system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 
-.trash[open] {
+/* Centred, so it grows from its centre. Closing is instant: quicker than opening. */
+.app-dialog[open] {
   opacity: 1;
   transform: none;
   transition:
@@ -462,28 +486,79 @@ body {
   }
 }
 
-.trash::backdrop {
+.app-dialog::backdrop {
   background: #000a;
+  transition: opacity 180ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+  }
 }
 
-.trash header,
-.trash li {
+.app-dialog header,
+.app-dialog li {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.trash header {
+.app-dialog header {
   justify-content: space-between;
+  padding: 14px 0 10px;
 }
 
-.trash ul {
+.app-dialog h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+
+.app-dialog :where(button, input, select, textarea) {
+  color: inherit;
+  font: inherit;
+}
+
+.app-dialog :focus-visible {
+  outline: 2px solid var(--sb-accent);
+  outline-offset: 1px;
+}
+
+/* One field look for every text box and list in a dialog. */
+.app-dialog :where(input[type="text"], select, textarea) {
+  box-sizing: border-box;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--sb-border-strong);
+  border-radius: 8px;
+  background: var(--sb-input);
+  color: var(--sb-text);
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.app-dialog :where(input[type="text"], select, textarea)::placeholder {
+  color: var(--sb-muted);
+}
+
+.app-dialog :where(input[type="text"], select, textarea):focus {
+  border-color: var(--sb-accent);
+  box-shadow: 0 0 0 3px #a8a5ff33;
+  outline: none;
+}
+
+.app-dialog :where(select, input):disabled {
+  opacity: 0.5;
+}
+
+.app-dialog ul {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.trash li {
+.app-dialog li {
   padding: 10px 0;
   border-top: 1px solid var(--sb-border);
 }
@@ -500,7 +575,7 @@ body {
   color: var(--sb-muted);
 }
 
-.trash footer {
+.app-dialog footer {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
@@ -508,25 +583,58 @@ body {
   border-top: 1px solid var(--sb-border);
 }
 
-.trash button {
-  padding: 4px 10px;
+/* One button look for every dialog; .primary and .danger are the two accents. */
+.app-dialog button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 5px 12px;
   border: 1px solid var(--sb-border-strong);
   border-radius: 8px;
   background: var(--sb-raised);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    transform 150ms var(--ease-out),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    opacity 150ms ease;
 }
 
-.trash button.danger {
+.app-dialog button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.app-dialog button.primary {
+  border-color: transparent;
+  background: var(--sb-accent);
+  color: #17171c;
+  font-weight: 600;
+}
+
+.app-dialog button.danger {
   border-color: transparent;
   background: #e03131;
   color: #fff;
 }
 
-.trash [role="alert"] {
-  color: var(--sb-danger);
+/* As in the sidebar: a tinted box, so a failure isn't mistaken for content. */
+.app-dialog [role="alert"] {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #ff8a8a1f;
+  color: #ffb4b4;
+  overflow-wrap: anywhere;
 }
 
 /* The drawings folder: a button above the tree, and the dialog that changes it
-   (which shares the trash dialog's look). */
+   (in the shared dialog look). */
 .folder-button {
   display: flex;
   align-items: center;
@@ -543,8 +651,7 @@ body {
     background-color 150ms ease;
 }
 
-.folder-button:active,
-.folder-dialog button:active {
+.folder-button:active {
   transform: scale(0.97);
 }
 
@@ -563,32 +670,8 @@ body {
 
 .folder-dialog {
   width: min(520px, calc(100vw - 48px));
-  padding-top: 0;
 }
 
-.folder-dialog header {
-  padding: 14px 0 8px;
-}
-
-.folder-dialog h2 {
-  margin: 0;
-  font-size: 15px;
-}
-
-.folder-dialog button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: inherit;
-  font: inherit;
-}
-
-.folder-dialog button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.folder-dialog :focus-visible,
 .folder-button:focus-visible {
   outline: 2px solid var(--sb-accent);
   outline-offset: 1px;
@@ -616,6 +699,7 @@ body {
 }
 
 .folder-crumbs li button {
+  min-height: 0;
   padding: 2px 6px;
   border-color: transparent;
   background: none;
@@ -643,19 +727,6 @@ body {
 .folder-new input {
   flex: 1;
   min-width: 0;
-  height: 30px;
-  padding: 0 10px;
-  border: 1px solid var(--sb-border-strong);
-  border-radius: 8px;
-  background: var(--sb-input);
-  color: inherit;
-  font: inherit;
-}
-
-.folder-new input:focus {
-  border-color: var(--sb-accent);
-  box-shadow: 0 0 0 3px #a8a5ff33;
-  outline: none;
 }
 
 .folder-scroll {
@@ -673,6 +744,7 @@ body {
 }
 
 .folder-dialog .folder-list button {
+  justify-content: flex-start;
   width: 100%;
   padding: 7px 12px;
   border: 0;
@@ -712,16 +784,97 @@ body {
   text-align: left;
 }
 
-.folder-dialog button.primary {
-  flex: none;
-  white-space: nowrap;
-  border-color: transparent;
-  background: var(--sb-accent);
-  color: #17171c;
+/* Export to folder, in the shared dialog look. */
+.export-dialog {
+  width: min(400px, calc(100vw - 48px));
+}
+
+.export-dialog header {
+  padding-bottom: 4px;
+}
+
+.export-where {
+  margin: 0 0 12px;
+  color: var(--sb-muted);
+  overflow-wrap: anywhere;
+}
+
+.export-where strong {
+  color: var(--sb-text);
   font-weight: 600;
 }
 
+.export-dialog fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--sb-border);
+  border-radius: 8px;
+  background: var(--sb-input);
+}
+
+.export-dialog label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.export-dialog input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--sb-accent);
+}
+
+.export-scale {
+  justify-content: space-between;
+}
+
+.export-dialog select {
+  height: 28px;
+  padding: 0 8px;
+  background: var(--sb-raised);
+}
+
+.export-dialog [role="alert"],
+.export-written,
+.export-replace {
+  margin: 12px 0 0;
+}
+
+.export-written p,
+.export-replace p {
+  margin: 0 0 6px;
+}
+
+.export-written li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  overflow-wrap: anywhere;
+}
+
+.export-written li span:last-child {
+  flex: none;
+  color: var(--sb-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.export-dialog footer {
+  margin-top: 12px;
+}
+
 @media (hover: hover) and (pointer: fine) {
+  .export-dialog label:hover {
+    background: var(--sb-hover);
+  }
+
   .folder-button:hover {
     background: var(--sb-raised-hover);
     border-color: var(--sb-border-strong);
@@ -732,10 +885,804 @@ body {
     background: var(--sb-hover);
     color: var(--sb-text);
   }
+}
 
-  .folder-dialog button.primary:not(:disabled):hover {
-    background: var(--sb-accent);
-    filter: brightness(1.08);
+/* The quick switcher: the shared dialog look, near the top of the window. It is
+   opened and closed from the keyboard many times a day, so it doesn't animate. */
+.switcher {
+  width: min(600px, calc(100vw - 32px));
+  max-height: min(520px, calc(100vh - 24vh));
+  margin: 12vh auto auto;
+  padding: 0;
+  overflow: hidden;
+}
+
+.switcher[open] {
+  display: flex;
+  flex-direction: column;
+  transition: none;
+}
+
+.switcher::backdrop {
+  transition: none;
+}
+
+.switcher-input,
+.switcher-input:focus {
+  flex: none;
+  height: 50px;
+  padding: 0 18px;
+  border: 0;
+  border-bottom: 1px solid var(--sb-border);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 15px;
+  outline: none;
+}
+
+.switcher-input::placeholder {
+  color: var(--sb-muted);
+}
+
+.switcher > [role="alert"] {
+  margin: 8px 12px 0;
+}
+
+.switcher-results {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  list-style: none;
+  scrollbar-color: #ffffff26 transparent;
+  scrollbar-width: thin;
+}
+
+.switcher-results:empty {
+  display: none;
+}
+
+/* Overrides the shared dialog's list rows. Selection moves instantly: it follows the keyboard. */
+.switcher .switcher-results li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.switcher-results li .glyph {
+  flex: none;
+  margin-top: 1px;
+  color: var(--sb-muted);
+}
+
+.switcher-results li[aria-selected="true"] {
+  background: var(--sb-active);
+}
+
+.switcher-results li[aria-selected="true"] .glyph {
+  color: var(--sb-accent);
+}
+
+.switcher-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.switcher-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.switcher-line strong {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.switcher-folder,
+.switcher-excerpt {
+  overflow: hidden;
+  color: var(--sb-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.switcher-folder {
+  font-size: 12px;
+}
+
+.switcher-empty {
+  margin: 0;
+  padding: 18px 16px;
+  color: var(--sb-muted);
+}
+
+.switcher-hints {
+  display: flex;
+  gap: 14px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--sb-border);
+  color: var(--sb-muted);
+  font-size: 11px;
+}
+
+.switcher-hints kbd {
+  display: inline-block;
+  min-width: 16px;
+  margin-right: 3px;
+  padding: 0 4px;
+  border: 1px solid var(--sb-border-strong);
+  border-radius: 4px;
+  font: inherit;
+  text-align: center;
+}
+
+/* Code snippets and notes: the dialog that writes them (in the shared dialog
+   look) and the tools above a selected one. */
+.snippet-dialog {
+  width: min(760px, calc(100vw - 48px));
+}
+
+.snippet-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+  color: var(--sb-muted);
+}
+
+.snippet-name input {
+  flex: 1;
+  min-width: 0;
+}
+
+.snippet-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.snippet-language {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--sb-muted);
+}
+
+.snippet-hint {
+  color: var(--sb-muted);
+  font-size: 12px;
+}
+
+/* Two segments, the chosen one raised. */
+.snippet-theme {
+  display: flex;
+  padding: 2px;
+  border: 1px solid var(--sb-border);
+  border-radius: 9px;
+  background: var(--sb-input);
+}
+
+.snippet-theme label {
+  position: relative;
+  cursor: pointer;
+}
+
+/* Invisible, over its segment, so that clicking the segment picks it. */
+.snippet-theme input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.snippet-theme span {
+  display: block;
+  padding: 4px 12px;
+  border-radius: 7px;
+  color: var(--sb-muted);
+  font-weight: 500;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+.snippet-theme input:checked + span {
+  background: var(--sb-raised-hover);
+  box-shadow: 0 1px 2px #0006;
+  color: var(--sb-text);
+}
+
+.snippet-theme input:focus-visible + span {
+  outline: 2px solid var(--sb-accent);
+  outline-offset: 1px;
+}
+
+.snippet-dialog .snippet-source {
+  display: block;
+  width: 100%;
+  height: 200px;
+  padding: 10px 12px;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 12.5px;
+  line-height: 1.5;
+  tab-size: 4;
+  resize: vertical;
+  scrollbar-color: #ffffff26 transparent;
+  scrollbar-width: thin;
+}
+
+.snippet-preview {
+  display: grid;
+  place-items: center;
+  height: 220px;
+  margin-top: 10px;
+  overflow: auto;
+  border: 1px solid var(--sb-border);
+  border-radius: 8px;
+  /* A faint checkerboard, so both card themes stand out. */
+  background: repeating-conic-gradient(#ffffff08 0 25%, transparent 0 50%) 0 0 / 16px 16px, var(--sb-input);
+  color: var(--sb-muted);
+  scrollbar-color: #ffffff26 transparent;
+  scrollbar-width: thin;
+}
+
+.snippet-preview img {
+  max-width: calc(100% - 24px);
+  max-height: calc(100% - 24px);
+  border-radius: 6px;
+  box-shadow: 0 4px 16px #0006;
+  transition: opacity 150ms ease;
+}
+
+.snippet-preview[data-stale="true"] img {
+  opacity: 0.6;
+}
+
+/* A note is read at its real size: a tall one scrolls from its top instead of
+   shrinking to unreadable text. */
+.snippet-dialog[data-kind="note"] .snippet-preview {
+  place-items: start center;
+  height: 280px;
+}
+
+.snippet-dialog[data-kind="note"] .snippet-preview img {
+  max-height: none;
+  margin: 12px 0;
+}
+
+.snippet-dialog[data-kind="note"] .snippet-preview > span {
+  align-self: center;
+}
+
+.snippet-dialog [role="alert"] {
+  margin: 10px 0 0;
+}
+
+.snippet-dialog footer {
+  margin-top: 12px;
+}
+
+/* One small dark bar centred above the snippet, like the sidebar; it grows from
+   its bottom edge, which points at the snippet. */
+.snippet-tools {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--sb-border-strong);
+  border-radius: 10px;
+  background: var(--sb-raised);
+  box-shadow: 0 8px 24px #0006;
+  color-scheme: dark;
+  transform: translate(-50%, -100%);
+  transform-origin: 50% 100%;
+  transition:
+    opacity 150ms var(--ease-out),
+    scale 150ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+
+.snippet-tool {
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--sb-text);
+  font: 500 12px system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    scale 150ms var(--ease-out),
+    background-color 150ms ease;
+}
+
+.snippet-tool + .snippet-tool {
+  position: relative;
+}
+
+/* A hairline between the two. */
+.snippet-tool + .snippet-tool::before {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: -2px;
+  width: 1px;
+  background: var(--sb-border-strong);
+  content: "";
+}
+
+.snippet-tool:active {
+  background: var(--sb-pressed);
+  scale: 0.97;
+}
+
+.snippet-tool:focus-visible {
+  outline: 2px solid var(--sb-accent);
+  outline-offset: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .snippet-tool:hover {
+    background: var(--sb-hover);
+  }
+
+  .snippet-dialog select:hover {
+    border-color: #ffffff3d;
+  }
+
+  .snippet-theme label:hover span {
+    color: var(--sb-text);
+  }
+}
+
+/* The open drawing's history: a button beside the editor's own, made to look
+   like them (and so in the editor's theme), and a dialog in the shared dark look. */
+.history-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: var(--lg-button-size, 36px);
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: var(--border-radius-lg, 8px);
+  background: var(--color-surface-low, #f1f0ff);
+  box-shadow: 0 0 0 1px var(--color-surface-lowest, #fff);
+  color: var(--color-on-surface, #1b1b1f);
+  font-family: var(--ui-font, system-ui, sans-serif);
+  font-size: 0.75rem;
+  letter-spacing: 0.4px;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    transform 150ms var(--ease-out),
+    background-color 150ms ease;
+}
+
+.history-button:active {
+  box-shadow: 0 0 0 1px var(--color-brand-active, #4a47b1);
+  transform: scale(0.97);
+}
+
+.history-button:focus-visible {
+  outline: 2px solid var(--focus-highlight-color, #a5d8ff);
+  outline-offset: 1px;
+}
+
+.history-dialog {
+  width: min(880px, calc(100vw - 48px));
+}
+
+.history-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.history-heading span {
+  overflow: hidden;
+  color: var(--sb-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history-empty {
+  margin: 0;
+  padding: 28px 16px;
+  border: 1px dashed var(--sb-border-strong);
+  border-radius: 8px;
+  color: var(--sb-muted);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.history-body {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 12px;
+  height: min(440px, calc(100vh - 200px));
+}
+
+.history-dialog .history-list {
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--sb-border);
+  border-radius: 8px;
+  background: var(--sb-input);
+  scrollbar-color: #ffffff26 transparent;
+  scrollbar-width: thin;
+}
+
+.history-dialog .history-list li {
+  display: block;
+  padding: 0;
+  border-top: 0;
+}
+
+/* Rows, not buttons: no border, and the chosen one changes at once. */
+.history-dialog .history-list button {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  width: 100%;
+  min-height: 0;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font-weight: 400;
+  text-align: left;
+  white-space: normal;
+  font-variant-numeric: tabular-nums;
+  transition: transform 150ms var(--ease-out);
+}
+
+.history-list button span {
+  color: var(--sb-muted);
+  font-size: 12px;
+}
+
+.history-dialog .history-list button[aria-current="true"] {
+  background: var(--sb-active);
+  color: #fff;
+  font-weight: 500;
+}
+
+.history-shown {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.history-dialog .history-actions {
+  margin-top: 12px;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.history-preview {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+/* Drawings are made on a light canvas, so the preview is one too. */
+.history-picture {
+  flex: 1;
+  min-height: 0;
+  padding: 12px;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.history-picture svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transition: opacity 150ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+.history-preview [role="alert"] {
+  margin: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .history-button:hover {
+    background: var(--button-hover-bg, var(--island-bg-color));
+  }
+
+  .history-dialog .history-list button:not([aria-current="true"]):hover {
+    background: var(--sb-hover);
+  }
+}
+
+@media (max-width: 640px) {
+  .history-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 120px minmax(0, 1fr);
+  }
+}
+
+/* The Snippets panel: the editor's sidebar, in the app's dark sidebar look. */
+.excalidraw .sidebar.snippets-panel {
+  --sidebar-bg-color: var(--sb-bg);
+  --sidebar-border-color: var(--sb-border);
+  --icon-fill-color: var(--sb-muted);
+  --button-hover-bg: var(--sb-hover);
+  --color-on-surface: var(--sb-text);
+  color: var(--sb-text);
+  color-scheme: dark;
+  -webkit-font-smoothing: antialiased;
+}
+
+.snippets-panel .sidebar__header {
+  color: var(--sb-text);
+}
+
+.snippets {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 0 12px 12px;
+  font-size: 13px;
+}
+
+.snippets button {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition:
+    transform 150ms var(--ease-out),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
+}
+
+.snippets button:active {
+  transform: scale(0.97);
+}
+
+.snippets :focus-visible {
+  outline: 2px solid var(--sb-accent);
+  outline-offset: 1px;
+}
+
+/* Beats the editor's own text box look, which would make it white. */
+.snippets-panel .snippets .snippets-search,
+.snippets-panel .snippets .snippets-search:not(:focus):hover {
+  box-sizing: border-box;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--sb-border-strong);
+  border-radius: 8px;
+  background: var(--sb-input);
+  color: var(--sb-text);
+  font: inherit;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.snippets-search::placeholder {
+  color: var(--sb-muted);
+}
+
+.snippets-panel .snippets .snippets-search:focus {
+  border-color: var(--sb-accent);
+  box-shadow: 0 0 0 3px #a8a5ff33;
+  outline: none;
+}
+
+.snippets-new {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.snippets-new button {
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--sb-border);
+  border-radius: 8px;
+  background: var(--sb-raised);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.snippets [role="alert"] {
+  margin: 0;
+  color: var(--sb-danger);
+}
+
+.snippets-results {
+  min-height: 0;
+  margin: 0 -4px;
+  padding: 4px 4px 0;
+  overflow-y: auto;
+  scrollbar-color: #ffffff26 transparent;
+  scrollbar-width: thin;
+}
+
+.snippets-empty {
+  margin: 4px 0 0;
+  padding: 20px 14px;
+  border: 1px dashed var(--sb-border-strong);
+  border-radius: 10px;
+  color: var(--sb-muted);
+  line-height: 1.45;
+  text-align: center;
+  text-wrap: pretty;
+}
+
+.snippets-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 12px 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.snippets-item {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.snippets-insert {
+  padding: 0;
+  border: 1px solid var(--sb-border);
+  border-radius: 10px;
+  background: var(--sb-raised);
+  overflow: hidden;
+}
+
+/* A fixed-height window onto the card's top, which is where its heading or
+   first lines are. The card sits on the tile, so both themes read as cards. */
+.snippets-preview {
+  display: grid;
+  place-items: start center;
+  height: 88px;
+  padding: 8px 8px 0;
+  overflow: hidden;
+}
+
+.snippets-preview img {
+  width: 100%;
+  height: auto;
+  border-radius: 4px;
+  box-shadow: 0 2px 8px #0005;
+}
+
+/* Where the picture goes while it is drawn. */
+.snippets-drawing {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 4px 4px 0 0;
+  background: var(--sb-input);
+}
+
+.snippets-caption {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 4px 0 0 2px;
+}
+
+.snippets-name {
+  flex: 1;
+  font-size: 12px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.snippets-actions {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--sb-muted);
+}
+
+.snippets-actions svg {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
+
+.snippets-actions[aria-expanded="true"] {
+  background: var(--sb-pressed);
+  color: var(--sb-text);
+}
+
+.snippets .entry-menu {
+  margin: 4px 0 0;
+}
+
+.snippets .inline-form {
+  padding: 6px 0 0;
+}
+
+/* A tile is narrow: the form's buttons take a line each, at full width. */
+.snippets .inline-form button {
+  flex: 1 1 auto;
+  height: 30px;
+}
+
+.snippets .entry-menu button {
+  font-size: 12.5px;
+}
+
+.snippets-confirm span {
+  width: 100%;
+  margin-bottom: 2px;
+  color: var(--sb-muted);
+  font-size: 12px;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.snippets-confirm button.danger {
+  border-color: transparent;
+  background: #e03131;
+  color: #fff;
+  font-weight: 600;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .snippets-new button:hover {
+    background: var(--sb-raised-hover);
+    border-color: var(--sb-border-strong);
+  }
+
+  .snippets-insert:hover {
+    border-color: var(--sb-accent);
+    background: var(--sb-raised-hover);
+  }
+
+  .snippets-actions:hover {
+    background: var(--sb-hover);
+    color: var(--sb-text);
   }
 }
 
@@ -758,8 +1705,14 @@ body {
   .entry-menu,
   .inline-form,
   .sidebar-show,
-  .trash[open] {
+  .app-dialog[open],
+  .snippet-tools,
+  .notice {
     transition-property: opacity;
+  }
+
+  .snippets button:active {
+    transform: none;
   }
 }
 
@@ -905,12 +1858,39 @@ body {
   gap: 12px;
   width: max-content;
   max-width: 80%;
-  padding: 8px 12px;
-  border-radius: 8px;
-  background: #fff3bf;
-  box-shadow: 0 0 0 1px #0002;
-  color: #1b1b1f;
-  font-size: 13px;
+  padding: 6px 6px 6px 12px;
+  border: 1px solid var(--sb-border-strong);
+  border-radius: 10px;
+  background: var(--sb-raised);
+  box-shadow: 0 8px 24px #0005;
+  color: var(--sb-text);
+  color-scheme: dark;
+  font: 13px/1.4 system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  /* Arrives once, from just above where it rests. */
+  transition:
+    opacity 200ms var(--ease-out),
+    translate 200ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+
+/* Notices ask for attention: an amber mark, the editor's warning colour. */
+.notice::before {
+  flex: none;
+  align-self: center;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ffc034;
+  content: "";
+}
+
+.notice > span {
+  min-width: 0;
 }
 
 /* A stack of notices below the editor's toolbar. */
@@ -935,11 +1915,37 @@ body {
 
 .notice button {
   flex: none;
-  padding: 4px 10px;
-  border: 1px solid #0003;
-  border-radius: 6px;
-  background: #fff;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--sb-border-strong);
+  border-radius: 7px;
+  background: var(--sb-raised-hover);
   color: inherit;
   font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
+  transition:
+    transform 150ms var(--ease-out),
+    background-color 150ms ease;
+}
+
+.notice button:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+.notice button:focus-visible {
+  outline: 2px solid var(--sb-accent);
+  outline-offset: 1px;
+}
+
+.notice button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .notice button:not(:disabled):hover {
+    background: #34343a;
+  }
 }

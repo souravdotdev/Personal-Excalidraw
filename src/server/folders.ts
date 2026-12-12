@@ -8,9 +8,13 @@ import { lstat, mkdir, opendir, readdir, readFile, realpath, rename, rm, writeFi
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import type { DrawingsFolder, FolderListing } from "../shared/protocol";
 import { isPlainName } from "../shared/names";
+import { createHistory, type History } from "./history";
 import { createStore, StoreError, type Store } from "./store";
 
 const SETTINGS_FILE = "settings.json";
+
+/** The longest a folder switch waits for the version kept before it. */
+const SWITCH_WAIT_MS = 5000;
 
 const byName = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
 
@@ -127,17 +131,30 @@ export async function createFolders({ root: rootOption, initial, settingsDir, on
     if (usable) path = usable;
     else notice = `The folder you chose, ${chosen}, is no longer there, so the app went back to ${path}.`;
   }
-  let current: Store = createStore(path);
+  /** The store and the history of a folder, which hears about the store's changes. */
+  function openFolder(at: string) {
+    const history = createHistory(at);
+    // Whatever changed while the app wasn't looking.
+    void history.record("Found when the folder was opened");
+    return { store: createStore(at, history), history };
+  }
+
+  let current = openFolder(path);
 
   const describe = (): DrawingsFolder => ({ path, name: basename(path) || path, root, ...(notice ? { notice } : {}) });
 
   /** Always the store of the folder in use: callers can hold on to it across a switch. */
   const store = new Proxy({} as Store, {
-    get: (_target, key) => current[key as keyof Store],
+    get: (_target, key) => current.store[key as keyof Store],
+  });
+  /** Always the history of the folder in use. */
+  const history = new Proxy({} as History, {
+    get: (_target, key) => current.history[key as keyof History],
   });
 
   return {
     store,
+    history,
     describe,
 
     async list(requested: unknown): Promise<FolderListing> {
@@ -179,8 +196,12 @@ export async function createFolders({ root: rootOption, initial, settingsDir, on
     async choose(requested: unknown): Promise<DrawingsFolder> {
       const found = await existingFolder(requested);
       await remember(found.path);
+      // Nothing is left waiting in a timer for the folder being left. A slow
+      // git holds the switch up for a moment at most: the version is still
+      // kept, in that folder's own queue.
+      await current.history.record("Kept before switching folders", SWITCH_WAIT_MS);
       path = found.path;
-      current = createStore(path);
+      current = openFolder(path);
       notice = undefined;
       const folder = describe();
       onChange?.(folder);

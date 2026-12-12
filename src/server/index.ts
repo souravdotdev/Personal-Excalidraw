@@ -4,12 +4,23 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { Hono, type Context, type MiddlewareHandler } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
-import { APP_HEADER, type ErrorCode, type MoveRequest } from "../shared/protocol";
+import {
+  APP_HEADER,
+  EXPORT_FORMATS,
+  type ErrorCode,
+  type ExportFormat,
+  type ExportRequest,
+  type MoveRequest,
+} from "../shared/protocol";
 import { createBridge } from "./bridge";
+import { parseCodeSource, renderCode, warmUp } from "./code-snippet";
 import { createIconify, IconifyUnreachable } from "./iconify";
 import { createIcons } from "./icons";
 import { guardUpgrades, securityGuard } from "./security";
 import { createFolders } from "./folders";
+import { HistoryUnavailable } from "./history";
+import { createSavedSnippets } from "./saved-snippets";
+import { createSearch } from "./search";
 import { StoreError } from "./store";
 import { createMcpServer, runTool } from "./tools";
 
@@ -23,9 +34,10 @@ const folders = await createFolders({
   onChange: (folder) => bridge.announce({ type: "folder", path: folder.path }),
 });
 // Follows the folder in use, so everything below switches with it.
-const { store } = folders;
+const { store, history } = folders;
 const iconify = createIconify(process.env.ICONIFY_URL ?? "https://api.iconify.design");
 const icons = createIcons("./dist/icons", iconify, store);
+const savedSnippets = createSavedSnippets(store);
 
 const STATUS: Record<ErrorCode, ContentfulStatusCode> = {
   "invalid-path": 400,
@@ -46,6 +58,9 @@ app.use(securityGuard);
 app.onError((error, c) => {
   if (error instanceof StoreError) {
     return c.json({ error: error.code, message: error.message }, STATUS[error.code]);
+  }
+  if (error instanceof HistoryUnavailable) {
+    return c.json({ message: error.message }, 503);
   }
   if (error instanceof IconifyUnreachable) {
     return c.json({ error: "unreachable", message: error.message }, STATUS.unreachable);
@@ -145,6 +160,31 @@ const appOnly: MiddlewareHandler = async (c, next) => {
 app.use("/api/browse/*", appOnly);
 app.use("/api/browse", appOnly);
 app.use("/api/drawings-folder", appOnly);
+app.use("/api/snippets/*", appOnly);
+app.use("/api/duplicate", appOnly);
+
+app.post("/api/duplicate", async (c) => c.json(await store.duplicate(pathOf(c)), 201));
+
+app.use("/api/history", appOnly);
+app.use("/api/history/*", appOnly);
+
+app.get("/api/history/status", (c) => c.json(history.status()));
+
+app.post("/api/history/keep", async (c) => {
+  await history.keep("Kept before restoring a version");
+  return c.body(null, 204);
+});
+
+app.post("/api/history/tidy", async (c) => c.json(await history.tidy()));
+
+app.get("/api/history", async (c) => c.json({ versions: await history.versions(pathOf(c)) }));
+
+app.get("/api/history/version", async (c) =>
+  c.body(await history.read(pathOf(c), c.req.query("id") ?? ""), 200, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+  }),
+);
 
 app.get("/api/browse", async (c) => c.json(await folders.list(c.req.query("path"))));
 
@@ -154,6 +194,39 @@ app.post("/api/browse/folder", async (c) => {
 });
 
 app.get("/api/drawings-folder", (c) => c.json(folders.describe()));
+
+/** The search index of the folder in use. A new folder starts a new index. */
+let search = { folder: folders.describe().path, index: createSearch(store) };
+function currentSearch() {
+  const folder = folders.describe().path;
+  if (search.folder !== folder) search = { folder, index: createSearch(store) };
+  return search.index;
+}
+
+app.use("/api/search", appOnly);
+
+app.get("/api/search", async (c) => c.json({ results: await currentSearch().search(c.req.query("q") ?? "") }));
+
+app.use("/api/export", appOnly);
+
+app.get("/api/export", async (c) => c.json({ existing: await store.exportsOf(pathOf(c), EXPORT_FORMATS) }));
+
+const isFormat = (value: unknown): value is ExportFormat => EXPORT_FORMATS.includes(value as ExportFormat);
+
+app.post("/api/export", async (c) => {
+  const body = await c.req.json<Partial<ExportRequest> | null>().catch(() => null);
+  const files = Array.isArray(body?.files) ? body.files : [];
+  const formats = files.map((file) => file?.format);
+  const valid =
+    files.length > 0 &&
+    files.every((file) => isFormat(file?.format) && typeof file.base64 === "string") &&
+    new Set(formats).size === formats.length;
+  if (!valid) {
+    return c.json({ error: "invalid-content", message: "An export needs one or more files, each in a different format" }, 400);
+  }
+  const decoded = files.map(({ format, base64 }) => ({ format, bytes: Buffer.from(base64, "base64") }));
+  return c.json({ written: await store.writeExports(pathOf(c), decoded, body?.replace === true) });
+});
 
 app.put("/api/drawings-folder", async (c) => {
   const body = await c.req.json<{ path?: unknown } | null>().catch(() => null);
@@ -202,6 +275,34 @@ app.get("/api/icons/search", async (c) =>
   ),
 );
 
+// Draws a code snippet's picture. The app's own page asks, and puts it in the drawing.
+app.post("/api/snippets/code", async (c) => {
+  const { svg } = await renderCode(parseCodeSource(await c.req.json().catch(() => null)));
+  return c.body(svg, 200, {
+    "Content-Type": "image/svg+xml; charset=utf-8",
+    "Cache-Control": "no-store",
+    // An SVG opened as a page of its own must not be able to run anything.
+    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; font-src data:; sandbox",
+    "X-Content-Type-Options": "nosniff",
+  });
+});
+
+// The Snippets panel's collection, in the folder in use.
+app.use("/api/snippets", appOnly);
+
+app.get("/api/snippets", async (c) => c.json({ snippets: await savedSnippets.list() }));
+
+app.post("/api/snippets", async (c) => c.json(await savedSnippets.create(await c.req.json().catch(() => null)), 201));
+
+app.patch("/api/snippets/:id", async (c) =>
+  c.json(await savedSnippets.update(c.req.param("id"), await c.req.json().catch(() => null))),
+);
+
+app.delete("/api/snippets/:id", async (c) => {
+  await savedSnippets.remove(c.req.param("id"));
+  return c.json({});
+});
+
 // Claude Code connects here. Each request gets its own MCP server, so there
 // are no sessions to keep track of.
 const context = () => ({ store, bridge, icons });
@@ -217,15 +318,23 @@ app.post("/api/tool/:name", async (c) => {
 app.use("/*", serveStatic({ root: "./dist/web" }));
 
 const server = serve({ fetch: app.fetch, port }, () => console.log(`Listening on port ${port}`));
+warmUp();
 guardUpgrades(server as Server);
 const bridge = createBridge(server as Server);
 
+let stopping = false;
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
-  process.on(signal, () => {
+  process.on(signal, async () => {
+    if (stopping) return;
+    stopping = true;
     // Open WebSockets would keep the server from closing.
     bridge.close();
-    // Let requests in flight finish, so a save isn't cut off.
-    server.close(() => process.exit(0));
+    // However slow git is, the app is gone within the time allowed to close.
     setTimeout(() => process.exit(0), 3000).unref();
+    // Changes waiting for a quiet moment are kept first. It never fails.
+    await history.record("Kept when the app stopped");
+    // Let requests in flight finish, so a save isn't cut off, and keep what
+    // they saved too.
+    server.close(() => void history.record("Kept when the app stopped").then(() => process.exit(0)));
   });
 }
