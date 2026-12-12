@@ -121,6 +121,8 @@ export function createHistory(root: string) {
   /** Makes the repository if there isn't one yet. */
   function prepare(): Promise<void> {
     ready ??= (async () => {
+      // git makes the repository's own folder, but not the folders above it.
+      await mkdir(gitDir, { recursive: true });
       await git(["init", "--quiet"]);
       // Only the user's drawings: not the app's own data, nor exports.
       await mkdir(join(gitDir, "info"), { recursive: true });
