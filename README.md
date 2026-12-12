@@ -113,6 +113,31 @@ port, run `claude mcp remove --scope user excalidraw` and add it again.
 Then ask either one something like "What drawings do I have?", "Explain my
 auth flow diagram" or "Draw the login flow as a new drawing in Work".
 
+### Claude and icons
+
+Claude uses the same icons you do, so its architecture diagrams carry the same
+logos. It has a `search_icons` tool, which gives exactly what the Icons panel
+gives for the same words (built-in logos and shapes first, then Iconify; add a
+`category` such as `tech`, `gcp`, `aws`, `azure`, `system-design` or `wireframe` to
+narrow it, `offset` for more). Each result has an `id`, for example
+`logos:kubernetes`. Claude places one with an element in `create_drawing` or
+`edit_drawing`:
+
+```json
+{ "id": "k8s", "type": "icon", "icon": "logos:kubernetes", "x": 100, "y": 400, "width": 90, "label": "Cluster" }
+```
+
+- `x` and `y` are the top left corner. Give `width`, `height`, both or neither;
+  one alone keeps the icon's proportions, neither gives about 80 px high.
+- `label` puts words centred under the icon, as a separate text element that moves
+  and is removed with it when Claude updates or removes the icon.
+- Arrows connect to a placed logo like to any shape: `{ "type": "arrow", "start": { "id":
+  "k8s" }, "end": { "id": "db" } }`, in the same call or a later edit.
+- Results whose `kind` is `elements` (the hand-drawn system design and wireframe
+  shapes) are placed at their natural size, so `width` and `height` are refused, and
+  arrows can't attach to them.
+- An id that doesn't exist changes nothing, and Claude is told to use `search_icons`.
+
 ## Getting back from a Claude edit
 
 A change from Claude appears in the open tab at once and is saved. Two ways back:
