@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { FROM_APP } from "./api";
 import { openApp, saveStatus } from "./editor";
 import { expect, test, type App } from "./fixtures";
-import { insertWritten as insert, markdownBox, noteDialog, notes, paste, sourceOf, writeNote as write } from "./snippets";
+import { insertWritten as insert, markdownBox, noteDialog, notes, paste, pictureOf, sourceOf, writeNote as write } from "./snippets";
 
 /** Puts a note with exactly this Markdown in the drawing, by way of the Snippets panel, and opens it. */
 async function editKept(page: Page, app: App, source: string) {
@@ -132,6 +132,44 @@ test("editing a note loses none of its table, lists, links, pictures or HTML", a
   // The columns keep their alignment.
   expect(source).toMatch(/\| :-+ \| -+: \| :-+: \|/);
   expect(dialogs).toEqual([]);
+});
+
+/** How far down the card each line of a Note's picture sits. */
+const heights = async (app: App) =>
+  [...(await pictureOf(app, (await notes(app))[0].fileId)).matchAll(/<text><tspan x="[^"]+" y="([^"]+)"[^>]*>([^<]*)</g)];
+
+/** Lists whose items stand apart, each written the way its kind can be. */
+const LOOSE = [
+  "- one\n\n- two",
+  "1. three\n\n2. four",
+  "- [ ] five\n\n- [ ] six",
+  "- seven\n\n- [ ] eight",
+  "Then",
+  "- nine\n\n  - ten",
+].join("\n\n");
+
+test("editing a note keeps its loose lists loose, on the card as where it is written", async ({ page, app }) => {
+  await editKept(page, app, LOOSE);
+  const box = markdownBox(page);
+  /** The space between an item's words and the next item's. */
+  const space = async (above: string, below: string) => {
+    const upper = (await box.getByText(above, { exact: true }).boundingBox())!;
+    const lower = (await box.getByText(below, { exact: true }).boundingBox())!;
+    return Math.round(lower.y - upper.y - upper.height);
+  };
+  const before = (await heights(app)).map(([, y, words]) => [words, y]);
+  // As far apart as blocks are, not as the items of a tight list.
+  expect(await space("one", "two")).toBeGreaterThanOrEqual(8);
+  expect(await space("three", "four")).toBeGreaterThanOrEqual(8);
+
+  await box.getByText("Then").click();
+  await page.keyboard.press("End");
+  await page.keyboard.type("!");
+  await apply(page, app);
+
+  expect(await sourceOf(app)).toBe(LOOSE.replace("Then", "Then!"));
+  const after = (await heights(app)).map(([, y, words]) => [words.replace("Then!", "Then"), y]);
+  expect(after).toEqual(before);
 });
 
 test("Markdown shortcuts and the usual keys format as they are typed", async ({ page, app }) => {

@@ -8,7 +8,7 @@ import { Code } from "@tiptap/extension-code";
 import { CodeBlock } from "@tiptap/extension-code-block";
 import { Document } from "@tiptap/extension-document";
 import { Link } from "@tiptap/extension-link";
-import { ListItem, OrderedList, TaskItem, TaskList } from "@tiptap/extension-list";
+import { BulletList, ListItem, OrderedList, TaskItem, TaskList } from "@tiptap/extension-list";
 import { Paragraph } from "@tiptap/extension-paragraph";
 import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
 import { MarkdownManager } from "@tiptap/markdown";
@@ -104,8 +104,22 @@ const NoteParagraph = Paragraph.extend({
   },
 });
 
-/** A bullet list and a task list side by side are one list in Markdown, and stay tight. */
-const isDashList = (node: JSONContent | undefined) => node?.type === "bulletList" || node?.type === "taskList";
+/**
+ * Whether a list's items stand apart, a blank line between them, which the card
+ * draws with more room than a tight list's.
+ */
+const loose = {
+  default: false,
+  parseHTML: (element: HTMLElement) => element.hasAttribute("data-loose"),
+  renderHTML: (attributes: Record<string, any>) => (attributes.loose ? { "data-loose": "" } : {}),
+};
+
+const renderList = (node: JSONContent, helpers: MarkdownRendererHelpers) =>
+  helpers.renderChildren(node.content ?? [], node.attrs?.loose ? "\n\n" : "\n");
+
+/** A bullet list and a task list side by side are one list in Markdown, and stay tight unless either is loose. */
+const isDashList = (node: JSONContent | undefined) =>
+  (node?.type === "bulletList" || node?.type === "taskList") && !node.attrs?.loose;
 
 const NoteDocument = Document.extend({
   renderMarkdown: (node, helpers) =>
@@ -128,13 +142,15 @@ const interrupts = (node: JSONContent) =>
  * A list item's blocks behind its marker. Tiptap puts each on the next line,
  * which would fold a second paragraph, a definition or a rule into the first.
  */
-function listItem(node: JSONContent, helpers: MarkdownRendererHelpers, marker: string, indent: number) {
+function listItem(node: JSONContent, helpers: MarkdownRendererHelpers, marker: string, indent: number, apart: boolean) {
   let blocks = node.content ?? [];
   // An item that starts with a quote or a table was given an empty paragraph, which would detach it.
   if (blocks.length > 1 && blocks[0].type === "paragraph" && !blocks[0].content?.length) blocks = blocks.slice(1);
   const body = blocks.reduce((markdown, block, index) => {
     const previous = blocks[index - 1];
-    const tight = (previous?.type === "paragraph" && interrupts(block)) || (isDashList(previous) && isDashList(block));
+    // In a loose list a blank line goes here too: an only item has nowhere else to show that it is.
+    const tight =
+      !apart && ((previous?.type === "paragraph" && interrupts(block)) || (isDashList(previous) && isDashList(block)));
     return `${markdown}${index === 0 ? "" : tight ? "\n" : "\n\n"}${helpers.renderChild!(block, index)}`;
   }, "");
   return marker + body.replace(/\n(?=.)/g, `\n${" ".repeat(indent)}`);
@@ -156,7 +172,7 @@ const NoteListItem = ListItem.extend({
   renderMarkdown(node, helpers, context) {
     const start: number = context.meta?.parentAttrs?.start ?? 1;
     const marker = context.parentType === "orderedList" ? `${start + context.index!}. ` : "- ";
-    return listItem(node, helpers, marker, marker.length);
+    return listItem(node, helpers, marker, marker.length, !!context.meta?.parentAttrs?.loose);
   },
 });
 
@@ -167,12 +183,49 @@ const NoteOrderedList = OrderedList.extend({
   parseMarkdown(token, helpers) {
     if (token.type !== "list" || !token.ordered) return [];
     const start: number = token.start || 1;
-    return { type: "orderedList", attrs: { start }, content: helpers.parseChildren(token.items ?? []) };
+    const attrs = { start, loose: !!token.loose };
+    return { type: "orderedList", attrs, content: helpers.parseChildren(token.items ?? []) };
   },
+  addAttributes() {
+    return { ...this.parent?.(), loose };
+  },
+  renderMarkdown: renderList,
+});
+
+const NoteBulletList = BulletList.extend({
+  parseMarkdown(token, helpers) {
+    if (token.type !== "list" || token.ordered) return [];
+    return { type: "bulletList", attrs: { loose: !!token.loose }, content: helpers.parseChildren(token.items ?? []) };
+  },
+  addAttributes() {
+    return { ...this.parent?.(), loose };
+  },
+  renderMarkdown: renderList,
+});
+
+const tasks = TaskList.config.markdownTokenizer!;
+
+const NoteTaskList = TaskList.extend({
+  // Tiptap's own tokenizer stops at a blank line, and so never sees that a list goes on beyond it.
+  markdownTokenizer: {
+    ...tasks,
+    tokenize(source, tokens, lexer) {
+      const list = tasks.tokenize(source, tokens, lexer);
+      if (list && /^[ \t]*\n\s*[-+*][ \t]/.test(source.slice(list.raw!.length))) list.loose = true;
+      return list;
+    },
+  },
+  parseMarkdown: (token, helpers) =>
+    helpers.createNode("taskList", { loose: !!token.loose }, helpers.parseChildren(token.items ?? [])),
+  addAttributes() {
+    return { ...this.parent?.(), loose };
+  },
+  renderMarkdown: renderList,
 });
 
 const NoteTaskItem = TaskItem.extend({
-  renderMarkdown: (node, helpers) => listItem(node, helpers, `- [${node.attrs?.checked ? "x" : " "}] `, 2),
+  renderMarkdown: (node, helpers, context) =>
+    listItem(node, helpers, `- [${node.attrs?.checked ? "x" : " "}] `, 2, !!context.meta?.parentAttrs?.loose),
 });
 
 const NoteTable = Table.extend({
@@ -185,6 +238,7 @@ export const noteExtensions: Extensions = [
   // Markdown has no underline. The rest are replaced below.
   StarterKit.configure({
     underline: false,
+    bulletList: false,
     code: false,
     codeBlock: false,
     document: false,
@@ -197,11 +251,12 @@ export const noteExtensions: Extensions = [
   NoteParagraph,
   NoteCodeBlock,
   NoteListItem,
+  NoteBulletList,
   NoteOrderedList,
   // Inside any other mark, and combined with it: **`code`**.
   Code.extend({ excludes: "", priority: 50 }),
   NoteLink.configure({ openOnClick: false }),
-  TaskList,
+  NoteTaskList,
   NoteTaskItem.configure({ nested: true }),
   // A cell of a Markdown table is one line.
   NoteTable,

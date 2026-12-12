@@ -1360,6 +1360,13 @@ main:has(.excalidraw.theme--dark) .sidebar-show {
   margin-top: 3px;
 }
 
+/* A loose list, its Markdown's items a blank line apart. */
+.note-editor .ProseMirror [data-loose] > li + li,
+.note-editor .ProseMirror [data-loose] > li > * + *,
+.note-editor .ProseMirror [data-loose] > li > div > * + * {
+  margin-top: var(--note-gap);
+}
+
 .note-editor .ProseMirror ul[data-type="taskList"] {
   padding-left: 0;
   list-style: none;
