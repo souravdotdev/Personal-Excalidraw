@@ -64,3 +64,32 @@ test("shape thumbnails and Iconify results get the same tiles, with a readable l
     expect(await licenceContrast(insertButton(page, fetched))).toBeGreaterThanOrEqual(4.5);
   }
 });
+
+test("the tile about to be inserted is marked, by pointer and by keyboard, in both themes", async ({ page, app }) => {
+  await openApp(page, app);
+  await openIcons(page);
+  await searchBox(page).fill("github");
+  const tile = insertButton(page, "github (SVG Logos)");
+  const border = () => tile.evaluate((element) => getComputedStyle(element).borderTopColor);
+
+  for (const look of [LIGHT, DARK]) {
+    if (look === DARK) await switchTheme(page);
+    await expect(tile).toHaveCSS("background-color", look.tile);
+    await searchBox(page).hover();
+    await searchBox(page).focus();
+    const resting = await border();
+
+    await tile.hover();
+    await expect.poll(border).not.toBe(resting);
+
+    await searchBox(page).hover();
+    await expect.poll(border).toBe(resting);
+    // Away and back with Tab, so that it counts as keyboard focus.
+    await tile.focus();
+    await page.keyboard.press("Shift+Tab");
+    await expect.poll(border).toBe(resting);
+    await page.keyboard.press("Tab");
+    await expect(tile).toBeFocused();
+    await expect.poll(border).not.toBe(resting);
+  }
+});
