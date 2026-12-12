@@ -1135,45 +1135,69 @@ main:has(.excalidraw.theme--dark) .sidebar-show {
   outline-offset: 1px;
 }
 
-.snippet-dialog .snippet-source {
-  display: block;
-  width: 100%;
-  height: 200px;
-  padding: 10px 12px;
-  font-family: ui-monospace, "SF Mono", Menlo, monospace;
-  font-size: 12.5px;
-  line-height: 1.5;
-  tab-size: 4;
-  resize: vertical;
-  scrollbar-color: #ffffff26 transparent;
-  scrollbar-width: thin;
-}
-
-.snippet-preview {
-  display: grid;
-  place-items: center;
-  height: 220px;
-  margin-top: 10px;
+/* Code is written on its card: JetBrains Mono, as on the Note cards, at the picture's size and spacing,
+   in the highlighter's colours for the theme. Long code scrolls, both ways. */
+.code-editor {
+  box-sizing: border-box;
+  position: relative;
+  height: min(440px, calc(100vh - 300px));
+  min-height: 200px;
   overflow: auto;
   border: 1px solid var(--sb-border);
-  border-radius: 8px;
-  /* A faint checkerboard, so both card themes stand out. */
-  background: repeating-conic-gradient(#ffffff08 0 25%, transparent 0 50%) 0 0 / 16px 16px, var(--sb-input);
-  color: var(--sb-muted);
-  scrollbar-color: #ffffff26 transparent;
-  scrollbar-width: thin;
+  border-radius: 10px;
+  color-scheme: light;
+  /* Until the highlighter has loaded, the browser's own colours for the theme. */
+  background: var(--code-card, Canvas);
+  color: var(--code-text, CanvasText);
+  cursor: text;
 }
 
-.snippet-preview img {
-  max-width: calc(100% - 24px);
-  max-height: calc(100% - 24px);
-  border-radius: 6px;
-  box-shadow: 0 4px 16px #0006;
-  transition: opacity 150ms ease;
+.code-editor[data-theme="dark"] {
+  color-scheme: dark;
 }
 
-.snippet-preview[data-stale="true"] img {
-  opacity: 0.6;
+.code-editor:focus-within {
+  box-shadow: 0 0 0 3px #a8a5ff33;
+}
+
+/* The wrapper Tiptap mounts into, and the code itself, both as tall as the card
+   and as wide as the longest line. */
+.code-editor > div,
+.code-editor .ProseMirror,
+.code-editor .ProseMirror pre {
+  min-height: 100%;
+}
+
+.code-editor .ProseMirror {
+  outline: none;
+}
+
+.code-editor .ProseMirror pre {
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 100%;
+  margin: 0;
+  padding: 16px 22px;
+  font: 14px / 21px "Note Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  font-variant-ligatures: none;
+  tab-size: 4;
+  white-space: pre;
+  overflow-wrap: normal;
+  word-wrap: normal;
+}
+
+.code-editor .ProseMirror code {
+  font: inherit;
+}
+
+.code-editor[data-empty="true"]::before {
+  content: "Paste or type code";
+  position: absolute;
+  top: 16px;
+  left: 22px;
+  opacity: 0.5;
+  font: 14px / 21px ui-monospace, "SF Mono", Menlo, monospace;
+  pointer-events: none;
 }
 
 /* The Note's formatting buttons, in the dialog's dark look. */

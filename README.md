@@ -148,10 +148,11 @@ are.
 
 **Code snippet**, in the editor's menu (top left), adds highlighted code to the
 drawing as a clean card. Pick the language from the list (27 of them, from Bash
-to YAML, or plain text) and a dark (the default) or light style; the preview
-follows what you type. Indentation and spacing are kept exactly (a tab is four
-columns), lines longer than 120 characters wrap, and a snippet holds up to 1,000
-lines. The card is a picture with its font (JetBrains Mono) inside it, so it looks
+to YAML, or plain text) and a dark (the default) or light style. You write the
+code highlighted as you type, in the card's colours; what you type or paste is
+exactly the code, Tab indents, and long lines scroll. Indentation and spacing are
+kept (a tab is four columns), lines longer than 120 characters wrap on the card,
+and a snippet holds up to 1,000 lines. The card is a picture with its font (JetBrains Mono) inside it, so it looks
 the same on every machine and in exports, and you move, resize, copy, delete and
 undo it like any picture. Its code is kept in the drawing.
 
@@ -198,8 +199,8 @@ viewer's machine has, so they can look different elsewhere. Their licences are i
 
 **Snippets**, next to **Icons** at the top right, keeps the code snippets and
 notes you reuse. Write a new one there (**New code snippet**, **New note**), or
-select one in a drawing and press **Save to Snippets** above it. Each shows a
-preview and its name; the search box finds them by name and by what they say.
+select one in a drawing and press **Save to Snippets** above it. Each shows its
+picture and its name; the search box finds them by name and by what they say.
 One click inserts a copy into the drawing. The **…** menu edits, renames or
 deletes one (deleting asks first). Editing a saved snippet never changes the
 copies already in drawings.

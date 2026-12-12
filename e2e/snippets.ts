@@ -28,7 +28,10 @@ export const linesOf = (svg: string) =>
 
 export const snippetDialog = (page: Page) => page.getByRole("dialog", { name: /code snippet/i });
 export const editButton = (page: Page) => page.getByRole("button", { name: "Edit snippet" });
-export const codeBox =(page: Page) => snippetDialog(page).getByRole("textbox", { name: "Code" });
+export const codeBox = (page: Page) => snippetDialog(page).getByRole("textbox", { name: "Code" });
+
+/** Checks the code in the editor, to the last space. */
+export const expectCode = (page: Page, code: string) => expect(codeBox(page)).toHaveJSProperty("textContent", code);
 
 /** Opens the dialog for a new code snippet from the editor's menu. */
 export async function newSnippet(page: Page) {
@@ -43,7 +46,7 @@ export async function insertSnippet(
   { source, language, theme }: { source: string; language?: string; theme?: "Dark" | "Light" },
 ) {
   await newSnippet(page);
-  await codeBox(page).fill(source);
+  await paste(codeBox(page), source);
   if (language) await snippetDialog(page).getByRole("combobox", { name: "Language" }).selectOption({ label: language });
   if (theme) await snippetDialog(page).getByRole("radio", { name: theme }).check();
   await snippetDialog(page).getByRole("button", { name: "Insert" }).click();
