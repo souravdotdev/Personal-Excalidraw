@@ -181,7 +181,9 @@ export interface EditResult {
  * named in `start` and `end`.
  */
 export interface ElementSpec {
-  type: "rectangle" | "ellipse" | "diamond" | "text" | "arrow" | "line";
+  type: "rectangle" | "ellipse" | "diamond" | "text" | "arrow" | "line" | "icon";
+  /** For an `icon`: its id from the icon search, e.g. "logos:kubernetes". */
+  icon?: string;
   /** Lets arrows refer to this element. Made up if left out. */
   id?: string;
   x?: number;

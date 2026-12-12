@@ -163,7 +163,7 @@ app.get("/api/icons/search", async (c) =>
 
 // Claude Code connects here. Each request gets its own MCP server, so there
 // are no sessions to keep track of.
-const context = () => ({ store, bridge });
+const context = () => ({ store, bridge, icons });
 const mcp = createMcpHandler(() => createMcpServer((name, args) => runTool(name, args, context())));
 app.all("/mcp", (c) => mcp.fetch(c.req.raw));
 

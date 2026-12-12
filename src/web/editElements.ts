@@ -4,8 +4,10 @@
 // undo step. See the spike notes for why each workaround is here.
 import { convertToExcalidrawElements, newElementWith } from "@excalidraw/excalidraw";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
-import type { DrawingEdit, EditResult, ElementChange } from "../shared/protocol";
-import { edgePoint, GAP, toElementsAmong } from "./claudeRequests";
+import type { BinaryFileData } from "@excalidraw/excalidraw/types";
+import type { DrawingEdit, EditResult, ElementChange, ElementSpec } from "../shared/protocol";
+import { edgePoint, GAP, isLabel, LABEL_OF, toElementsAmong } from "./claudeRequests";
+import type { IconAsset } from "./iconAssets";
 
 type El = ExcalidrawElement & Record<string, any>;
 
@@ -154,7 +156,11 @@ function check(byId: Map<string, El>, { update = [], remove = [] }: DrawingEdit)
  * the drawing, deleted ones too. Throws if the edit can't be made, in which
  * case nothing is to be applied. Fonts must be loaded first.
  */
-export function planEdit(scene: readonly ExcalidrawElement[], edit: DrawingEdit): { elements: El[] } & Omit<EditResult, "path"> {
+export function planEdit(
+  scene: readonly ExcalidrawElement[],
+  edit: DrawingEdit,
+  assets?: ReadonlyMap<ElementSpec, IconAsset>,
+): { elements: El[]; files: BinaryFileData[] } & Omit<EditResult, "path"> {
   const { add = [], update = [], remove = [] } = edit;
   const byId = new Map((scene as readonly El[]).map((element) => [element.id, element]));
   check(byId, edit);
@@ -164,6 +170,8 @@ export function planEdit(scene: readonly ExcalidrawElement[], edit: DrawingEdit)
   for (const id of remove) {
     const text = boundTextOf(byId.get(id)!, byId);
     if (text) removing.add(text.id);
+    // The words under an icon.
+    for (const [other, element] of byId) if (element.customData?.[LABEL_OF] === id) removing.add(other);
   }
   for (const [id, element] of byId) {
     if (removing.has(id)) {
@@ -186,13 +194,14 @@ export function planEdit(scene: readonly ExcalidrawElement[], edit: DrawingEdit)
 
   // Add, last, so that new arrows meet the shapes where they now are.
   const live = [...byId.values()].filter((element) => !element.isDeleted);
-  const { created, attached } = toElementsAmong(add, live);
+  const { created, attached, files } = toElementsAmong(add, live, assets);
   for (const [id, boundElements] of attached) byId.set(id, changed(byId.get(id)!, { boundElements }));
   for (const element of created as El[]) byId.set(element.id, element);
 
   return {
     elements: [...byId.values()],
-    added: created.filter((element) => !(element as El).containerId).map((element) => element.id),
+    files,
+    added: created.filter((element) => !isLabel(element)).map((element) => element.id),
     updated: [...new Set(update.map(({ id }) => id))],
     removed: [...new Set(remove)],
   };
@@ -204,6 +213,15 @@ function applyChange(byId: Map<string, El>, change: ElementChange, moved: Set<st
   const patch: Record<string, unknown> = {};
   for (const key of PLAIN) if (change[key] !== undefined) patch[key] = change[key];
   byId.set(id, changed(before, patch));
+
+  // The words under an icon go where it goes.
+  const dx = ((patch.x as number | undefined) ?? before.x) - before.x;
+  const dy = ((patch.y as number | undefined) ?? before.y) - before.y;
+  if (dx || dy) {
+    for (const [other, element] of byId) {
+      if (element.customData?.[LABEL_OF] === id) byId.set(other, changed(element, { x: element.x + dx, y: element.y + dy }));
+    }
+  }
 
   const boundLabel = boundTextOf(byId.get(id)!, byId);
   if (before.type === "text") {

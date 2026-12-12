@@ -4,6 +4,7 @@ import { McpServer, type CallToolResult, type ToolAnnotations } from "@modelcont
 import { z } from "zod";
 import type { ElementChange, ElementSpec, TreeNode } from "../shared/protocol";
 import type { Bridge } from "./bridge";
+import type { Icons } from "./icons";
 import { StoreError, type Store } from "./store";
 import { summarise } from "./summary";
 
@@ -12,6 +13,8 @@ export interface ToolContext {
   store: Store;
   /** The way to the open tab, which does the drawing. */
   bridge: Bridge;
+  /** The icons Claude can search and place. */
+  icons: Icons;
 }
 
 /** How long the tab gets to answer before Claude is told it didn't. */
@@ -40,7 +43,8 @@ const flatten = (nodes: TreeNode[]): TreeNode[] =>
   nodes.flatMap((node) => [node, ...(node.type === "folder" ? flatten(node.children) : [])]);
 
 const Element: z.ZodType<ElementSpec> = z.strictObject({
-  type: z.enum(["rectangle", "ellipse", "diamond", "text", "arrow", "line"]),
+  type: z.enum(["rectangle", "ellipse", "diamond", "text", "arrow", "line", "icon"]),
+  icon: z.string().optional().describe('For type "icon": the icon\'s id from search_icons, such as "logos:kubernetes"'),
   id: z.string().optional().describe("Lets arrows refer to this element. Made up if left out."),
   x: z.number().optional(),
   y: z.number().optional(),
@@ -60,6 +64,17 @@ const Element: z.ZodType<ElementSpec> = z.strictObject({
   opacity: z.number().min(0).max(100).optional(),
   fontSize: z.number().optional(),
 });
+
+/** Fails, naming the first icon that doesn't exist, before anything is changed. */
+async function checkIcons(elements: ElementSpec[] | undefined, { icons }: ToolContext) {
+  for (const { type, icon } of elements ?? []) {
+    if (type === "icon" && !icon) throw new Error('An element of type "icon" needs `icon`, an id from search_icons.');
+    if (type !== "icon" && icon !== undefined) throw new Error('Only an element of type "icon" has `icon`.');
+    if (icon !== undefined && !(await icons.keep(icon))) {
+      throw new Error(`There is no icon called "${icon}". Nothing was changed. Use search_icons to find an id.`);
+    }
+  }
+}
 
 const Change: z.ZodType<ElementChange> = z.strictObject({
   id: z.string().describe("The element to change, as read_drawing gives it"),
@@ -115,21 +130,47 @@ const TOOLS: Record<string, Tool> = {
     },
   }),
 
+  search_icons: tool({
+    description:
+      "Search the icons and shapes the app offers, the same search as the app's Icons panel: logos of " +
+      "technologies (SVG Logos, Devicon, Simple Icons, Google Cloud, AWS and Azure when installed), " +
+      "hand-drawn system design and wireframe shapes, and, if nothing built in matches, Iconify. " +
+      "Best match first. Each result has an `id` such as \"logos:kubernetes\"; place it with an " +
+      "element `{ type: \"icon\", icon: <id>, x, y, width?, height?, label? }` in create_drawing or " +
+      "edit_drawing. `kind` \"image\" is a picture that arrows can attach to; \"elements\" is a " +
+      "set of editable shapes, placed at its natural size, that arrows can't attach to. Try the " +
+      "product's own name (\"postgres\", \"s3\"). Leave `query` out to list a category. " +
+      "Categories: tech, gcp, aws, azure, system-design, wireframe.",
+    input: z.object({
+      query: z.string().default("").describe('What to look for, such as "kubernetes" or "load balancer"'),
+      category: z.string().optional().describe("Only icons in this category"),
+      limit: z.number().int().min(1).max(60).default(20).describe("How many results to return"),
+      offset: z.number().int().min(0).default(0).describe("Skip this many results, to see more"),
+    }),
+    annotations: { readOnlyHint: true, openWorldHint: true },
+    async run({ query, category, limit, offset }, { icons }) {
+      return json(await icons.search({ query, category: category ?? "", offset, limit }));
+    },
+  }),
+
   create_drawing: tool({
     description:
       "Make a new drawing and show it in the user's open tab. The app has to be open in a browser. " +
       "Fails, changing nothing, if there is already a drawing at that path or the user is in the " +
       "middle of drawing or typing (then try again in a moment). Missing folders are created. " +
       "Coordinates are pixels, y increasing downwards. Give shapes an `id` and name them in an " +
-      "arrow's `start` and `end` to connect them; the arrow is placed for you. Take a " +
-      "screenshot afterwards to check how it looks.",
+      "arrow's `start` and `end` to connect them; the arrow is placed for you. Logos and " +
+      "other icons are placed as `{ type: \"icon\", icon: <id from search_icons>, x, y, width?, height?, " +
+      "label? }`, and arrows can connect to them like to any shape. Take a screenshot afterwards to " +
+      "check how it looks.",
     input: z.object({
       path: z.string().describe('Where to put it, ending in .excalidraw, for example "Work/Auth flow.excalidraw"'),
       elements: z.array(Element).max(1000).describe("What to draw"),
     }),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-    async run({ path, elements }, { bridge }) {
-      return json(await bridge.request("create_drawing", { path, elements }, TAB_MS));
+    async run({ path, elements }, context) {
+      await checkIcons(elements, context);
+      return json(await context.bridge.request("create_drawing", { path, elements }, TAB_MS));
     },
   }),
 
@@ -142,7 +183,7 @@ const TOOLS: Record<string, Tool> = {
       "id doesn't exist, or the user is in the middle of drawing or typing (then try again in a " +
       "moment), nothing is changed. Elements in `add` are described as for create_drawing, and an " +
       "arrow's `start` and `end` may name elements already in the drawing; the arrow is placed for " +
-      "you. `update` changes only the properties given; moving a shape moves its label and keeps " +
+      "you; icons are added the same way (`type: \"icon\"`, see search_icons). `update` changes only the properties given; moving a shape moves its label and keeps " +
       "arrows attached. Removing a shape unhooks its arrows but leaves them. Use read_drawing first " +
       "to get ids, and take a screenshot afterwards to check how it looks.",
     input: z.object({
@@ -152,10 +193,12 @@ const TOOLS: Record<string, Tool> = {
       remove: z.array(z.string()).max(1000).optional().describe("Ids of elements to delete"),
     }),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-    async run({ path, add, update, remove }, { bridge, store }) {
+    async run({ path, add, update, remove }, context) {
+      const { bridge, store } = context;
       if (!add?.length && !update?.length && !remove?.length) {
         throw new Error("There is nothing to do: give at least one of `add`, `update` and `remove`.");
       }
+      await checkIcons(add, context);
       const result = await bridge.request("edit_drawing", { path, add, update, remove }, TAB_MS);
       await store.noteClaudeEdit(path);
       return json(result);
