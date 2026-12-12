@@ -1,6 +1,15 @@
 // The buttons above a Note, for formatting it without knowing Markdown.
+import { Selection, type Transaction } from "@tiptap/pm/state";
 import type { ChainedCommands, Editor } from "@tiptap/react";
 import type { ReactNode } from "react";
+import {
+  BulletListGlyph,
+  CodeBlockGlyph,
+  DividerGlyph,
+  NumberedListGlyph,
+  QuoteGlyph,
+  TaskListGlyph,
+} from "./glyphs";
 
 interface Tool {
   name: string;
@@ -15,6 +24,11 @@ const heading = (level: 1 | 2 | 3): Tool => ({
   run: (chain) => chain.toggleHeading({ level }),
 });
 
+const collapse = (tr: Transaction) => {
+  tr.setSelection(Selection.near(tr.selection.$to, -1));
+  return true;
+};
+
 const GROUPS: Tool[][] = [
   [heading(1), heading(2), heading(3)],
   [
@@ -22,6 +36,21 @@ const GROUPS: Tool[][] = [
     { name: "Italic", face: <i>I</i>, run: (chain) => chain.toggleItalic() },
     { name: "Strikethrough", face: <s>S</s>, run: (chain) => chain.toggleStrike() },
     { name: "Inline code", face: "</>", run: (chain) => chain.toggleCode() },
+  ],
+  [
+    { name: "Bulleted list", face: <BulletListGlyph />, run: (chain) => chain.toggleBulletList() },
+    { name: "Numbered list", face: <NumberedListGlyph />, run: (chain) => chain.toggleOrderedList() },
+    { name: "Task list", face: <TaskListGlyph />, run: (chain) => chain.toggleTaskList() },
+  ],
+  [
+    { name: "Quote", face: <QuoteGlyph />, run: (chain) => chain.toggleBlockquote() },
+    { name: "Code block", face: <CodeBlockGlyph />, run: (chain) => chain.toggleCodeBlock() },
+    // Beside what is selected, not over it.
+    {
+      name: "Divider",
+      face: <DividerGlyph />,
+      run: (chain) => chain.command(({ tr }) => collapse(tr)).setHorizontalRule(),
+    },
   ],
 ];
 

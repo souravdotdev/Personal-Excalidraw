@@ -1,4 +1,4 @@
-// Small line glyphs for the sidebar. (Not "icons": in this app an Icon is a logo
+// Small line glyphs for the sidebar and the Note toolbar. (Not "icons": in this app an Icon is a logo
 // or symbol the user inserts into a drawing.)
 import type { ReactNode } from "react";
 
@@ -102,5 +102,42 @@ export const UpGlyph = () => (
 export const UpDownGlyph = () => (
   <Glyph size={12}>
     <path d="m4.5 6.5 3.5-3.5 3.5 3.5M4.5 9.5 8 13l3.5-3.5" />
+  </Glyph>
+);
+
+export const BulletListGlyph = () => (
+  <Glyph>
+    <path d="M6.5 4h7M6.5 8h7M6.5 12h7M3 4h.01M3 8h.01M3 12h.01" />
+  </Glyph>
+);
+
+export const NumberedListGlyph = () => (
+  <Glyph>
+    <path d="M7 4h6.5M7 8h6.5M7 12h6.5M2.5 3.3 3.5 2.8v3M2.4 10.3c.2-1 2-1 2 0 0 .6-.8 1.2-2 2.5h2.1" />
+  </Glyph>
+);
+
+export const TaskListGlyph = () => (
+  <Glyph>
+    <path d="m2.5 4 1 1 2-2.2M2.5 11.5h3v-3h-3zM8 4h5.5M8 10h5.5" />
+  </Glyph>
+);
+
+export const QuoteGlyph = () => (
+  <Glyph>
+    <path d="M3 3v10M6.5 5h7M6.5 8h7M6.5 11h4.5" />
+  </Glyph>
+);
+
+export const CodeBlockGlyph = () => (
+  <Glyph>
+    <rect x="1.5" y="2.5" width="13" height="11" rx="2" />
+    <path d="M6 6 4.5 8 6 10M10 6l1.5 2-1.5 2" />
+  </Glyph>
+);
+
+export const DividerGlyph = () => (
+  <Glyph>
+    <path d="M2 8h12M5 3.5h6M5 12.5h6" />
   </Glyph>
 );
