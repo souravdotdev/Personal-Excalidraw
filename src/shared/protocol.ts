@@ -37,6 +37,11 @@
  * GET  /api/history/status  HistoryStatus: whether the history is working
  *      These three need the X-Excalidraw-App header. If the history can't be used they
  *      answer 503 with a message fit to show; saving goes on regardless.
+ * GET  /api/export?path=…    { existing: string[] }: the names of the drawing's exports already on disk
+ * POST /api/export?path=…    ExportRequest: write exports beside the drawing: { written: ExportedFile[] }
+ *      The two above need the X-Excalidraw-App header.
+ * POST /api/snippets/code    RenderCodeRequest: a code snippet's picture, as SVG.
+ *      Needs the X-Excalidraw-App header.
  * WS   /ws                     the tab bridge: ServerMessage and TabMessage, as JSON
  *
  * Paths are relative to the drawings folder and use "/".
@@ -64,6 +69,22 @@ export interface WriteResult {
 }
 
 export const DRAWING_EXTENSION = ".excalidraw";
+
+/** The kinds of file a drawing can be exported to. "Plan.excalidraw" gives "Plan.excalidraw.svg". */
+export const EXPORT_FORMATS = ["svg", "png"] as const;
+export type ExportFormat = (typeof EXPORT_FORMATS)[number];
+
+/** Body of POST /api/export. Files of the same name are only replaced if `replace` is true. */
+export interface ExportRequest {
+  replace: boolean;
+  files: { format: ExportFormat; base64: string }[];
+}
+
+/** One file an export wrote, by its name and its size in bytes. */
+export interface ExportedFile {
+  name: string;
+  size: number;
+}
 
 /** Body of POST /api/move. `to` is the full new path, not the folder to put it in. */
 export interface MoveRequest {

@@ -4,8 +4,16 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { Hono, type Context, type MiddlewareHandler } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
-import { APP_HEADER, type ErrorCode, type MoveRequest } from "../shared/protocol";
+import {
+  APP_HEADER,
+  EXPORT_FORMATS,
+  type ErrorCode,
+  type ExportFormat,
+  type ExportRequest,
+  type MoveRequest,
+} from "../shared/protocol";
 import { createBridge } from "./bridge";
+import { parseCodeSource, renderCode, warmUp } from "./code-snippet";
 import { createIconify, IconifyUnreachable } from "./iconify";
 import { createIcons } from "./icons";
 import { guardUpgrades, securityGuard } from "./security";
@@ -149,6 +157,7 @@ const appOnly: MiddlewareHandler = async (c, next) => {
 app.use("/api/browse/*", appOnly);
 app.use("/api/browse", appOnly);
 app.use("/api/drawings-folder", appOnly);
+app.use("/api/snippets/*", appOnly);
 app.use("/api/duplicate", appOnly);
 
 app.post("/api/duplicate", async (c) => c.json(await store.duplicate(pathOf(c)), 201));
@@ -175,6 +184,27 @@ app.post("/api/browse/folder", async (c) => {
 });
 
 app.get("/api/drawings-folder", (c) => c.json(folders.describe()));
+
+app.use("/api/export", appOnly);
+
+app.get("/api/export", async (c) => c.json({ existing: await store.exportsOf(pathOf(c), EXPORT_FORMATS) }));
+
+const isFormat = (value: unknown): value is ExportFormat => EXPORT_FORMATS.includes(value as ExportFormat);
+
+app.post("/api/export", async (c) => {
+  const body = await c.req.json<Partial<ExportRequest> | null>().catch(() => null);
+  const files = Array.isArray(body?.files) ? body.files : [];
+  const formats = files.map((file) => file?.format);
+  const valid =
+    files.length > 0 &&
+    files.every((file) => isFormat(file?.format) && typeof file.base64 === "string") &&
+    new Set(formats).size === formats.length;
+  if (!valid) {
+    return c.json({ error: "invalid-content", message: "An export needs one or more files, each in a different format" }, 400);
+  }
+  const decoded = files.map(({ format, base64 }) => ({ format, bytes: Buffer.from(base64, "base64") }));
+  return c.json({ written: await store.writeExports(pathOf(c), decoded, body?.replace === true) });
+});
 
 app.put("/api/drawings-folder", async (c) => {
   const body = await c.req.json<{ path?: unknown } | null>().catch(() => null);
@@ -223,6 +253,18 @@ app.get("/api/icons/search", async (c) =>
   ),
 );
 
+// Draws a code snippet's picture. The app's own page asks, and puts it in the drawing.
+app.post("/api/snippets/code", async (c) => {
+  const { svg } = await renderCode(parseCodeSource(await c.req.json().catch(() => null)));
+  return c.body(svg, 200, {
+    "Content-Type": "image/svg+xml; charset=utf-8",
+    "Cache-Control": "no-store",
+    // An SVG opened as a page of its own must not be able to run anything.
+    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; font-src data:; sandbox",
+    "X-Content-Type-Options": "nosniff",
+  });
+});
+
 // Claude Code connects here. Each request gets its own MCP server, so there
 // are no sessions to keep track of.
 const context = () => ({ store, bridge, icons });
@@ -238,6 +280,7 @@ app.post("/api/tool/:name", async (c) => {
 app.use("/*", serveStatic({ root: "./dist/web" }));
 
 const server = serve({ fetch: app.fetch, port }, () => console.log(`Listening on port ${port}`));
+warmUp();
 guardUpgrades(server as Server);
 const bridge = createBridge(server as Server);
 

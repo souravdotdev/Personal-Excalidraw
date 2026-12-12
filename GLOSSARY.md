@@ -27,6 +27,9 @@ _Avoid_: Snapshot, revision, backup
 **History**:
 All kept **Versions** of the **Drawings** in one **Drawings folder**.
 
+**Export**:
+An SVG or PNG file of a **Drawing**, written beside it ("Name.excalidraw.svg") only when the user asks. The app never changes it afterwards.
+
 **Icon**:
 A ready-made logo or symbol the user inserts into a **Drawing**.
 
