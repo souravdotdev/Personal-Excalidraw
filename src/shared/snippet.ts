@@ -56,6 +56,22 @@ export interface CodeSnippet extends CodeSource {
   height: number;
 }
 
+/** What a Note is drawn from: Markdown. */
+export interface NoteSource {
+  source: string;
+  theme: SnippetTheme;
+}
+
+/** Kept in the image element's `customData.snippet`. */
+export interface NoteSnippet extends NoteSource {
+  kind: "note";
+  version: 1;
+  width: number;
+  height: number;
+}
+
+export type Snippet = CodeSnippet | NoteSnippet;
+
 /** Limits that keep one snippet from swamping a drawing. */
 export const MAX_LINES = 1000;
 export const MAX_CHARACTERS = 100_000;
@@ -66,6 +82,8 @@ export type RenderCodeRequest = CodeSource;
 /** The snippet an element shows, if it is one. */
 export function snippetOf(element: { type: string; customData?: Record<string, unknown> } | undefined) {
   const snippet = element?.type === "image" ? element.customData?.snippet : undefined;
-  const kept = snippet as Partial<CodeSnippet> | undefined;
-  return kept?.kind === "code" && typeof kept.source === "string" ? (kept as CodeSnippet) : undefined;
+  const kept = snippet as Partial<Snippet> | undefined;
+  return (kept?.kind === "code" || kept?.kind === "note") && typeof kept.source === "string"
+    ? (kept as Snippet)
+    : undefined;
 }

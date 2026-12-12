@@ -956,6 +956,11 @@ body {
   color: var(--sb-text);
 }
 
+.snippet-hint {
+  color: var(--sb-muted);
+  font-size: 12px;
+}
+
 /* Two segments, the chosen one raised. */
 .snippet-theme {
   display: flex;

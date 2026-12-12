@@ -1,12 +1,22 @@
-// Writing or changing a code snippet, with a preview of its picture.
+// Writing or changing a Snippet (code or a Note), with a preview of its picture.
 import { useEffect, useRef, useState, type KeyboardEvent, type SyntheticEvent } from "react";
-import { LANGUAGES, type CodeSource, type Language, type SnippetTheme } from "../shared/snippet";
-import { drawCode, type SnippetPicture } from "./snippets";
+import { LANGUAGES, type CodeSource, type Language, type Snippet, type SnippetTheme } from "../shared/snippet";
+import { drawCode, drawNote, type SnippetPicture } from "./snippets";
 
 /** How long typing has to pause before the preview is drawn again. */
 const PREVIEW_DELAY = 250;
 
-const NEW_SNIPPET: CodeSource = { source: "", language: "typescript", theme: "dark" };
+/** What the dialog edits. A note has no language, and ignores it. */
+type Draft = CodeSource;
+
+const NEW: Record<Snippet["kind"], Draft> = {
+  code: { source: "", language: "typescript", theme: "dark" },
+  // A note reads like paper by default.
+  note: { source: "", language: "markdown", theme: "light" },
+};
+
+const draw = (kind: Snippet["kind"], { source, language, theme }: Draft, signal?: AbortSignal) =>
+  kind === "note" ? drawNote({ source, theme }) : drawCode({ source, language, theme }, signal);
 
 const sameCode = (a: CodeSource, b: CodeSource) =>
   a.source === b.source && a.language === b.language && a.theme === b.theme;
@@ -15,18 +25,19 @@ const sameCode = (a: CodeSource, b: CodeSource) =>
 const keepInside = (event: SyntheticEvent) => event.stopPropagation();
 
 interface Props {
+  kind: Snippet["kind"];
   /** The snippet being changed; a new one if not given. */
-  initial?: CodeSource;
+  initial?: Snippet;
   /** Puts the picture in the drawing. The dialog closes once it resolves. */
   onApply: (picture: SnippetPicture) => void | Promise<void>;
   onClose: () => void;
 }
 
-export function SnippetDialog({ initial, onApply, onClose }: Props) {
+export function SnippetDialog({ kind, initial, onApply, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [code, setCode] = useState<CodeSource>(initial ?? NEW_SNIPPET);
+  const [code, setCode] = useState<Draft>(() => ({ ...NEW[kind], ...initial }));
   /** The picture of `code` as it was when last drawn. */
-  const [preview, setPreview] = useState<{ code: CodeSource; picture: SnippetPicture }>();
+  const [preview, setPreview] = useState<{ code: Draft; picture: SnippetPicture }>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const editing = initial !== undefined;
@@ -43,8 +54,9 @@ export function SnippetDialog({ initial, onApply, onClose }: Props) {
     }
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      drawCode(code, controller.signal).then(
+      draw(kind, code, controller.signal).then(
         (picture) => {
+          if (controller.signal.aborted) return;
           setPreview({ code, picture });
           setError(undefined);
         },
@@ -57,15 +69,15 @@ export function SnippetDialog({ initial, onApply, onClose }: Props) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [code]);
+  }, [kind, code]);
 
-  const update = (change: Partial<CodeSource>) => setCode((current) => ({ ...current, ...change }));
+  const update = (change: Partial<Draft>) => setCode((current) => ({ ...current, ...change }));
 
   async function apply() {
     setBusy(true);
     setError(undefined);
     try {
-      const picture = preview && sameCode(preview.code, code) ? preview.picture : await drawCode(code);
+      const picture = preview && sameCode(preview.code, code) ? preview.picture : await draw(kind, code);
       await onApply(picture);
       dialog.current!.close();
     } catch (failure) {
@@ -100,10 +112,11 @@ export function SnippetDialog({ initial, onApply, onClose }: Props) {
       onWheel={keepInside}
     >
       <header>
-        <h2 id="snippet-title">{editing ? "Edit code snippet" : "New code snippet"}</h2>
+        <h2 id="snippet-title">{`${editing ? "Edit" : "New"} ${kind === "note" ? "note" : "code snippet"}`}</h2>
         <button onClick={() => dialog.current!.close()}>Cancel</button>
       </header>
       <div className="snippet-fields">
+        {kind === "code" ? (
         <label className="snippet-language">
           <span>Language</span>
           <select value={code.language} onChange={(e) => update({ language: e.target.value as Language })}>
@@ -114,6 +127,9 @@ export function SnippetDialog({ initial, onApply, onClose }: Props) {
             ))}
           </select>
         </label>
+        ) : (
+          <span className="snippet-hint">Markdown: headings, lists, tables, **bold**, *italic*, `code`</span>
+        )}
         <div className="snippet-theme" role="radiogroup" aria-label="Theme">
           {(["dark", "light"] as SnippetTheme[]).map((theme) => (
             <label key={theme}>
@@ -131,13 +147,13 @@ export function SnippetDialog({ initial, onApply, onClose }: Props) {
       </div>
       <textarea
         className="snippet-source"
-        aria-label="Code"
+        aria-label={kind === "note" ? "Markdown" : "Code"}
         autoFocus
         spellCheck={false}
         autoCapitalize="off"
         autoCorrect="off"
-        wrap="off"
-        placeholder="Paste or type code"
+        wrap={kind === "note" ? "soft" : "off"}
+        placeholder={kind === "note" ? "# A heading\n\nWrite a short note in Markdown" : "Paste or type code"}
         value={code.source}
         onChange={(e) => update({ source: e.target.value })}
         onKeyDown={indent}

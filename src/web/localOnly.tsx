@@ -21,16 +21,27 @@ const CodeGlyph = (
   </svg>
 );
 
+/** A card with lines of text and a heading, for the menu item that adds a note. */
+const NoteGlyph = (
+  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="3.5" y="2.5" width="13" height="15" rx="2.5" />
+    <path d="M6.5 6.5h5M6.5 10h7M6.5 13h4" />
+  </svg>
+);
+
 /**
  * The editor's default menu, without its social links. `onExportToFolder`, when
- * given, adds "Export to folder"; `onNewSnippet`, when given, adds "Code snippet".
+ * given, adds "Export to folder"; `onNewSnippet` and `onNewNote`, when given,
+ * add "Code snippet" and "Note".
  */
 export function LocalMainMenu({
   onExportToFolder,
   onNewSnippet,
+  onNewNote,
 }: {
   onExportToFolder?: () => void;
   onNewSnippet?: () => void;
+  onNewNote?: () => void;
 }) {
   return (
     <MainMenu>
@@ -39,6 +50,11 @@ export function LocalMainMenu({
           <MainMenu.Item icon={CodeGlyph} onSelect={onNewSnippet}>
             Code snippet
           </MainMenu.Item>
+          {onNewNote && (
+            <MainMenu.Item icon={NoteGlyph} onSelect={onNewNote}>
+              Note
+            </MainMenu.Item>
+          )}
           <MainMenu.Separator />
         </>
       )}

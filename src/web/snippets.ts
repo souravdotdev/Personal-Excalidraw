@@ -2,21 +2,28 @@
 import { CaptureUpdateAction, convertToExcalidrawElements, newElementWith } from "@excalidraw/excalidraw";
 import type { ExcalidrawImageElement } from "@excalidraw/excalidraw/element/types";
 import type { BinaryFileData, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
-import { snippetOf, type CodeSnippet, type CodeSource } from "../shared/snippet";
+import { snippetOf, type CodeSource, type NoteSource, type Snippet } from "../shared/snippet";
 import { renderCode } from "./api";
+import { renderNote } from "./note";
 import { svgPicture } from "./picture";
 import { freeSpot } from "./placement";
 
 /** A drawn snippet, ready to go into the drawing. */
 export interface SnippetPicture {
   file: BinaryFileData;
-  snippet: CodeSnippet;
+  snippet: Snippet;
 }
 
 /** Has the server draw the code, and gets the picture ready. */
 export async function drawCode(code: CodeSource, signal?: AbortSignal): Promise<SnippetPicture> {
   const { file, width, height } = await svgPicture(await renderCode(code, signal));
   return { file, snippet: { kind: "code", version: 1, ...code, width, height } };
+}
+
+/** Draws the note here in the page, and gets the picture ready. */
+export async function drawNote(note: NoteSource): Promise<SnippetPicture> {
+  const { file, width, height } = await svgPicture(await renderNote(note));
+  return { file, snippet: { kind: "note", version: 1, source: note.source, theme: note.theme, width, height } };
 }
 
 /** Adds the snippet in the middle of what is on screen, selected, as one undo step. */
