@@ -75,6 +75,16 @@ notices drawings added or changed outside the app, and follows a switch of
 folder. Cmd+P never prints the page, and typing in the switcher never changes the
 drawing. It works in a view-only tab too, since that can open drawings.
 
+## Moving drawings and folders
+
+Drag a drawing or a folder onto a folder in the sidebar to move it there, or onto
+an empty part of the tree to move it to the top level. The folder it would
+go into is highlighted while you drag. A folder can't go into itself or into a
+folder inside it, and a move never overwrites a drawing of the same name: it
+fails, says why and changes nothing. You can drag the drawing you have open; it
+stays open in its new place. **Move**, in the "…" menu, does the same without
+dragging. Dragging is off in a view-only tab.
+
 ## Duplicating a drawing
 
 **Duplicate**, in a drawing's menu in the sidebar (the "…" button), makes a full
@@ -99,8 +109,8 @@ The app keeps earlier versions of your drawings by itself: one a couple of
 minutes after you stop editing, at least every ten minutes while you keep going,
 straight after a rename, move, delete or restore, and when you switch folders or
 the app stops. Press **History** at the top right of the editor to see the open
-drawing's versions, newest first, and preview one. Previewing never changes the
-drawing.
+drawing's versions, newest first, with their date and time, and preview one.
+Previewing never changes the drawing. A view-only tab can look but not restore.
 
 **Restore** puts the selected version back into the open drawing; one Cmd+Z
 undoes it. What the drawing showed before is kept as a version first, so a
@@ -126,20 +136,37 @@ menu, writes SVG and/or PNG files beside the drawing: `Plan.excalidraw` gets
 The open drawing is saved first. You choose the formats, the PNG's scale
 (2× by default), and whether to embed the drawing in the files, so that
 dropping one back onto the app opens it as a drawing. The background is light.
+When it's done, the dialog lists the files it wrote and their sizes. A view-only
+tab can't export.
 
 Nothing is exported unless you ask. The app asks before replacing an earlier
 export, and a failed export leaves existing files alone. After that, exports are
 ordinary files: renaming, moving or deleting the drawing leaves them where they
 are.
 
+## Code snippets
+
+**Code snippet**, in the editor's menu (top left), adds highlighted code to the
+drawing as a clean card. Pick the language from the list (27 of them, from Bash
+to YAML, or plain text) and a dark (the default) or light style; the preview
+follows what you type. Indentation and spacing are kept exactly (a tab is four
+columns), lines longer than 120 characters wrap, and a snippet holds up to 1,000
+lines. The card is a picture with its font (JetBrains Mono) inside it, so it looks
+the same on every machine and in exports, and you move, resize, copy, delete and
+undo it like any picture. Its code is kept in the drawing.
+
+Select a snippet and press **Edit** above it, or double-click it, to change it.
+Applying replaces it where it is, at its size, as one undo step. Double-clicking
+an ordinary picture still crops it. A view-only tab can't add or edit snippets.
+
 ## Notes
 
 **Note**, in the editor's menu, adds a short Markdown note as a clean card:
 headings (in Excalidraw's hand-drawn font), bold, italic, bullet and numbered
-lists, inline code, block quotes and tables, wrapped at a reading width. The
-preview follows what you type. Select a note and press **Edit**, or double-click
-it, to change it; applying is one undo step. Raw HTML is shown as the text you
-typed and does nothing. A note is a picture with its fonts inside it, so it
+lists, inline code, block quotes and tables, wrapped at a reading width, on a
+light card (or a dark one). The preview follows what you type. Select a note and
+press **Edit**, or double-click it, to change it; applying is one undo step. Raw
+HTML is shown as the text you typed and does nothing. A note is a picture with its fonts inside it, so it
 looks the same on every machine and in exports, and its Markdown is kept in the
 drawing.
 
