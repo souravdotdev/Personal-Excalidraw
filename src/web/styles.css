@@ -1803,9 +1803,14 @@ body {
   padding: 8px;
   border: 1px solid var(--default-border-color, #ddd);
   border-radius: 8px;
-  /* Many logos are black, so they need a light tile in the dark theme too. */
   background: #fff;
   cursor: pointer;
+}
+
+/* In the dark theme a tile looks like the canvas: white turns to this colour,
+   and the editor's own filter does to the picture what it does to a drawing. */
+.theme--dark .icons-item {
+  background: #121212;
 }
 
 .icons-item:hover,
@@ -1818,6 +1823,8 @@ body {
   height: 100%;
   min-height: 0;
   object-fit: contain;
+  /* "none" in the light theme. */
+  filter: var(--theme-filter);
 }
 
 /* Icons from Iconify have their licence underneath. */
