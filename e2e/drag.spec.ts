@@ -1,6 +1,6 @@
 import { drawingWith } from "./api";
-import { entry, openApp, sidebar } from "./editor";
-import { expect, test } from "./fixtures";
+import { drawRectangle, entry, expectOpen, focusEditor, openApp, openDrawing, sidebar } from "./editor";
+import { DEFAULT_DRAWING, expect, test } from "./fixtures";
 import type { Locator, Page } from "@playwright/test";
 
 test("a drawing dropped onto a folder moves into it", async ({ page, app }) => {
@@ -36,6 +36,48 @@ test("a folder can't be dropped into itself or into a folder inside it", async (
   await expect(sidebar(page).getByRole("alert")).toBeHidden();
   await expect(entry(page, "Work/Sub/a.excalidraw")).toBeVisible();
   expect(await app.read("Work/Sub/a.excalidraw")).toBe(drawingWith("a"));
+});
+
+test("a drop onto a folder holding the same name says so and changes nothing", async ({ page, app }) => {
+  await app.write("a.excalidraw", drawingWith("a"));
+  await app.write("Work/a.excalidraw", drawingWith("other"));
+  await openApp(page, app);
+
+  await entry(page, "a.excalidraw").dragTo(entry(page, "Work"));
+
+  await expect(sidebar(page).getByRole("alert")).toContainText("already exists");
+  expect(await app.read("a.excalidraw")).toBe(drawingWith("a"));
+  expect(await app.read("Work/a.excalidraw")).toBe(drawingWith("other"));
+});
+
+test("the open drawing stays open when dragged, and saving follows it", async ({ page, app }) => {
+  await app.write(DEFAULT_DRAWING, drawingWith("a"));
+  await app.write("Work/b.excalidraw", drawingWith("b"));
+  await openApp(page, app);
+  await openDrawing(page, DEFAULT_DRAWING);
+
+  await entry(page, DEFAULT_DRAWING).dragTo(entry(page, "Work"));
+
+  await expectOpen(page, `Work/${DEFAULT_DRAWING}`);
+  await focusEditor(page);
+  await drawRectangle(page);
+  await expect.poll(async () => (await app.drawing(`Work/${DEFAULT_DRAWING}`))?.elements.length).toBe(2);
+});
+
+test("nothing can be dragged in a view-only tab", async ({ page: first, app }) => {
+  await app.write("a.excalidraw", drawingWith("a"));
+  await app.write("Work/b.excalidraw", drawingWith("b"));
+  await openApp(first, app);
+  const second = await first.context().newPage();
+  await openApp(second, app);
+  await first.bringToFront();
+  await expect(first.getByText("this one is view-only")).toBeVisible();
+
+  await expect(dropTarget(first, "a.excalidraw")).toHaveAttribute("draggable", "false");
+  await entry(first, "a.excalidraw").dragTo(entry(first, "Work"));
+
+  await expect(entry(first, "a.excalidraw")).toBeVisible();
+  expect(await app.read("a.excalidraw")).toBe(drawingWith("a"));
 });
 
 /** Holds the entry at `path` over `target`, part way through a drag. */
