@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import {
@@ -11,6 +12,7 @@ import {
   move,
   restore,
   saveDrawing,
+  setDrawingsFolder,
   trashed,
 } from "./api";
 import { DEFAULT_DRAWING, expect, test, type App } from "./fixtures";
@@ -97,6 +99,22 @@ test("changes waiting to be kept are kept when the app stops, and the history su
   // Nothing changed this time.
   await app.restart();
   expect(await versionCount(app)).toBe(1);
+});
+
+test("each drawings folder has its own history, and switching keeps what was waiting", async ({ app }) => {
+  const other = join(app.home, "Other");
+  await mkdir(other);
+  await createDrawing(app, drawingWith("first"), "a.excalidraw");
+
+  expect((await setDrawingsFolder(app, other)).ok).toBe(true);
+  expect(await commits(app)).toBe(1);
+  await createDrawing(app, drawingWith("other"), "a.excalidraw");
+  await move(app, "a.excalidraw", "b.excalidraw");
+
+  expect(await versionCount(app, "b.excalidraw")).toBe(2);
+  expect((await setDrawingsFolder(app, app.dir)).ok).toBe(true);
+  expect(await versionCount(app, "a.excalidraw")).toBe(1);
+  expect(await versionCount(app, "b.excalidraw")).toBe(0);
 });
 
 test.describe("while editing goes on", () => {
