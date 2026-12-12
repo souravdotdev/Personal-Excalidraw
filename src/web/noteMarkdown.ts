@@ -117,17 +117,29 @@ const loose = {
 const renderList = (node: JSONContent, helpers: MarkdownRendererHelpers) =>
   helpers.renderChildren(node.content ?? [], node.attrs?.loose ? "\n\n" : "\n");
 
-/** A bullet list and a task list side by side are one list in Markdown, and stay tight unless either is loose. */
+/** A tight list written with dashes: a bullet list or a task list. */
 const isDashList = (node: JSONContent | undefined) =>
   (node?.type === "bulletList" || node?.type === "taskList") && !node.attrs?.loose;
 
+/** Blocks as Markdown, a blank line apart unless `tight` puts one on the very next line. */
+const joinBlocks = (
+  blocks: JSONContent[],
+  helpers: MarkdownRendererHelpers,
+  tight: (previous: JSONContent, block: JSONContent) => boolean,
+) =>
+  blocks.reduce((markdown, block, index) => {
+    const separator = index === 0 ? "" : tight(blocks[index - 1], block) ? "\n" : "\n\n";
+    return `${markdown}${separator}${helpers.renderChild!(block, index)}`;
+  }, "");
+
 const NoteDocument = Document.extend({
+  // A bullet list and a task list side by side are one list in Markdown, and stay tight unless either is loose.
   renderMarkdown: (node, helpers) =>
-    (node.content ?? []).reduce((markdown, child, index) => {
-      const previous = node.content![index - 1];
-      const tight = isDashList(previous) && isDashList(child) && previous!.type !== child.type;
-      return `${markdown}${index === 0 ? "" : tight ? "\n" : "\n\n"}${helpers.renderChild!(child, index)}`;
-    }, ""),
+    joinBlocks(
+      node.content ?? [],
+      helpers,
+      (previous, block) => isDashList(previous) && isDashList(block) && previous.type !== block.type,
+    ),
 });
 
 /** Whether a block can follow a paragraph on the very next line without becoming part of it. */
@@ -146,13 +158,13 @@ function listItem(node: JSONContent, helpers: MarkdownRendererHelpers, marker: s
   let blocks = node.content ?? [];
   // An item that starts with a quote or a table was given an empty paragraph, which would detach it.
   if (blocks.length > 1 && blocks[0].type === "paragraph" && !blocks[0].content?.length) blocks = blocks.slice(1);
-  const body = blocks.reduce((markdown, block, index) => {
-    const previous = blocks[index - 1];
-    // In a loose list a blank line goes here too: an only item has nowhere else to show that it is.
-    const tight =
-      !apart && ((previous?.type === "paragraph" && interrupts(block)) || (isDashList(previous) && isDashList(block)));
-    return `${markdown}${index === 0 ? "" : tight ? "\n" : "\n\n"}${helpers.renderChild!(block, index)}`;
-  }, "");
+  // In a loose list a blank line goes here too: an only item has nowhere else to show that it is.
+  const body = joinBlocks(
+    blocks,
+    helpers,
+    (previous, block) =>
+      !apart && ((previous.type === "paragraph" && interrupts(block)) || (isDashList(previous) && isDashList(block))),
+  );
   return marker + body.replace(/\n(?=.)/g, `\n${" ".repeat(indent)}`);
 }
 

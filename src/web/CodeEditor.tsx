@@ -13,7 +13,7 @@ import { EditorContent, useEditor } from "@tiptap/react";
 import { useEffect, useState, type CSSProperties } from "react";
 import type { Highlighter } from "../shared/highlighter";
 import { MAX_CHARACTERS, MAX_LINES, type Language, type SnippetTheme } from "../shared/snippet";
-import { loadFonts } from "./note";
+import { leaveEscape, textBox, useCardFonts } from "./writing";
 
 /** The coloured pieces of a piece of code. */
 type Paint = (code: Node) => Decoration[];
@@ -100,8 +100,8 @@ interface Props {
 export function CodeEditor({ source, language, theme, autoFocus, onChange }: Props) {
   const [highlighter, setHighlighter] = useState<Highlighter>();
 
-  // The picture's typeface, or near enough. If it can't be had, another does.
-  useEffect(() => void loadFonts().catch(() => {}), []);
+  // For the picture's typeface, or near enough.
+  useCardFonts();
 
   // Loaded only now: the grammars are large. Without them the code is still there to write.
   useEffect(() => {
@@ -117,14 +117,7 @@ export function CodeEditor({ source, language, theme, autoFocus, onChange }: Pro
     enableInputRules: false,
     enablePasteRules: false,
     editorProps: {
-      attributes: {
-        role: "textbox",
-        "aria-label": "Code",
-        "aria-multiline": "true",
-        spellcheck: "false",
-        autocapitalize: "off",
-        autocorrect: "off",
-      },
+      attributes: textBox("Code"),
       handlePaste: pasteAsIs,
     },
     onUpdate: ({ editor }) => onChange(editor.state.doc.textContent),
@@ -143,10 +136,7 @@ export function CodeEditor({ source, language, theme, autoFocus, onChange }: Pro
       data-theme={theme}
       data-empty={source === ""}
       style={colours && ({ "--code-card": colours.bg, "--code-text": colours.fg } as CSSProperties)}
-      // Escape closes the dialog, and is none of the editor's business.
-      onKeyDownCapture={(event) => {
-        if (event.key === "Escape") event.stopPropagation();
-      }}
+      onKeyDownCapture={leaveEscape}
     >
       <EditorContent editor={editor} />
     </div>

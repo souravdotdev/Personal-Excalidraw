@@ -4,11 +4,12 @@ import type { JSONContent } from "@tiptap/core";
 import { Fragment, Slice } from "@tiptap/pm/model";
 import type { EditorView } from "@tiptap/pm/view";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { SnippetTheme } from "../shared/snippet";
-import { cardVariables, loadFonts } from "./note";
+import { cardVariables } from "./note";
 import { noteExtensions, readMarkdown, writeMarkdown } from "./noteMarkdown";
 import { focusToolbar, isToToolbar, NoteToolbar } from "./NoteToolbar";
+import { leaveEscape, textBox, useCardFonts } from "./writing";
 
 /** Whether a block would put anything on the card to be seen. Space alone, and the markers around it, don't. */
 const shows = (node: JSONContent): boolean =>
@@ -62,22 +63,14 @@ export function NoteEditor({ source, theme, autoFocus, onChange }: Props) {
   /** What the editor itself would write for what it opened with. */
   const unedited = useRef<string>(undefined);
 
-  // The editor is measured and drawn in the card's fonts. If they can't be had, others do.
-  useEffect(() => void loadFonts().catch(() => {}), []);
+  useCardFonts();
 
   const editor = useEditor({
     extensions: noteExtensions,
     content: opened.content,
     autofocus: autoFocus ? "end" : false,
     editorProps: {
-      attributes: {
-        role: "textbox",
-        "aria-label": "Markdown",
-        "aria-multiline": "true",
-        spellcheck: "false",
-        autocapitalize: "off",
-        autocorrect: "off",
-      },
+      attributes: textBox("Markdown"),
       handlePaste: pasteMarkdown,
       handleDOMEvents: { click: keepClosed, auxclick: keepClosed },
     },
@@ -98,9 +91,9 @@ export function NoteEditor({ source, theme, autoFocus, onChange }: Props) {
         className="note-editor"
         data-theme={theme}
         style={cardVariables(theme)}
-        // Escape closes the dialog. The editor would take it to select the block around the cursor.
         onKeyDownCapture={(event) => {
-          if (event.key === "Escape") event.stopPropagation();
+          // The editor would take Escape to select the block around the cursor.
+          leaveEscape(event);
           if (isToToolbar(event)) {
             event.preventDefault();
             focusToolbar(toolbar.current!);
