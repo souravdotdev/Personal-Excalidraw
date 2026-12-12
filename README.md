@@ -142,6 +142,21 @@ export, and a failed export leaves existing files alone. After that, exports are
 ordinary files: renaming, moving or deleting the drawing leaves them where they
 are.
 
+## Code snippets
+
+**Code snippet**, in the editor's menu (top left), adds highlighted code to the
+drawing as a clean card. Pick the language from the list (27 of them, from Bash
+to YAML, or plain text) and a dark (the default) or light style; the preview
+follows what you type. Indentation and spacing are kept exactly (a tab is four
+columns), lines longer than 120 characters wrap, and a snippet holds up to 1,000
+lines. The card is a picture with its font (JetBrains Mono) inside it, so it looks
+the same on every machine and in exports, and you move, resize, copy, delete and
+undo it like any picture. Its code is kept in the drawing.
+
+Select a snippet and press **Edit** above it, or double-click it, to change it.
+Applying replaces it where it is, at its size, as one undo step. Double-clicking
+an ordinary picture still crops it. A view-only tab can't add or edit snippets.
+
 ## Notes
 
 **Note**, in the editor's menu, adds a short Markdown note as a clean card:
