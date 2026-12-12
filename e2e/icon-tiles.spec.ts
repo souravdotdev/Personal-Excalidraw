@@ -3,8 +3,12 @@ import { openApp } from "./editor";
 import { expect, test } from "./fixtures";
 import { insertButton, openIcons, searchBox } from "./icons";
 
-/** The editor's own shortcut for switching between light and dark. */
-const switchTheme = (page: Page) => page.keyboard.press("Alt+Shift+D");
+/**
+ * The editor's own shortcut for switching between light and dark. It only hears
+ * it with focus inside the editor, and in the search box it would be typing.
+ */
+const switchTheme = (page: Page) =>
+  page.getByRole("group", { name: "Icon category" }).getByRole("button", { name: "All" }).press("Alt+Shift+D");
 
 const LIGHT = { tile: "rgb(255, 255, 255)", picture: "none" };
 // What the editor does to its canvas in the dark theme, and what that makes of white.
@@ -22,8 +26,6 @@ test("tiles follow the editor's theme, showing each icon as the canvas draws it"
   await searchBox(page).fill("github");
   await expectTile(page, "github (SVG Logos)", LIGHT);
 
-  // Focus has to be out of the search box for the shortcut to reach the editor.
-  await searchBox(page).blur();
   await switchTheme(page);
   await expectTile(page, "github (SVG Logos)", DARK);
 
