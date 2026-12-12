@@ -1,4 +1,5 @@
 import { APP_HEADER } from "../shared/protocol";
+import type { RenderCodeRequest } from "../shared/snippet";
 import type {
   ErrorBody,
   DrawingsFolder,
@@ -239,4 +240,15 @@ export async function writeExports(
     body: JSON.stringify({ replace, files } satisfies ExportRequest),
   });
   return (await response.json()).written;
+}
+
+/** A code snippet's picture, as SVG source. */
+export async function renderCode(code: RenderCodeRequest, signal?: AbortSignal): Promise<string> {
+  const response = await request("/api/snippets/code", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(code),
+    signal,
+  });
+  return response.text();
 }

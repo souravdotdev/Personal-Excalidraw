@@ -7,8 +7,9 @@
     "node": ">=22"
   },
   "scripts": {
-    "build": "npm run build:web && npm run build:server && npm run build:icons",
+    "build": "npm run build:web && npm run build:server && npm run build:icons && npm run build:fonts",
     "build:icons": "node scripts/build-icons.mjs && node scripts/build-shapes.mjs",
+    "build:fonts": "node scripts/build-fonts.mjs",
     "build:web": "vite build",
     "build:server": "esbuild src/server/index.ts src/server/mcp-stdio.ts --bundle --platform=node --target=node24 --format=esm --outdir=dist --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\"",
     "typecheck": "tsc --noEmit",
@@ -21,10 +22,12 @@
     "hono": "5.0.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "shiki": "4.6.0",
     "ws": "8.23.2",
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@fontsource/jetbrains-mono": "5.3.0",
     "@iconify-json/devicon": "1.2.90",
     "@iconify-json/gcp": "1.2.3",
     "@iconify-json/logos": "1.2.21",
@@ -40,6 +43,7 @@
     "@vitejs/plugin-react": "6.3.1",
     "esbuild": "0.28.2",
     "fflate": "0.8.2",
+    "subset-font": "2.9.0",
     "typescript": "5.9.3",
     "vite": "8.4.2"
   }

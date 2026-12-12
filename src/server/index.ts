@@ -13,6 +13,7 @@ import {
   type MoveRequest,
 } from "../shared/protocol";
 import { createBridge } from "./bridge";
+import { parseCodeSource, renderCode, warmUp } from "./code-snippet";
 import { createIconify, IconifyUnreachable } from "./iconify";
 import { createIcons } from "./icons";
 import { guardUpgrades, securityGuard } from "./security";
@@ -153,6 +154,7 @@ const appOnly: MiddlewareHandler = async (c, next) => {
 app.use("/api/browse/*", appOnly);
 app.use("/api/browse", appOnly);
 app.use("/api/drawings-folder", appOnly);
+app.use("/api/snippets/*", appOnly);
 app.use("/api/duplicate", appOnly);
 
 app.post("/api/duplicate", async (c) => c.json(await store.duplicate(pathOf(c)), 201));
@@ -246,6 +248,18 @@ app.get("/api/icons/search", async (c) =>
   ),
 );
 
+// Draws a code snippet's picture. The app's own page asks, and puts it in the drawing.
+app.post("/api/snippets/code", async (c) => {
+  const { svg } = await renderCode(parseCodeSource(await c.req.json().catch(() => null)));
+  return c.body(svg, 200, {
+    "Content-Type": "image/svg+xml; charset=utf-8",
+    "Cache-Control": "no-store",
+    // An SVG opened as a page of its own must not be able to run anything.
+    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; font-src data:; sandbox",
+    "X-Content-Type-Options": "nosniff",
+  });
+});
+
 // Claude Code connects here. Each request gets its own MCP server, so there
 // are no sessions to keep track of.
 const context = () => ({ store, bridge, icons });
@@ -261,6 +275,7 @@ app.post("/api/tool/:name", async (c) => {
 app.use("/*", serveStatic({ root: "./dist/web" }));
 
 const server = serve({ fetch: app.fetch, port }, () => console.log(`Listening on port ${port}`));
+warmUp();
 guardUpgrades(server as Server);
 const bridge = createBridge(server as Server);
 
