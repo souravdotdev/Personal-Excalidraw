@@ -2,6 +2,7 @@
 import { loadFromBlob, serializeAsJSON } from "@excalidraw/excalidraw";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { isPlainName, PLAIN_NAME_RULE } from "../shared/names";
 import { DRAWING_EXTENSION, type TreeNode } from "../shared/protocol";
 import {
   ApiError,
@@ -31,7 +32,7 @@ const DEFAULT_DRAWING = "Untitled.excalidraw";
 const POLL_MS = 2000;
 
 /** Where the browser remembers the open drawing, to return to it on reload. */
-const REMEMBERED = "open-drawing";
+const LAST_OPENED_KEY = "open-drawing";
 
 export type View =
   | { status: "loading" }
@@ -73,9 +74,7 @@ export interface Actions {
 /** A name the user typed, as a file or folder name. */
 function checkName(typed: string): string {
   const name = typed.trim();
-  if (name === "" || name.includes("/") || name.startsWith(".")) {
-    throw new Error('A name can\'t be empty, contain "/" or start with a dot.');
-  }
+  if (!isPlainName(name)) throw new Error(PLAIN_NAME_RULE);
   return name;
 }
 
@@ -121,7 +120,7 @@ async function load(path: string): Promise<View> {
 /** The drawing to show on start-up: the one from last time if it's still there. */
 async function startingPath(tree: TreeNode[]): Promise<string> {
   const drawings = flatten(tree).filter((node) => node.type === "drawing").map((node) => node.path);
-  const preferred = [localStorage.getItem(REMEMBERED), DEFAULT_DRAWING];
+  const preferred = [localStorage.getItem(LAST_OPENED_KEY), DEFAULT_DRAWING];
   const found = preferred.find((path) => path !== null && drawings.includes(path)) ?? drawings[0];
   if (found) return found;
   try {
@@ -151,7 +150,7 @@ export function useWorkspace() {
     current.current = next;
     setView(next);
     const path = pathOf(next);
-    if (path) localStorage.setItem(REMEMBERED, path);
+    if (path) localStorage.setItem(LAST_OPENED_KEY, path);
   }
 
   async function refresh() {

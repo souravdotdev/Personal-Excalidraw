@@ -140,3 +140,25 @@ test("a frozen tab gives a timeout that says to bring the tab to the front", asy
   expect(result.text).toContain("bring it to the front");
   expect(await readdir(app.dir)).not.toContain("Sketch.excalidraw");
 });
+
+test("a stroke started while Claude's icons are loading stops the create", async ({ page, app }) => {
+  await openApp(page, app);
+  const claude = await connectOverHttp(app);
+  await page.route("**/api/icons/**", async (route) => {
+    await page.keyboard.press("r");
+    await page.mouse.move(640, 300);
+    await page.mouse.down();
+    await page.mouse.move(760, 380, { steps: 5 });
+    await route.continue();
+  });
+
+  const busy = await callTool(claude, "create_drawing", {
+    path: "Sketch.excalidraw",
+    elements: [{ type: "icon", icon: "logos:kubernetes", x: 0, y: 0, width: 80 }],
+  });
+
+  expect(busy.isError).toBe(true);
+  expect(busy.text).toContain("busy drawing");
+  expect(await readdir(app.dir)).not.toContain("Sketch.excalidraw");
+  await page.mouse.up();
+});

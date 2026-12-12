@@ -2,7 +2,7 @@ import { Sidebar } from "@excalidraw/excalidraw";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { useEffect, useState } from "react";
 import type { Icon, IconCategory, IconSearchResult } from "../shared/protocol";
-import { ApiError, iconUrl, readIconCategories, searchIcons } from "./api";
+import { ApiError, iconUrl, readIcon, readIconCategories, searchIcons } from "./api";
 import { insertIcon } from "./insertIcon";
 import { insertShape, shapeThumbnail } from "./insertShape";
 
@@ -58,6 +58,25 @@ function ShapeThumbnail({ id }: { id: string }) {
   const [src, setSrc] = useState<string>();
   useEffect(() => {
     shapeThumbnail(id).then(setSrc, () => {});
+  }, [id]);
+  return src && <img src={src} alt="" />;
+}
+
+/**
+ * An icon from Iconify. An image can't carry the app's header, and the server
+ * only asks Iconify for requests that do, so the SVG is fetched here.
+ */
+function IconifyPicture({ id }: { id: string }) {
+  const [src, setSrc] = useState<string>();
+  useEffect(() => {
+    let url: string | undefined;
+    readIcon(id).then(
+      (svg) => setSrc((url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })))),
+      () => {},
+    );
+    return () => {
+      if (url) URL.revokeObjectURL(url);
+    };
   }, [id]);
   return src && <img src={src} alt="" />;
 }
@@ -127,6 +146,8 @@ function IconBrowser({ api }: { api: ExcalidrawImperativeAPI }) {
               >
                 {icon.kind === "elements" ? (
                   <ShapeThumbnail id={icon.id} />
+                ) : icon.iconify ? (
+                  <IconifyPicture id={icon.id} />
                 ) : (
                   <img src={iconUrl(icon.id)} alt="" loading="lazy" />
                 )}

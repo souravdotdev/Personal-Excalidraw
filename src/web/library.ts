@@ -7,7 +7,7 @@ import { readLibrary, saveLibrary } from "./api";
  * applies only what changed here, so if the file can't be read, nothing is
  * written over it.
  */
-export const library = {
+export const libraryOptions = {
   adapter: {
     async load() {
       const { libraryItems } = JSON.parse(await readLibrary());

@@ -1,3 +1,4 @@
+import { APP_HEADER } from "../shared/protocol";
 import type {
   ErrorBody,
   ErrorCode,
@@ -21,7 +22,10 @@ export class ApiError extends Error {
 }
 
 async function request(url: string, init?: RequestInit): Promise<Response> {
-  const response = await fetch(url, init);
+  // Tells the server this is the app itself, not a page on another site.
+  const headers = new Headers(init?.headers);
+  headers.set(APP_HEADER, "1");
+  const response = await fetch(url, { ...init, headers });
   if (!response.ok) {
     const body: Partial<ErrorBody> = await response.json().catch(() => ({}));
     throw new ApiError(response.status, body.message ?? response.statusText, body.error);

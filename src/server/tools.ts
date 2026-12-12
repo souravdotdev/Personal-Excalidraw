@@ -200,8 +200,10 @@ const TOOLS: Record<string, Tool> = {
       }
       await checkIcons(add, context);
       const result = await bridge.request("edit_drawing", { path, add, update, remove }, TAB_MS);
-      await store.noteClaudeEdit(path);
-      return json(result);
+      // What the tab saved, not the file as it is now: the user's own saves may have followed.
+      const { saved, ...shown } = result;
+      store.noteClaudeEdit(path, saved);
+      return json(shown);
     },
   }),
 

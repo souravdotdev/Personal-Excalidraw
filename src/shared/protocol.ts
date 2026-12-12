@@ -115,6 +115,12 @@ export interface IconSearchResult {
 export const BRIDGE_PATH = "/ws";
 
 /**
+ * Sent by the app's own page on requests that may reach Iconify. A web page on
+ * another site can make the browser send a GET, but not with a header like this.
+ */
+export const APP_HEADER = "X-Excalidraw-App";
+
+/**
  * What the server can ask of the active tab. To add one: describe it here,
  * handle it in the web app's `connectBridge` handlers, and call
  * `bridge.request` on the server.
@@ -173,6 +179,8 @@ export interface EditResult {
   added: string[];
   updated: string[];
   removed: string[];
+  /** Hash of the file as the tab saved it after the edit. For the server; not shown to Claude. */
+  saved: string;
 }
 
 /**

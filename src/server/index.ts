@@ -4,7 +4,7 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { Hono, type Context } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
-import type { ErrorCode, MoveRequest } from "../shared/protocol";
+import { APP_HEADER, type ErrorCode, type MoveRequest } from "../shared/protocol";
 import { createBridge } from "./bridge";
 import { createIconify, IconifyUnreachable } from "./iconify";
 import { createIcons } from "./icons";
@@ -120,6 +120,12 @@ app.delete("/api/trash", async (c) => {
 const numberOf = (c: Context, name: string, fallback: number, max: number) =>
   Math.min(Math.max(Math.trunc(Number(c.req.query(name) ?? fallback)) || 0, 0), max);
 
+/**
+ * Whether the app's own page made the request. Only then may Iconify be asked,
+ * so that no other website can make this app contact it with a plain GET.
+ */
+const fromApp = (c: Context) => c.req.header(APP_HEADER) !== undefined;
+
 const noIcon = (c: Context, id: string) => c.json({ error: "not-found", message: `No icon called ${id}` }, 404);
 
 app.post("/api/icons/keep", async (c) => {
@@ -129,7 +135,7 @@ app.post("/api/icons/keep", async (c) => {
 
 app.get("/api/icons/svg", async (c) => {
   const id = c.req.query("id") ?? "";
-  const svg = await icons.svg(id);
+  const svg = await icons.svg(id, { remote: fromApp(c) });
   if (svg === null) return noIcon(c, id);
   return c.body(svg, 200, {
     "Content-Type": "image/svg+xml; charset=utf-8",
@@ -157,6 +163,7 @@ app.get("/api/icons/search", async (c) =>
       category: c.req.query("category") ?? "",
       offset: numberOf(c, "offset", 0, Number.MAX_SAFE_INTEGER),
       limit: numberOf(c, "limit", 60, 200),
+      remote: fromApp(c),
     }),
   ),
 );

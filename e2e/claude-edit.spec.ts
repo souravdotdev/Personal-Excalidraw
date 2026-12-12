@@ -269,3 +269,53 @@ test("with no tab open, or nothing to do, Claude is told so", async ({ app }) =>
   expect(nothing.isError).toBe(true);
   expect(nothing.text).toContain("nothing to do");
 });
+
+test("a stroke started while Claude is saving and copying is never clobbered", async ({ page, app }) => {
+  await openArch(page, app);
+  const claude = await connectOverHttp(app);
+  // The user starts a stroke just as the copy of the drawing is being made.
+  await page.route("**/api/drawing/pre-edit-copy*", async (route) => {
+    await page.keyboard.press("r");
+    await page.mouse.move(640, 300);
+    await page.mouse.down();
+    await page.mouse.move(760, 380, { steps: 5 });
+    await route.continue();
+  });
+
+  const edited = await callTool(claude, "edit_drawing", { path: ARCH, remove: ["db"] });
+
+  expect(edited.isError).toBe(true);
+  expect(edited.text).toContain("busy drawing");
+  expect(edited.text).toContain("Nothing was changed");
+  await page.mouse.up();
+  expect(byId(await savedElements(app), "db")).toBeDefined();
+});
+
+test("the user's autosave between Claude's edit and its report doesn't skip the next copy", async ({ page, app }) => {
+  await openArch(page, app);
+  const claude = await connectOverHttp(app);
+  // Hold back the tab's report of the edit, as if it were slow to arrive.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.routeWebSocket("**/ws", (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage(async (message) => {
+      if (typeof message === "string" && message.includes('"response"') && message.includes('"added"')) await held;
+      server.send(message);
+    });
+  });
+  await page.reload();
+  await expectOpen(page, ARCH);
+
+  const first = callTool(claude, "edit_drawing", { path: ARCH, remove: ["db"] });
+  await expect.poll(async () => byId(await savedElements(app), "db")).toBeUndefined();
+  const afterEdit = (await savedElements(app)).length;
+  // The user draws, and that is saved, before the server hears the edit is done.
+  await drawRectangle(page);
+  await expect.poll(async () => (await savedElements(app)).length).toBe(afterEdit + 1);
+  release();
+  expect((await first).isError).toBe(false);
+
+  await resultOf(claude, "edit_drawing", { path: ARCH, remove: ["web"] });
+  expect(await copiesOf(app)).toHaveLength(2);
+});

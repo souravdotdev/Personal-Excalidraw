@@ -1,6 +1,8 @@
 // The only code that touches the drawings folder.
 import { createHash, randomUUID } from "node:crypto";
 import {
+  constants,
+  copyFile,
   link,
   lstat,
   mkdir,
@@ -15,6 +17,7 @@ import {
   unlink,
 } from "node:fs/promises";
 import { basename, dirname, join, relative, sep } from "node:path";
+import { isPlainName } from "../shared/names";
 import { DRAWING_EXTENSION, type ErrorCode, type TrashEntry, type TreeNode } from "../shared/protocol";
 import { createTrash } from "./trash";
 
@@ -34,6 +37,12 @@ export class StoreError extends Error {
 
 /** How long after Claude's last edit a drawing nobody has touched needs no new pre-edit copy. */
 const EDIT_COPY_WINDOW_MS = Number(process.env.EDIT_COPY_WINDOW_MS ?? 10 * 60_000);
+
+/** Set by tests, to behave as on a disk that can't make hard links. */
+const SIMULATE_NO_HARD_LINKS = process.env.SIMULATE_NO_HARD_LINKS === "1";
+
+/** What link() fails with on a disk without hard links (FAT, exFAT, some network shares). */
+const NO_HARD_LINKS = new Set(["EPERM", "ENOTSUP", "EOPNOTSUPP", "ENOSYS", "EXDEV", "EACCES"]);
 
 const hashOf = (content: string | Buffer) => createHash("sha256").update(content).digest("hex");
 
@@ -90,7 +99,7 @@ export function createStore(root: string) {
     const segments = path.split("/");
     // An empty segment means an absolute path or a doubled slash; a leading dot
     // covers ".", ".." and hidden names.
-    if (path.includes("\0") || segments.some((s) => s === "" || s.startsWith("."))) throw invalid();
+    if (!segments.every(isPlainName)) throw invalid();
 
     const realRoot = await realpath(root);
     let current = realRoot;
@@ -108,7 +117,7 @@ export function createStore(root: string) {
       }
       if (!current.startsWith(realRoot + sep)) throw invalid();
       // A symlink must not be a way into a hidden folder either.
-      if (relative(realRoot, current).split(sep).some((s) => s.startsWith("."))) throw invalid();
+      if (relative(realRoot, current).split(sep).some((s) => !isPlainName(s))) throw invalid();
     }
     return current;
   }
@@ -197,6 +206,33 @@ export function createStore(root: string) {
     return !(await readdir(dirname(target))).includes(basename(target));
   }
 
+  /**
+   * Makes `target` a copy of the file `source`, failing with EEXIST if `target`
+   * exists, whatever it is. A hard link does it in one step; where the disk has
+   * none, a copy that must create the file is the same guarantee.
+   */
+  async function addWithoutOverwriting(source: string, target: string) {
+    try {
+      if (SIMULATE_NO_HARD_LINKS) throw Object.assign(new Error("link not permitted"), { code: "EPERM" });
+      return await link(source, target);
+    } catch (error) {
+      if (!NO_HARD_LINKS.has((error as NodeJS.ErrnoException).code ?? "")) throw error;
+    }
+    try {
+      await copyFile(source, target, constants.COPYFILE_EXCL);
+      const handle = await open(target, "r+");
+      try {
+        await handle.sync();
+      } finally {
+        await handle.close();
+      }
+    } catch (error) {
+      // EEXIST means the target isn't ours; anything else may have left half a file.
+      if (!isErrno(error, "EEXIST")) await rm(target, { force: true });
+      throw error;
+    }
+  }
+
   /** Moves a file or folder to a path where there is nothing yet. */
   async function moveWithoutOverwriting(source: string, target: string, isDirectory: boolean) {
     if (await isRecasing(source, target)) {
@@ -207,8 +243,7 @@ export function createStore(root: string) {
       return rename(between, target);
     }
     if (!isDirectory) {
-      // Unlike rename, link fails if the target already exists.
-      await link(source, target);
+      await addWithoutOverwriting(source, target);
       return unlink(source);
     }
     // rename would replace an empty folder, so claim the name first: mkdir
@@ -476,12 +511,9 @@ export function createStore(root: string) {
       });
     },
 
-    /** Remembers the drawing as Claude's edit left it. */
-    async noteClaudeEdit(path: string): Promise<void> {
-      const file = await resolveDrawing(path);
-      await serialised(async () => {
-        claudeEdits.set(path, { hash: hashOf(await readBytes(file, path)), at: Date.now() });
-      });
+    /** Remembers the drawing as Claude's edit left it: `hash` is of the content the tab saved. */
+    noteClaudeEdit(path: string, hash: string): void {
+      claudeEdits.set(path, { hash, at: Date.now() });
     },
 
     listTrash: () => trash.list(),
@@ -526,10 +558,16 @@ export function createStore(root: string) {
       });
     },
 
-    /** Removes everything listed in the trash for good. */
+    /**
+     * Removes everything in the trash for good, entries an interrupted change
+     * left without metadata included, and any staging files left behind. Runs
+     * with no other change in progress, so none of them is in use.
+     */
     async emptyTrash(): Promise<void> {
       return serialised(async () => {
-        for (const { id } of await trash.list()) await trash.remove(id);
+        await trash.clear();
+        const staging = join(root, APP_DIR, "tmp");
+        for (const name of await readdir(staging).catch(() => [])) await rm(join(staging, name), { recursive: true, force: true });
       });
     },
 
@@ -540,8 +578,7 @@ export function createStore(root: string) {
       return serialised(async () => {
         const staged = await stage(content);
         try {
-          // Unlike rename, link fails if the target already exists.
-          await link(staged, file);
+          await addWithoutOverwriting(staged, file);
         } catch (error) {
           if (isErrno(error, "EEXIST")) throw new StoreError("exists", `${path} already exists`);
           if (isErrno(error, "ENOENT")) throw new StoreError("not-found", `No folder for ${path}`);

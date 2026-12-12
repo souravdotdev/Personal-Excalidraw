@@ -116,6 +116,8 @@ export interface IconQuery {
   category: string;
   offset: number;
   limit: number;
+  /** Whether Iconify may be asked. Default yes. */
+  remote?: boolean;
 }
 
 /** An Iconify icon the user has used, as kept in the drawings folder. */
@@ -200,10 +202,10 @@ export function createIcons(dir: string, iconify: Iconify, store: Store) {
 
   return {
     /** The icon as a standalone SVG file, or null if there is no such icon. */
-    async svg(id: string): Promise<string | null> {
+    async svg(id: string, { remote = true } = {}): Promise<string | null> {
       // A shape is made of elements and has no SVG; Iconify needn't be asked.
       if ((await catalogue()).shapes.has(id)) return null;
-      return (await builtInSvg(id)) ?? (await keptSvg(id)) ?? iconifySvg(id);
+      return (await builtInSvg(id)) ?? (await keptSvg(id)) ?? (remote ? iconifySvg(id) : null);
     },
 
     /**
@@ -232,7 +234,7 @@ export function createIcons(dir: string, iconify: Iconify, store: Store) {
     },
 
     /** Without a query, lists everything, so a category can be browsed. */
-    async search({ query, category, offset, limit }: IconQuery): Promise<IconSearchResult> {
+    async search({ query, category, offset, limit, remote = true }: IconQuery): Promise<IconSearchResult> {
       const entries = [...(await catalogue()).entries, ...(await keptEntries())];
       const inCategory = category ? entries.filter((entry) => entry.icon.category === category) : entries;
       const typed = wordsOf(query);
@@ -242,7 +244,7 @@ export function createIcons(dir: string, iconify: Iconify, store: Store) {
 
       // Iconify is only for when nothing built in matches. Its icons are in no
       // category, so choosing one rules them out.
-      if (!typed.length || category || found.some((entry) => entry.setOrder < SETS.length)) return page(local);
+      if (!remote || !typed.length || category || found.some((entry) => entry.setOrder < SETS.length)) return page(local);
       try {
         const kept = new Set(local.map((icon) => icon.id));
         const remote = await iconify.search(typed.join(" "));
