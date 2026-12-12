@@ -1,7 +1,7 @@
 // The buttons above a Note, for formatting it without knowing Markdown.
 import { Selection, type Transaction } from "@tiptap/pm/state";
 import { useEditorState, type ChainedCommands, type Editor } from "@tiptap/react";
-import type { ReactNode } from "react";
+import { useState, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import {
   AddColumnGlyph,
   AddRowGlyph,
@@ -136,7 +136,33 @@ const TABLE_TOOLS: Tool[] = [
   { name: "Delete table", face: <DeleteTableGlyph />, run: (chain) => chain.deleteTable() },
 ];
 
-export function NoteToolbar({ editor }: { editor: Editor }) {
+/** From the text to the toolbar, as editors commonly do it: Tab is taken by lists and tables. */
+export const isToToolbar = (event: KeyboardEvent) => event.altKey && event.key === "F10";
+
+/** Puts the focus on the toolbar's one stop for Tab. */
+export const focusToolbar = (toolbar: HTMLElement) =>
+  toolbar.querySelector<HTMLButtonElement>('button[tabindex="0"]')?.focus();
+
+/** Where the arrow keys take the focus among `count` buttons, from the one at `index`. */
+const MOVES: Record<string, (index: number, count: number) => number> = {
+  ArrowRight: (index, count) => (index + 1) % count,
+  ArrowLeft: (index, count) => (index + count - 1) % count,
+  Home: () => 0,
+  End: (_, count) => count - 1,
+};
+
+/** The arrow keys move among the buttons, so that Tab passes the whole toolbar at once. */
+function move(event: KeyboardEvent<HTMLDivElement>) {
+  const to = MOVES[event.key];
+  if (!to || event.altKey || event.metaKey || event.ctrlKey) return;
+  event.preventDefault();
+  const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
+  buttons[to(buttons.indexOf(event.target as HTMLButtonElement), buttons.length)].focus();
+}
+
+export function NoteToolbar({ editor, ref }: { editor: Editor; ref: Ref<HTMLDivElement> }) {
+  /** The button last focused, where Tab comes back to. */
+  const [last, setLast] = useState<string>();
   const { inTable, pressed, disabled } = useEditorState({
     editor,
     selector: ({ editor }) => {
@@ -156,9 +182,20 @@ export function NoteToolbar({ editor }: { editor: Editor }) {
     },
   });
 
+  const groups = inTable ? [...GROUPS, TABLE_TOOLS] : GROUPS;
+  const usable = groups.flat().filter((tool) => !disabled.includes(tool.name));
+  const tabStop = (usable.find((tool) => tool.name === last) ?? usable[0])?.name;
+
   return (
-    <div className="note-toolbar" role="toolbar" aria-label="Formatting">
-      {(inTable ? [...GROUPS, TABLE_TOOLS] : GROUPS).map((tools, index) => (
+    <div
+      ref={ref}
+      className="note-toolbar"
+      role="toolbar"
+      aria-label="Formatting"
+      aria-keyshortcuts="Alt+F10"
+      onKeyDown={move}
+    >
+      {groups.map((tools, index) => (
         <div key={index} role="group">
           {tools.map(({ name, face, run, applies }) => (
             <button
@@ -168,6 +205,8 @@ export function NoteToolbar({ editor }: { editor: Editor }) {
               title={name}
               aria-pressed={applies && pressed.includes(name)}
               disabled={disabled.includes(name)}
+              tabIndex={name === tabStop ? 0 : -1}
+              onFocus={() => setLast(name)}
               // The cursor stays where it is.
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => run(editor.chain().focus()).run()}

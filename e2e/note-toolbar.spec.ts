@@ -260,3 +260,43 @@ test("a heading, code block or task is turned into one another in one press", as
 
   expect(await insertWritten(page, app)).toBe("- [ ] one\n- [ ] two\n\n# three\n\n```\nfour\n```");
 });
+
+test("the toolbar is worked from the keyboard, without leaving the place in the text", async ({ page, app }) => {
+  const box = await writeNote(page, app);
+  const key = (name: string) => page.keyboard.press(name);
+  await paste(box, "| a |\n|---|\n| 1 |\n| 2 |\n\nafter");
+
+  // From the cell the cursor is in, where Shift+Tab would move to another.
+  await box.getByRole("cell", { name: "1" }).click();
+  await key("Alt+F10");
+  await expect(button(page, "Bold")).toBeFocused();
+  // Unavailable buttons are passed over, and the ends meet.
+  await key("End");
+  await expect(button(page, "Delete table")).toBeFocused();
+  await key("ArrowRight");
+  await expect(button(page, "Bold")).toBeFocused();
+  await key("ArrowLeft");
+  await key("ArrowLeft");
+  await key("ArrowLeft");
+  await expect(button(page, "Delete row")).toBeFocused();
+  await key("Enter");
+  await expect(box).toBeFocused();
+  expect(await rows(page)).toEqual(["a", "2"]);
+
+  // The toolbar is one stop for Tab, at the button last used.
+  await box.getByText("after").click();
+  await key("Shift+Tab");
+  await expect(toolbar(page).locator(":focus")).toHaveCount(1);
+  await key("Home");
+  await expect(button(page, "Heading 1")).toBeFocused();
+  await key("Space");
+  await expect(box.getByRole("heading", { level: 1, name: "after" })).toBeVisible();
+  await expect(box).toBeFocused();
+  await key("Shift+Tab");
+  await expect(button(page, "Heading 1")).toBeFocused();
+  await key("Shift+Tab");
+  await expect(noteDialog(page).getByRole("radio", { name: "Light" })).toBeFocused();
+  await key("Tab");
+  await key("Tab");
+  await expect(box).toBeFocused();
+});
