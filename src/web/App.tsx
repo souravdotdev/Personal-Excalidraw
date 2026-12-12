@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ConflictNotice } from "./ConflictNotice";
 import { Editor } from "./Editor";
+import { ExportDialog } from "./ExportDialog";
 import { FileBrowser } from "./FileBrowser";
 import { useFileDrop } from "./fileDrop";
 import { SidebarGlyph } from "./glyphs";
@@ -17,6 +18,8 @@ export function App() {
   const [switcherShown, setSwitcherShown] = useState(false);
 
   useSwitcherShortcut(() => setSwitcherShown(true));
+  /** The drawing the export dialog is open for. */
+  const [exporting, setExporting] = useState<string>();
 
   useFileDrop((files) => {
     if (viewOnly) return;
@@ -36,6 +39,7 @@ export function App() {
           shown={sidebarShown}
           onHide={() => setSidebarShown(false)}
           onSearch={() => setSwitcherShown(true)}
+          onExport={setExporting}
         />
       </div>
       <main>
@@ -93,7 +97,11 @@ export function App() {
             onSaveAgain={actions.saveAgain}
             onConflict={onConflict}
             onDiscard={() => actions.discardChanges().catch((error: Error) => setError(error.message))}
+            onExportToFolder={() => setExporting(view.drawing.path)}
           />
+        )}
+        {exporting && !viewOnly && (
+          <ExportDialog path={exporting} actions={actions} onClose={() => setExporting(undefined)} />
         )}
       </main>
       {switcherShown && <QuickSwitcher onOpen={actions.open} onClose={() => setSwitcherShown(false)} />}

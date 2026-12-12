@@ -13,13 +13,21 @@ export const localOnlyProps = {
   validateEmbeddable: false,
 } satisfies ExcalidrawProps;
 
-/** The editor's default menu, without its social links. */
-export function LocalMainMenu() {
+/**
+ * The editor's default menu, without its social links. `onExportToFolder`, when
+ * given, adds "Export to folder".
+ */
+export function LocalMainMenu({ onExportToFolder }: { onExportToFolder?: () => void }) {
   return (
     <MainMenu>
       <MainMenu.DefaultItems.SaveToActiveFile />
       <MainMenu.DefaultItems.Export />
       <MainMenu.DefaultItems.SaveAsImage />
+      {onExportToFolder && (
+        <MainMenu.Item data-testid="export-to-folder" onSelect={onExportToFolder}>
+          Export to folder
+        </MainMenu.Item>
+      )}
       <MainMenu.DefaultItems.SearchMenu />
       <MainMenu.DefaultItems.Help />
       <MainMenu.DefaultItems.ClearCanvas />

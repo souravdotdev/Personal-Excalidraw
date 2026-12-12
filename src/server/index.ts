@@ -4,7 +4,14 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { Hono, type Context, type MiddlewareHandler } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
-import { APP_HEADER, type ErrorCode, type MoveRequest } from "../shared/protocol";
+import {
+  APP_HEADER,
+  EXPORT_FORMATS,
+  type ErrorCode,
+  type ExportFormat,
+  type ExportRequest,
+  type MoveRequest,
+} from "../shared/protocol";
 import { createBridge } from "./bridge";
 import { createIconify, IconifyUnreachable } from "./iconify";
 import { createIcons } from "./icons";
@@ -170,6 +177,27 @@ function currentSearch() {
 app.use("/api/search", appOnly);
 
 app.get("/api/search", async (c) => c.json({ results: await currentSearch().search(c.req.query("q") ?? "") }));
+
+app.use("/api/export", appOnly);
+
+app.get("/api/export", async (c) => c.json({ existing: await store.exportsOf(pathOf(c), EXPORT_FORMATS) }));
+
+const isFormat = (value: unknown): value is ExportFormat => EXPORT_FORMATS.includes(value as ExportFormat);
+
+app.post("/api/export", async (c) => {
+  const body = await c.req.json<Partial<ExportRequest> | null>().catch(() => null);
+  const files = Array.isArray(body?.files) ? body.files : [];
+  const formats = files.map((file) => file?.format);
+  const valid =
+    files.length > 0 &&
+    files.every((file) => isFormat(file?.format) && typeof file.base64 === "string") &&
+    new Set(formats).size === formats.length;
+  if (!valid) {
+    return c.json({ error: "invalid-content", message: "An export needs one or more files, each in a different format" }, 400);
+  }
+  const decoded = files.map(({ format, base64 }) => ({ format, bytes: Buffer.from(base64, "base64") }));
+  return c.json({ written: await store.writeExports(pathOf(c), decoded, body?.replace === true) });
+});
 
 app.put("/api/drawings-folder", async (c) => {
   const body = await c.req.json<{ path?: unknown } | null>().catch(() => null);

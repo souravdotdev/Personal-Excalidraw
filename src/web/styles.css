@@ -240,6 +240,17 @@ body {
   border-radius: 8px;
 }
 
+/* Where a dragged drawing or folder would go if dropped now. */
+.file-tree[data-drop-target="true"],
+.entry[data-drop-target="true"] {
+  background: var(--sb-active);
+  box-shadow: inset 0 0 0 1px var(--sb-accent);
+}
+
+.file-tree[data-drop-target="true"] {
+  border-radius: 8px;
+}
+
 .entry-name {
   display: flex;
   flex: 1;
@@ -724,6 +735,143 @@ body {
   background: var(--sb-accent);
   color: #17171c;
   font-weight: 600;
+}
+
+/* Export to folder, in the trash dialog's look. */
+.export-dialog {
+  width: min(400px, calc(100vw - 48px));
+  padding-top: 0;
+}
+
+.export-dialog header {
+  padding: 14px 0 4px;
+}
+
+.export-dialog h2 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.export-where {
+  margin: 0 0 12px;
+  color: var(--sb-muted);
+  overflow-wrap: anywhere;
+}
+
+.export-where strong {
+  color: var(--sb-text);
+  font-weight: 600;
+}
+
+.export-dialog fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--sb-border);
+  border-radius: 8px;
+  background: var(--sb-input);
+}
+
+.export-dialog label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.export-dialog input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--sb-accent);
+}
+
+.export-scale {
+  justify-content: space-between;
+}
+
+.export-dialog select {
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--sb-border-strong);
+  border-radius: 8px;
+  background: var(--sb-raised);
+  color: inherit;
+  font: inherit;
+}
+
+.export-dialog select:disabled {
+  opacity: 0.5;
+}
+
+.export-dialog button {
+  color: inherit;
+  font: inherit;
+  transition: transform 150ms var(--ease-out);
+}
+
+.export-dialog button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.export-dialog button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.export-dialog :focus-visible {
+  outline: 2px solid var(--sb-accent);
+  outline-offset: 1px;
+}
+
+.export-dialog [role="alert"],
+.export-written,
+.export-replace {
+  margin: 12px 0 0;
+}
+
+.export-written p,
+.export-replace p {
+  margin: 0 0 6px;
+}
+
+.export-written li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  overflow-wrap: anywhere;
+}
+
+.export-written li span:last-child {
+  flex: none;
+  color: var(--sb-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.export-dialog footer {
+  margin-top: 12px;
+}
+
+.export-dialog button.primary {
+  border-color: transparent;
+  background: var(--sb-accent);
+  color: #17171c;
+  font-weight: 600;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .export-dialog label:hover {
+    background: var(--sb-hover);
+  }
+
+  .export-dialog button.primary:not(:disabled):hover {
+    filter: brightness(1.08);
+  }
 }
 
 @media (hover: hover) and (pointer: fine) {
