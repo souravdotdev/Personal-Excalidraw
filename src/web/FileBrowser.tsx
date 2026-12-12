@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type DragEvent } from "react";
 import type { DrawingsFolder, TreeNode } from "../shared/protocol";
 import { FolderButton } from "./FolderPicker";
 import { MoveForm, NameForm } from "./forms";
@@ -42,11 +42,25 @@ export function FileBrowser({ tree, folder, openPath, actions, viewOnly, shown, 
   /** What is being dragged. */
   const [dragged, setDragged] = useState<string>();
 
+  /** Whether what is being dragged can be dropped into `folder` ("" for the top level). */
+  const accepts = (folder: string) =>
+    dragged !== undefined && folder !== parentOf(dragged) && !isWithin(folder, dragged);
+
+  /** Lets a drop into `folder` happen, if it's allowed. */
+  function allowDrop(event: DragEvent, folder: string) {
+    event.stopPropagation();
+    if (!accepts(folder)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+  }
+
   /** Moves what is being dragged into `folder` ("" for the top level). */
-  function drop(folder: string) {
+  function drop(event: DragEvent, folder: string) {
+    event.stopPropagation();
+    event.preventDefault();
     const path = dragged;
     setDragged(undefined);
-    if (path === undefined) return;
+    if (path === undefined || !accepts(folder)) return;
     void perform(() => actions.moveInto(path, folder));
   }
 
@@ -166,16 +180,8 @@ export function FileBrowser({ tree, folder, openPath, actions, viewOnly, shown, 
                   setDragged(node.path);
                 }}
                 onDragEnd={() => setDragged(undefined)}
-                onDragOver={(e) => {
-                  if (node.type !== "folder" || dragged === undefined) return;
-                  e.preventDefault();
-                  e.dataTransfer.dropEffect = "move";
-                }}
-                onDrop={(e) => {
-                  if (node.type !== "folder") return;
-                  e.preventDefault();
-                  drop(node.path);
-                }}
+                onDragOver={(e) => (node.type === "folder" ? allowDrop(e, node.path) : e.stopPropagation())}
+                onDrop={(e) => (node.type === "folder" ? drop(e, node.path) : e.stopPropagation())}
               >
                 {node.type === "folder" ? (
                   <button
@@ -248,7 +254,9 @@ export function FileBrowser({ tree, folder, openPath, actions, viewOnly, shown, 
       )}
       {error && <p role="alert">{error}</p>}
       {!viewOnly && newForms("")}
-      <div className="file-tree">{list(tree)}</div>
+      <div className="file-tree" onDragOver={(e) => allowDrop(e, "")} onDrop={(e) => drop(e, "")}>
+        {list(tree)}
+      </div>
       {!viewOnly && <TrashButton actions={actions} />}
     </nav>
   );
