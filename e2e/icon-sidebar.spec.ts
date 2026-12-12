@@ -125,3 +125,38 @@ test("a search with no matches says so", async ({ page, app }) => {
 
   await expect(page.getByText("No icons match “zzzznothing”")).toBeVisible();
 });
+
+const liveElements = async (app: App) => ((await app.drawing())?.elements ?? []).filter((e) => !e.isDeleted);
+
+test("an icon is added with its name under it, in Excalidraw's hand-drawn font, grouped with it", async ({ page, app }) => {
+  await openApp(page, app);
+  await openIcons(page);
+  await searchBox(page).fill("postgresql");
+
+  await insertButton(page, "postgresql (SVG Logos)").click();
+
+  await expect.poll(async () => (await liveElements(app)).length).toBe(2);
+  const elements = await liveElements(app);
+  const image = elements.find((e) => e.type === "image");
+  const label = elements.find((e) => e.type === "text");
+  expect(label.text).toBe("PostgreSQL");
+  // Excalifont, Excalidraw's own hand-drawn font.
+  expect(label.fontFamily).toBe(5);
+  expect(label.y).toBeGreaterThan(image.y + image.height);
+  expect(label.x + label.width / 2).toBeCloseTo(image.x + image.width / 2, 0);
+  // Grouped, so that they move together.
+  expect(image.groupIds).toHaveLength(1);
+  expect(label.groupIds).toEqual(image.groupIds);
+});
+
+test("one undo takes an icon out together with its name", async ({ page, app }) => {
+  await openApp(page, app);
+  await openIcons(page);
+  await searchBox(page).fill("redis");
+  await insertButton(page, "redis (SVG Logos)").click();
+  await expect.poll(async () => (await liveElements(app)).length).toBe(2);
+
+  await page.keyboard.press("ControlOrMeta+z");
+
+  await expect.poll(async () => (await liveElements(app)).length).toBe(0);
+});

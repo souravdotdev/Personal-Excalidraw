@@ -5,6 +5,8 @@ import type { ExcalidrawElementSkeleton } from "@excalidraw/excalidraw/data/tran
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { BinaryFileData, BinaryFiles } from "@excalidraw/excalidraw/types";
 import { loadIconAssets, type IconAsset } from "./iconAssets";
+import { iconLabel, LABEL_GAP, LABEL_OF, loadLabelFont } from "./iconLabel";
+import { displayName } from "../shared/iconName";
 import type { ElementSpec } from "../shared/protocol";
 import { ApiError, copyBeforeEdit, createDrawing, ensureFolder, readDrawing } from "./api";
 import type { TabHandlers } from "./bridgeClient";
@@ -37,7 +39,7 @@ export function assertNotBusy({ editor, loading }: ClaudeWorkspace) {
 }
 
 /** Text is measured on a canvas, so the fonts have to be there first. */
-const loadFonts = () => document.fonts.load('20px "Excalifont"').catch(() => []);
+const loadFonts = loadLabelFont;
 
 /**
  * Checks that every id is used once and that arrows only join elements that
@@ -75,7 +77,7 @@ function toSkeleton({ label, text, type, icon, ...rest }: ElementSpec): Excalidr
 }
 
 /** How far an arrow stops short of the shape it points at, and how long one with a loose end is. */
-export const GAP = 8;
+export const GAP = LABEL_GAP;
 const LOOSE_LENGTH = 120;
 
 type Box = Pick<ExcalidrawElement, "x" | "y" | "width" | "height" | "angle" | "type">;
@@ -108,8 +110,7 @@ export function toElements(specs: ElementSpec[], assets?: ReadonlyMap<ElementSpe
   return toElementsAmong(specs, [], assets);
 }
 
-/** Marks the text under an icon, so that it can be told apart from what Claude added itself. */
-export const LABEL_OF = "labelFor";
+export { LABEL_OF };
 const labelFor = (element: object) => (element as { customData?: Record<string, string> }).customData?.[LABEL_OF];
 /** Whether the element only belongs to another: the words in a shape or under an icon. */
 export const isLabel = (element: object) => !!((element as { containerId?: string | null }).containerId || labelFor(element));
@@ -125,17 +126,13 @@ function pictureSize({ width, height }: ElementSpec, asset: Picture) {
   return { width: asset.width, height: asset.height };
 }
 
-/** The words under an icon, centred, linked to it by `customData`. */
-function iconLabel(spec: ElementSpec, id: string, box: { x: number; y: number; width: number; height: number }) {
-  const [text] = convertToExcalidrawElements(
-    [{
-      type: "text", id: `${id}-label`, text: spec.label!, x: 0, y: 0,
-      ...(spec.fontSize !== undefined && { fontSize: spec.fontSize }),
-      ...(spec.strokeColor !== undefined && { strokeColor: spec.strokeColor }),
-    } as unknown as ExcalidrawElementSkeleton],
-    { regenerateIds: false },
-  );
-  return { ...text, x: box.x + box.width / 2 - text.width / 2, y: box.y + box.height + GAP, customData: { [LABEL_OF]: id } };
+/**
+ * The words under an icon. A picture is named after the icon unless Claude gave
+ * other words, or "" for none; a set of shapes only has words if Claude gave some.
+ */
+function wordsUnder(spec: ElementSpec, asset: IconAsset) {
+  if (spec.label !== undefined) return spec.label;
+  return asset.kind === "image" ? displayName(spec.icon!) : "";
 }
 
 /**
@@ -257,8 +254,15 @@ export function toElementsAmong(
       } as unknown as ExcalidrawElementSkeleton],
       { regenerateIds: false },
     );
-    created.push({ ...image, boundElements: element.boundElements });
-    if (spec.label) created.push(iconLabel(spec, element.id, element) as ExcalidrawElement);
+    const words = wordsUnder(spec, asset);
+    // Grouped with its name, so that the two move together.
+    const groupId = words ? crypto.randomUUID() : undefined;
+    created.push({ ...image, boundElements: element.boundElements, ...(groupId && { groupIds: [groupId] }) });
+    if (words) {
+      created.push(
+        iconLabel({ text: words, imageId: element.id, box: element, groupId, fontSize: spec.fontSize, strokeColor: spec.strokeColor }),
+      );
+    }
   }
   // Sets of shapes are added as they are, moved so that their top left corner is at x, y.
   for (const { spec, asset } of icons) {
@@ -268,8 +272,14 @@ export function toElementsAmong(
     const y = spec.y ?? 0;
     const moved = asset.elements.map((element) => ({ ...element, x: element.x + x - left, y: element.y + y - top }));
     created.push(...moved);
-    if (spec.label) {
-      created.push(iconLabel(spec, spec.id!, { x, y, width: right - left, height: bottom - top }) as ExcalidrawElement);
+    const words = wordsUnder(spec, asset);
+    if (words) {
+      created.push(
+        iconLabel({
+          text: words, imageId: spec.id!, box: { x, y, width: right - left, height: bottom - top },
+          fontSize: spec.fontSize, strokeColor: spec.strokeColor,
+        }),
+      );
     }
   }
   return { created, attached, files: [...files.values()] };

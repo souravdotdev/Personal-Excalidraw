@@ -50,7 +50,10 @@ const Element: z.ZodType<ElementSpec> = z.strictObject({
   y: z.number().optional(),
   width: z.number().optional(),
   height: z.number().optional(),
-  label: z.string().optional().describe("Words inside a shape, or on an arrow"),
+  label: z.string().optional().describe(
+    "Words inside a shape, or on an arrow. On an image icon: the words under it, which are its own name " +
+      "(\"PostgreSQL\") unless given; \"\" for none",
+  ),
   text: z.string().optional().describe("The content of a free `text` element"),
   start: z.strictObject({ id: z.string() }).optional().describe("Arrow: the element it starts at"),
   end: z.strictObject({ id: z.string() }).optional().describe("Arrow: the element it ends at"),
@@ -137,7 +140,8 @@ const TOOLS: Record<string, Tool> = {
       "hand-drawn system design and wireframe shapes, and, if nothing built in matches, Iconify. " +
       "Best match first. Each result has an `id` such as \"logos:kubernetes\"; place it with an " +
       "element `{ type: \"icon\", icon: <id>, x, y, width?, height?, label? }` in create_drawing or " +
-      "edit_drawing. `kind` \"image\" is a picture that arrows can attach to; \"elements\" is a " +
+      "edit_drawing. `kind` \"image\" is a picture, written with its name under it (\"PostgreSQL\") unless " +
+      "`label` says otherwise (`label: \"\"` for no name), that arrows can attach to; \"elements\" is a " +
       "set of editable shapes, placed at its natural size, that arrows can't attach to. Try the " +
       "product's own name (\"postgres\", \"s3\"). Leave `query` out to list a category. " +
       "Categories: tech, gcp, aws, azure, system-design, wireframe.",

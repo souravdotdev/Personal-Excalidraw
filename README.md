@@ -79,6 +79,12 @@ values for your Mac.
 
 ### Claude Code
 
+## Icon names
+
+A logo or cloud icon from the Icons panel is added with its name under it ("PostgreSQL",
+"AWS"), in Excalidraw's hand-drawn font. The two are grouped, so they move together;
+ungroup them to keep only the logo.
+
 Run this once:
 
 ```sh
@@ -129,8 +135,11 @@ narrow it, `offset` for more). Each result has an `id`, for example
 
 - `x` and `y` are the top left corner. Give `width`, `height`, both or neither;
   one alone keeps the icon's proportions, neither gives about 80 px high.
-- `label` puts words centred under the icon, as a separate text element that moves
-  and is removed with it when Claude updates or removes the icon.
+- Logos and cloud icons are written with their name under them, in Excalidraw's
+  hand-drawn font ("PostgreSQL", "AWS"), like the ones you insert yourself. `label`
+  gives other words, and `"label": ""` leaves the name out. The name is a separate
+  text element, grouped with the icon, that moves and is removed with it when
+  Claude updates or removes the icon. Sets of shapes only get words if `label` is given.
 - Arrows connect to a placed logo like to any shape: `{ "type": "arrow", "start": { "id":
   "k8s" }, "end": { "id": "db" } }`, in the same call or a later edit.
 - Results whose `kind` is `elements` (the hand-drawn system design and wireframe

@@ -68,7 +68,8 @@ test("an arrow can bind to a placed icon, in the same edit or a later one", asyn
       { type: "arrow", start: { id: "web" }, end: { id: "pg" } },
     ],
   });
-  await expect.poll(async () => (await savedElements(app)).length).toBe(11);
+  // The icon, its name and the arrow.
+  await expect.poll(async () => (await savedElements(app)).length).toBe(12);
   let saved = await savedElements(app);
   const arrow = byId(saved, first.added[1]);
   expect(arrow.startBinding.elementId).toBe("web");
@@ -83,7 +84,7 @@ test("an arrow can bind to a placed icon, in the same edit or a later one", asyn
     path: ARCH,
     add: [{ type: "arrow", start: { id: "pg" }, end: { id: "db" } }],
   });
-  await expect.poll(async () => (await savedElements(app)).length).toBe(12);
+  await expect.poll(async () => (await savedElements(app)).length).toBe(13);
   saved = await savedElements(app);
   expect(byId(saved, second.added[0]).startBinding.elementId).toBe("pg");
   expect(byId(saved, "pg").boundElements).toHaveLength(2);
@@ -152,4 +153,41 @@ test("an unknown icon id changes nothing and says which one", async ({ page, app
   expect(byId(await savedElements(app), "db")).toBeDefined();
   expect(await app.drawing("New.excalidraw")).toBeNull();
   expect((await getTrash(app)).filter((entry: any) => entry.reason === "before-ai-edit")).toHaveLength(0);
+});
+
+test("an icon Claude places is named under it, like one from the sidebar, unless Claude says otherwise", async ({ page, app }) => {
+  await openApp(page, app);
+  const claude = await connectOverHttp(app);
+
+  await resultOf(claude, "create_drawing", {
+    path: "Names.excalidraw",
+    elements: [
+      { id: "pg", type: "icon", icon: "logos:postgresql", x: 0, y: 0 },
+      { id: "node", type: "icon", icon: "logos:nodejs-icon", x: 200, y: 0 },
+      { id: "aws", type: "icon", icon: "logos:aws", x: 400, y: 0 },
+      { id: "chime", type: "icon", icon: "logos:amazon-chime", x: 600, y: 0 },
+      { id: "gh", type: "icon", icon: "devicon:github-wordmark", x: 800, y: 0 },
+      { id: "gke", type: "icon", icon: "gcp:google-kubernetes-engine", x: 1000, y: 0 },
+      { id: "own", type: "icon", icon: "logos:docker-icon", x: 1200, y: 0, label: "Containers" },
+      { id: "bare", type: "icon", icon: "logos:redis", x: 1400, y: 0, label: "" },
+    ],
+  });
+
+  const saved = live((await app.drawing("Names.excalidraw"))!.elements);
+  const nameOf = (id: string) => saved.find((element) => element.id === `${id}-label`)?.text;
+  expect(nameOf("pg")).toBe("PostgreSQL");
+  expect(nameOf("node")).toBe("Node.js");
+  expect(nameOf("aws")).toBe("AWS");
+  expect(nameOf("chime")).toBe("Amazon Chime");
+  expect(nameOf("gh")).toBe("GitHub");
+  expect(nameOf("gke")).toBe("Google Kubernetes Engine");
+  expect(nameOf("own")).toBe("Containers");
+  expect(nameOf("bare")).toBeUndefined();
+
+  const label = saved.find((element) => element.id === "pg-label");
+  expect(label.fontFamily).toBe(5);
+  // Grouped with its icon.
+  expect(byId(saved, "pg").groupIds).toHaveLength(1);
+  expect(label.groupIds).toEqual(byId(saved, "pg").groupIds);
+  expect(byId(saved, "bare").groupIds).toEqual([]);
 });
