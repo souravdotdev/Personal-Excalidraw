@@ -10,10 +10,10 @@ import { IconifyUnreachable, type Iconify } from "./iconify";
 import { sanitiseSvg } from "./sanitise-svg";
 import type { Store } from "./store";
 
-/** In the order they are offered for browsing. */
-const CATEGORIES: IconCategory[] = [
-  { id: "tech", label: "Tech logos" },
-  { id: "symbols", label: "Symbols" },
+/** In the order they are offered for browsing. Some lead with their common icons. */
+export const CATEGORIES: (IconCategory & { ledByCommon?: boolean })[] = [
+  { id: "tech", label: "Tech logos", ledByCommon: true },
+  { id: "symbols", label: "Symbols", ledByCommon: true },
   { id: "gcp", label: "Google Cloud" },
   { id: "aws", label: "AWS" },
   { id: "azure", label: "Azure" },
@@ -116,8 +116,9 @@ function bestFirst(entries: Entry[], typed: string[]): Entry[] {
 
 const COMMON_PLACES = new Map(COMMON_ICONS.map((id, place) => [id, place]));
 
-/** Where browsing leads with the common icons: everything, and the categories they are listed in. */
-const LED_BY_COMMON = ["", "tech", "symbols"];
+/** Whether browsing opens on the common icons: "All" does, and the categories marked so. */
+const leadsWithCommon = (category: string) =>
+  !category || CATEGORIES.some(({ id, ledByCommon }) => id === category && ledByCommon);
 
 /** The listed common icons first, in list order; the rest stay as they were. */
 function commonFirst(entries: Entry[]): Entry[] {
@@ -245,7 +246,8 @@ export function createIcons(dir: string, iconify: Iconify, store: Store) {
     /** Categories that have icons: a downloaded set may be missing. */
     async categories(): Promise<IconCategory[]> {
       const { entries } = await catalogue();
-      return CATEGORIES.filter(({ id }) => entries.some((entry) => entry.icon.category === id));
+      const found = CATEGORIES.filter(({ id }) => entries.some((entry) => entry.icon.category === id));
+      return found.map(({ id, label }) => ({ id, label }));
     },
 
     /** Without a query, lists everything, so a category can be browsed. */
@@ -253,7 +255,7 @@ export function createIcons(dir: string, iconify: Iconify, store: Store) {
       const entries = [...(await catalogue()).entries, ...(await keptEntries())];
       const inCategory = category ? entries.filter((entry) => entry.icon.category === category) : entries;
       const typed = wordsOf(query);
-      const browsed = LED_BY_COMMON.includes(category) ? commonFirst(inCategory) : inCategory;
+      const browsed = leadsWithCommon(category) ? commonFirst(inCategory) : inCategory;
       const found = typed.length ? bestFirst(inCategory, typed) : browsed;
       const local = found.map(({ icon }) => icon);
       const page = (matches: Icon[]) => ({ icons: matches.slice(offset, offset + limit), total: matches.length });

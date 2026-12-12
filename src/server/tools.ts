@@ -4,7 +4,7 @@ import { McpServer, type CallToolResult, type ToolAnnotations } from "@modelcont
 import { z } from "zod";
 import type { ElementChange, ElementSpec, TreeNode } from "../shared/protocol";
 import type { Bridge } from "./bridge";
-import type { Icons } from "./icons";
+import { CATEGORIES, type Icons } from "./icons";
 import { StoreError, type Store } from "./store";
 import { summarise } from "./summary";
 
@@ -145,7 +145,7 @@ const TOOLS: Record<string, Tool> = {
       "`label` says otherwise (`label: \"\"` for no name), that arrows can attach to; \"elements\" is a " +
       "set of editable shapes, placed at its natural size, that arrows can't attach to. Try the " +
       "product's own name (\"postgres\", \"s3\"). Leave `query` out to list a category. " +
-      "Categories: tech, symbols, gcp, aws, azure, system-design, wireframe.",
+      `Categories: ${CATEGORIES.map(({ id }) => id).join(", ")}.`,
     input: z.object({
       query: z.string().default("").describe('What to look for, such as "kubernetes" or "load balancer"'),
       category: z.string().optional().describe("Only icons in this category"),
