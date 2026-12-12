@@ -3,7 +3,7 @@
 // to. Writes dist/fonts/snippet-mono.json, which the server embeds in every
 // code snippet's picture, and dist/web/fonts/note/fonts.json, which the page
 // measures notes with and embeds in their pictures; each with its licences.
-import { copyFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import subsetFont from "subset-font";
 
@@ -69,21 +69,9 @@ await writeFile(
 await copyFile(new URL("../assets/fonts/JetBrainsMono-OFL.txt", import.meta.url), new URL("JetBrainsMono-OFL.txt", out));
 console.log(`Snippet font: ${original.length} → ${woff2.length} bytes, advance ${advanceOf(sfnt)} em`);
 
-// Notes: Excalifont for headings (OFL-1.1, no Reserved Font Name, so it may be
-// subset), Nunito for the text (OFL-1.1), and the code font for inline code.
-// Each face is a list of parts by script; a note's picture embeds only the
-// parts its text needs.
-const subset = async (font) => (await subsetFont(font, CHARACTERS, { targetFormat: "woff2" })).toString("base64");
-
-/** The editor splits Excalifont by script; the Latin part is the one that keeps the most of these characters. */
-async function excalifont() {
-  const dir = fileURLToPath(new URL("../node_modules/@excalidraw/excalidraw/dist/prod/fonts/Excalifont/", import.meta.url));
-  const chunks = await Promise.all(
-    (await readdir(dir)).filter((name) => name.endsWith(".woff2")).map(async (name) => subset(await readFile(dir + name))),
-  );
-  return [{ range: RANGES.latin, woff2: chunks.sort((a, b) => b.length - a.length)[0] }];
-}
-
+// Notes: Nunito (OFL-1.1) for their headings and text, and the code font for
+// inline code. Each face is a list of parts by script; a note's picture embeds
+// only the parts its text needs.
 /** A Fontsource font's files for these scripts, as they are: Fontsource already cut them to their range. */
 const parts = (pkg, family, face, scripts) =>
   Promise.all(
@@ -96,7 +84,6 @@ const parts = (pkg, family, face, scripts) =>
 const nunito = (face) => parts("nunito", "nunito", face, ["latin", "latin-ext", "cyrillic"]);
 
 const noteFonts = {
-  heading: await excalifont(),
   regular: await nunito("400-normal"),
   bold: await nunito("700-normal"),
   italic: await nunito("400-italic"),
@@ -109,7 +96,7 @@ const noteFonts = {
 const noteOut = new URL("../dist/web/fonts/note/", import.meta.url);
 await mkdir(noteOut, { recursive: true });
 await writeFile(new URL("fonts.json", noteOut), JSON.stringify(noteFonts));
-for (const licence of ["Excalifont-OFL.txt", "Nunito-OFL.txt", "JetBrainsMono-OFL.txt"]) {
+for (const licence of ["Nunito-OFL.txt", "JetBrainsMono-OFL.txt"]) {
   await copyFile(new URL(`../assets/fonts/${licence}`, import.meta.url), new URL(licence, noteOut));
 }
 console.log(

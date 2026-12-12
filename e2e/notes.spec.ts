@@ -58,8 +58,8 @@ test("a note with a heading, lists and a table is drawn as a tidy card that keep
   expect(note.customData.snippet).toMatchObject({ kind: "note", source: WRITTEN });
 
   const svg = await pictureOf(app, note.fileId);
-  // Its fonts travel with it: the hand-drawn one for the heading, and the body's.
-  expect(svg).toMatch(/@font-face\{font-family:"Note Excalifont";src:url\(data:font\/woff2;base64,/);
+  // Its fonts travel with it, and the heading is in the text's own, bold.
+  expect(svg).not.toContain("Excalifont");
   expect(svg).toMatch(/@font-face\{font-family:"Note Nunito";src:url\(data:font\/woff2;base64,/);
   expect(svg).not.toMatch(/https?:\/\/(?!www\.w3\.org)/);
 
@@ -225,7 +225,7 @@ test("a view-only tab offers no way to add a note", async ({ page, app }) => {
 });
 
 test("the licences of the fonts inside notes are served beside them", async ({ app }) => {
-  for (const font of ["Excalifont", "Nunito", "JetBrainsMono"]) {
+  for (const font of ["Nunito", "JetBrainsMono"]) {
     const response = await fetch(`${app.url}/fonts/note/${font}-OFL.txt`);
     expect(response.status).toBe(200);
     expect(await response.text()).toContain("SIL OPEN FONT LICENSE Version 1.1");

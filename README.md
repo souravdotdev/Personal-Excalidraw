@@ -162,8 +162,7 @@ an ordinary picture still crops it. A view-only tab can't add or edit snippets.
 
 ## Notes
 
-**Note**, in the editor's menu, adds a short note as a clean card: headings (in
-Excalidraw's hand-drawn font), bold, italic, bullet, numbered and task lists,
+**Note**, in the editor's menu, adds a short note as a clean card: headings, bold, italic, bullet, numbered and task lists,
 inline code, code blocks, block quotes, tables and dividers, wrapped at a reading
 width, on a light card (or a dark one). You write it as rich text, in an editor
 that looks like the card. Markdown typing shortcuts work (`# `, `- `, `1. `,
@@ -186,10 +185,10 @@ the text you typed and does nothing. Select a note and press **Edit**, or
 double-click it, to change it; applying is one undo step. A note is a picture with
 its fonts inside it, so it looks the same on every machine and in exports.
 
-The fonts are Excalifont (headings), Nunito (text) and JetBrains Mono (code),
-all under the SIL Open Font License 1.1. A note carries them for Latin
-(accented letters included), Cyrillic and, in code, Greek; headings and code
-snippets carry Latin only. Other characters (arrows, box drawing, most maths
+The fonts are Nunito (headings and text) and JetBrains Mono (code),
+both under the SIL Open Font License 1.1. A note carries them for Latin
+(accented letters included), Cyrillic and, in code, Greek; code snippets carry
+Latin only. Other characters (arrows, box drawing, most maths
 symbols, Chinese, Japanese, Korean, emoji) are drawn in whatever font the
 viewer's machine has, so they can look different elsewhere. Their licences are in
 [assets/fonts](assets/fonts) and are served beside the fonts at

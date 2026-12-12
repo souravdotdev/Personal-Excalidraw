@@ -346,3 +346,15 @@ test("the note editor fills the dialog", async ({ page, app }) => {
   // All of the dialog's width, less the editor's own border.
   expect(box.width).toBeGreaterThan(header.width - 4);
 });
+
+test("a heading is written in the same font as the text", async ({ page, app }) => {
+  await openApp(page, app);
+  await newNote(page);
+  await markdownBox(page).pressSequentially("# Title");
+  await markdownBox(page).press("Enter");
+  await markdownBox(page).pressSequentially("Text");
+
+  const box = markdownBox(page);
+  const font = (locator: typeof box) => locator.evaluate((element) => getComputedStyle(element).fontFamily);
+  expect(await font(box.getByRole("heading", { name: "Title" }))).toBe(await font(box.getByRole("paragraph").first()));
+});

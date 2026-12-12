@@ -1276,15 +1276,17 @@ main:has(.excalidraw.theme--dark) .sidebar-show {
 /* The card's headings have one weight: the hand-drawn face. */
 .note-editor .ProseMirror :is(h1, h2, h3, h4, h5, h6) {
   color: var(--note-heading);
-  font-family: var(--note-heading-font);
-  font-weight: 400;
-  font-synthesis: none;
+  font-weight: 700;
   letter-spacing: normal;
 }
 
-.note-editor .ProseMirror :is(h1, h2, h3, h4, h5, h6) * {
+/* Bold is as bold as a heading gets, and code keeps the one weight it has. */
+.note-editor .ProseMirror :is(h1, h2, h3, h4, h5, h6) strong {
+  font-weight: 700;
+}
+
+.note-editor .ProseMirror :is(h1, h2, h3, h4, h5, h6) code {
   font-weight: 400;
-  font-style: normal;
 }
 
 /* A little more air above a heading that follows something, as on the card. */

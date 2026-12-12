@@ -8,7 +8,7 @@
 import { Lexer, type Token, type Tokens } from "marked";
 import { MAX_CHARACTERS, MAX_LINES, type NoteSource, type SnippetTheme } from "../shared/snippet";
 
-type Face = "heading" | "regular" | "bold" | "italic" | "boldItalic" | "mono";
+type Face = "regular" | "bold" | "italic" | "boldItalic" | "mono";
 
 /** One script's part of a face: the characters it holds, as a CSS unicode-range, and the font, as base64 woff2. */
 interface FontPart {
@@ -30,7 +30,6 @@ function covers(range: string, used: Set<number>): boolean {
 
 /** How each face is named and described, in the page and in the picture. */
 const FACES: Record<Face, { family: string; weight: number; style: "normal" | "italic" }> = {
-  heading: { family: "Note Excalifont", weight: 400, style: "normal" },
   regular: { family: "Note Nunito", weight: 400, style: "normal" },
   bold: { family: "Note Nunito", weight: 700, style: "normal" },
   italic: { family: "Note Nunito", weight: 400, style: "italic" },
@@ -101,14 +100,12 @@ export function cardVariables(theme: SnippetTheme): Record<`--note-${string}`, s
         [`--note-h${index + 1}-line`, px(line)],
       ]),
     ),
-    "--note-heading-font": `"${FACES.heading.family}", cursive`,
     "--note-body-font": `"${FACES.regular.family}", sans-serif`,
     "--note-mono-font": `"${FACES.mono.family}", monospace`,
     "--note-size": px(BODY.size),
     "--note-line": px(BODY.line),
     "--note-mono-size": px(Math.round(BODY.size * MONO_SCALE * 2) / 2),
     "--note-mono-scale": String(MONO_SCALE),
-    "--note-width": px(MAX_CONTENT),
     "--note-padding": px(PADDING),
     "--note-gap": px(BLOCK_GAP),
     "--note-list-indent": px(LIST_INDENT),
@@ -198,8 +195,7 @@ const decode = (text: string) =>
 
 /** The face for text that is bold and/or italic in a run of `base`. */
 function emphasised(base: Style, change: { bold?: boolean; italic?: boolean }): Style {
-  // Headings have one face: the hand-drawn one.
-  if (base.face === "heading" || base.face === "mono") return base;
+  if (base.face === "mono") return base;
   const bold = change.bold || base.face === "bold" || base.face === "boldItalic";
   const italic = change.italic || base.face === "italic" || base.face === "boldItalic";
   return { ...base, face: bold ? (italic ? "boldItalic" : "bold") : italic ? "italic" : "regular" };
@@ -394,7 +390,7 @@ class Layout {
     switch (token.type) {
       case "heading": {
         const { size, line } = HEADINGS[Math.min(token.depth, HEADINGS.length) - 1];
-        const style: Style = { face: "heading", size, colour: colours.heading };
+        const style: Style = { face: "bold", size, colour: colours.heading };
         return this.paragraph(runsOf(token.tokens, style, colours), x, y + (y > 0 ? HEADING_AIR : 0), width, line);
       }
       case "paragraph":
@@ -559,7 +555,7 @@ function fit(natural: number[], room: number): number[] {
 
 const escape = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
-const CLASSES: Record<Face, string> = { heading: "h", regular: "r", bold: "b", italic: "i", boldItalic: "bi", mono: "m" };
+const CLASSES: Record<Face, string> = { regular: "r", bold: "b", italic: "i", boldItalic: "bi", mono: "m" };
 
 /** Checks a note the way the user would put it right. */
 function check(source: string) {
@@ -634,7 +630,7 @@ export async function renderNote({ source, theme }: NoteSource): Promise<string>
     });
   const classRules = (Object.keys(FACES) as Face[]).map((face) => {
     const { family, weight, style } = FACES[face];
-    const fallback = face === "mono" ? "monospace" : face === "heading" ? "cursive" : "sans-serif";
+    const fallback = face === "mono" ? "monospace" : "sans-serif";
     return `.${CLASSES[face]}{font-family:"${family}",${fallback};font-weight:${weight};font-style:${style}}`;
   });
 
