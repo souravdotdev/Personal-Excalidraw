@@ -3,7 +3,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { drawingWith } from "./api";
-import { chooseAction, drawRectangle, entry, expectOpen, openApp, openDrawing } from "./editor";
+import { chooseAction, drawRectangle, drop, entry, expectOpen, openApp, openDrawing } from "./editor";
 import { DEFAULT_DRAWING, expect, test, type App } from "./fixtures";
 
 const exportDialog = (page: Page) => page.getByRole("dialog", { name: "Export to folder" });
@@ -91,6 +91,42 @@ test("a failed export leaves existing files as they were and says why", async ({
   // Nothing half written is left behind either.
   expect(await readdir(join(app.dir, ".excalidraw-app/tmp")).catch(() => [])).toEqual([]);
   expect(await filesIn(app)).toEqual(["Plan.excalidraw", "Plan.excalidraw.png", "Plan.excalidraw.svg"]);
+});
+
+test("the open drawing is saved first, and an embedded export dropped back in opens as a drawing", async ({ page, app }) => {
+  await app.write("Plan.excalidraw", drawingWith("box"));
+  await openApp(page, app);
+  await drawRectangle(page);
+
+  // Well inside the time autosave would take by itself.
+  await exportFromEditor(page);
+  await exportDialog(page).getByRole("button", { name: "Export", exact: true }).click();
+  await expect(exportDialog(page).getByRole("status")).toContainText("Plan.excalidraw.png");
+  await exportDialog(page).getByRole("button", { name: "Close" }).click();
+  const png = await readFile(join(app.dir, "Plan.excalidraw.png"));
+  const svg = await readFile(join(app.dir, "Plan.excalidraw.svg"));
+
+  await drop(page, [{ name: "Plan.excalidraw.png", content: png, type: "image/png" }]);
+  await expectOpen(page, "Plan 2.excalidraw");
+  await drop(page, [{ name: "Plan.excalidraw.svg", content: svg, type: "image/svg+xml" }]);
+  await expectOpen(page, "Plan 3.excalidraw");
+
+  for (const path of ["Plan 2.excalidraw", "Plan 3.excalidraw"]) {
+    expect((await app.drawing(path))!.elements.map((e) => e.type)).toEqual(["rectangle", "rectangle"]);
+  }
+});
+
+test("without the drawing embedded, an export is only a picture", async ({ page, app }) => {
+  await app.write("Plan.excalidraw", drawingWith("box"));
+  await openApp(page, app);
+
+  await exportFromEditor(page);
+  await exportDialog(page).getByRole("checkbox", { name: "Embed the drawing" }).uncheck();
+  await exportDialog(page).getByRole("button", { name: "Export", exact: true }).click();
+  await expect(exportDialog(page).getByRole("status")).toContainText("Plan.excalidraw.png");
+
+  expect(await readFile(join(app.dir, "Plan.excalidraw.svg"), "utf8")).not.toContain("excalidraw+json");
+  expect((await readFile(join(app.dir, "Plan.excalidraw.png"))).includes("excalidraw")).toBe(false);
 });
 
 test("a drawing that isn't open can be exported from its menu in the sidebar, in one format", async ({ page, app }) => {

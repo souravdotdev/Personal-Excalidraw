@@ -1,37 +1,8 @@
 // Bringing a file in by dragging it into the app.
 import { readFile } from "node:fs/promises";
-import type { Page } from "@playwright/test";
 import { drawingWith } from "./api";
-import { drawRectangle, entry, expectOpen, openApp, openDrawing } from "./editor";
+import { drawRectangle, drop, entry, expectOpen, openApp, openDrawing } from "./editor";
 import { DEFAULT_DRAWING, expect, test, type App } from "./fixtures";
-
-const CANVAS = "canvas.excalidraw__canvas.interactive";
-
-interface Dropped {
-  name: string;
-  content: string | Buffer;
-  type?: string;
-}
-
-/** Drops files onto the app, as if dragged from Finder. */
-async function drop(page: Page, files: Dropped[], onto = CANVAS) {
-  const dataTransfer = await page.evaluateHandle(
-    (files) => {
-      const transfer = new DataTransfer();
-      for (const { name, base64, type } of files) {
-        const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
-        transfer.items.add(new File([bytes], name, { type }));
-      }
-      return transfer;
-    },
-    files.map(({ name, content, type = "" }) => ({
-      name,
-      type,
-      base64: Buffer.from(content).toString("base64"),
-    })),
-  );
-  await page.dispatchEvent(onto, "drop", { dataTransfer, clientX: 700, clientY: 400 });
-}
 
 const elementIds = async (app: App, path: string) =>
   (await app.drawing(path))?.elements.map((e) => e.id);
