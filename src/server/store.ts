@@ -93,7 +93,26 @@ function isLibrary(content: string): boolean {
   }
 }
 
-export function createStore(root: string) {
+/** What the store tells the folder's history about. */
+export interface HistoryEvents {
+  /** A drawing was saved or created. */
+  changed(): void;
+  /**
+   * Keeps a version now, if anything changed. Called before and after a rename,
+   * move, trash or restore, so that the history shows each cleanly. Never fails.
+   */
+  record(message: string): Promise<void>;
+}
+
+/** Runs a change to the drawings folder with a version kept just before it and just after. */
+async function recorded<T>(history: HistoryEvents | undefined, message: string, change: () => Promise<T>): Promise<T> {
+  await history?.record("Edited");
+  const result = await change();
+  await history?.record(message);
+  return result;
+}
+
+export function createStore(root: string, history?: HistoryEvents) {
   const trash = createTrash(join(root, APP_DIR, "trash"));
 
   /**
@@ -462,6 +481,7 @@ export function createStore(root: string) {
           await rm(staged, { force: true });
         }
         await syncDirectory(dirname(file));
+        history?.changed();
         return { hash };
       });
     },
@@ -485,7 +505,7 @@ export function createStore(root: string) {
     async move(from: string, to: string): Promise<void> {
       const source = await resolveEntry(from);
       const target = await resolveEntry(to);
-      return serialised(async () => {
+      return serialised(() => recorded(history, `Moved ${from} to ${to}`, async () => {
         const { isFolder, isDirectory } = await inspect(source, from);
         if (!isFolder && !(from.endsWith(DRAWING_EXTENSION) && to.endsWith(DRAWING_EXTENSION))) {
           throw new StoreError("invalid-path", `A drawing's name ends in ${DRAWING_EXTENSION}`);
@@ -503,13 +523,13 @@ export function createStore(root: string) {
         }
         await syncDirectory(dirname(target));
         if (dirname(source) !== dirname(target)) await syncDirectory(dirname(source));
-      });
+      }));
     },
 
     /** Moves a drawing or a folder, with everything in it, to the trash. */
     async moveToTrash(path: string): Promise<TrashEntry> {
       const source = await resolveEntry(path);
-      return serialised(async () => {
+      return serialised(() => recorded(history, `Moved ${path} to the trash`, async () => {
         const { isFolder } = await inspect(source, path);
         if (!isFolder && !path.endsWith(DRAWING_EXTENSION)) {
           throw new StoreError("invalid-path", "Only drawings and folders go to the trash");
@@ -520,7 +540,7 @@ export function createStore(root: string) {
         );
         await syncDirectory(dirname(source));
         return entry;
-      });
+      }));
     },
 
     /**
@@ -556,7 +576,7 @@ export function createStore(root: string) {
      * name is taken it gets a new one. Returns where it ended up.
      */
     async restore(id: string): Promise<{ path: string }> {
-      return serialised(async () => {
+      return serialised(() => recorded(history, "Restored from the trash", async () => {
         const { entry, payload } = await findInTrash(id);
 
         const slash = entry.originalPath.lastIndexOf("/");
@@ -580,7 +600,7 @@ export function createStore(root: string) {
           await trash.remove(id);
           return { path: parent ? `${parent}/${candidate}` : candidate };
         }
-      });
+      }));
     },
 
     /** Removes one item in the trash for good. */
@@ -630,6 +650,7 @@ export function createStore(root: string) {
               throw error;
             }
             await syncDirectory(dirname(file));
+            history?.changed();
             return { path: parent ? `${parent}/${candidate}` : candidate };
           }
         } finally {
@@ -709,6 +730,7 @@ export function createStore(root: string) {
           await rm(staged, { force: true });
         }
         await syncDirectory(dirname(file));
+        history?.changed();
         return { hash: hashOf(content) };
       });
     },

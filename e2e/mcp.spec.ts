@@ -84,7 +84,9 @@ test("no tool offers to delete, move or rename, and reading changes nothing", as
 
   for (const { name } of tools) expect(name).not.toMatch(/delete|remove|trash|move|rename/);
   expect(await app.fileStamp("Work/Architecture.excalidraw")).toBe(before);
-  expect(await readdir(app.dir, { recursive: true })).toEqual(["Work", "Work/Architecture.excalidraw"]);
+  // The app's own hidden data (such as its history) aside.
+  const files = (await readdir(app.dir, { recursive: true })).filter((path) => !path.startsWith(".excalidraw-app"));
+  expect(files).toEqual(["Work", "Work/Architecture.excalidraw"]);
 });
 
 test("a website can't reach Claude's tools through the user's browser", async ({ app }) => {

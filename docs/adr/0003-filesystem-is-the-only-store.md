@@ -1,6 +1,6 @@
 # The filesystem is the only store
 
-Drawings must be ordinary files the user controls, can back up and can open elsewhere. Everything the app knows lives in the drawings folder: drawings are `.excalidraw` files, folders are real directories, and the app's own data (trash, cached icons, library, temporary files) sits in a hidden `.excalidraw-app/` directory. There is no database, which would be a second source of truth that drifts whenever files change outside the app.
+Drawings must be ordinary files the user controls, can back up and can open elsewhere. Everything the app knows lives in the drawings folder: drawings are `.excalidraw` files, folders are real directories, and the app's own data (trash, cached icons, library, the version history, temporary files) sits in a hidden `.excalidraw-app/` directory. The history is a git repository there (see ADR 0005): files too, not a database. There is no database, which would be a second source of truth that drifts whenever files change outside the app.
 
 ## Consequences
 

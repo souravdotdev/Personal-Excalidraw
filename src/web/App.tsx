@@ -5,6 +5,7 @@ import { ExportDialog } from "./ExportDialog";
 import { FileBrowser } from "./FileBrowser";
 import { useFileDrop } from "./fileDrop";
 import { SidebarGlyph } from "./glyphs";
+import { HistoryNotice } from "./HistoryView";
 import { fileName } from "./paths";
 import { useSidebar } from "./useSidebar";
 import { QuickSwitcher, useSwitcherShortcut } from "./QuickSwitcher";
@@ -71,6 +72,7 @@ export function App() {
               onDismiss={dismissConflict}
             />
           )}
+          <HistoryNotice />
           {error && (
             <div className="notice" role="alert">
               <span>{error}</span>

@@ -17,6 +17,8 @@ RUN npm run build
 
 # The server is bundled into one file, so the final image needs no node_modules.
 FROM node:24-slim
+# Keeps the private version history of the drawings.
+RUN apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 ENV NODE_ENV=production PORT=3777 DRAWINGS_DIR=/drawings SETTINGS_DIR=/settings
 COPY package.json ./

@@ -1274,6 +1274,153 @@ body {
   }
 }
 
+/* The open drawing's history: a button beside the editor's own, in its theme,
+   and a dialog in the trash dialog's dark style. */
+.history-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--lg-button-size, 36px);
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--border-radius-lg, 8px);
+  background: var(--island-bg-color, #fff);
+  box-shadow: var(--shadow-island, 0 0 0 1px #0002);
+  color: var(--text-primary-color, #1b1b1f);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition:
+    transform 150ms var(--ease-out),
+    background-color 150ms ease;
+}
+
+.history-button:active,
+.history-list button:active {
+  transform: scale(0.97);
+}
+
+.history-dialog {
+  width: min(880px, calc(100vw - 48px));
+}
+
+.history-dialog header {
+  padding: 14px 0 10px;
+}
+
+.history-heading {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.history-heading h2 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.history-heading span {
+  overflow: hidden;
+  color: var(--sb-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history-empty {
+  margin: 4px 0 8px;
+  color: var(--sb-muted);
+}
+
+.history-body {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 12px;
+  height: min(440px, calc(100vh - 200px));
+}
+
+.history-dialog .history-list {
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--sb-border);
+  border-radius: 8px;
+  background: var(--sb-input);
+  scrollbar-color: #ffffff26 transparent;
+  scrollbar-width: thin;
+}
+
+.history-dialog .history-list li {
+  display: block;
+  padding: 0;
+  border-top: 0;
+}
+
+.history-dialog .history-list button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.history-list button span {
+  color: var(--sb-muted);
+  font-size: 12px;
+}
+
+.history-dialog .history-list button[aria-current="true"] {
+  background: var(--sb-active);
+  color: #fff;
+}
+
+.history-dialog :focus-visible {
+  outline: 2px solid var(--sb-accent);
+  outline-offset: 1px;
+}
+
+.history-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+/* Drawings are made on a light canvas, so the preview is one too. */
+.history-picture {
+  flex: 1;
+  min-height: 0;
+  padding: 12px;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.history-picture svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transition: opacity 150ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .history-button:hover {
+    background: var(--button-hover-bg, #f1f0ff);
+  }
+
+  .history-dialog .history-list button:not([aria-current="true"]):hover {
+    background: var(--sb-hover);
+  }
+}
+
 /* Reduced motion keeps the fades and drops the movement. */
 @media (prefers-reduced-motion: reduce) {
   .file-browser,

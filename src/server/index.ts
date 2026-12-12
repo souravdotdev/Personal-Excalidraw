@@ -18,6 +18,7 @@ import { createIconify, IconifyUnreachable } from "./iconify";
 import { createIcons } from "./icons";
 import { guardUpgrades, securityGuard } from "./security";
 import { createFolders } from "./folders";
+import { HistoryUnavailable } from "./history";
 import { createSearch } from "./search";
 import { StoreError } from "./store";
 import { createMcpServer, runTool } from "./tools";
@@ -32,7 +33,7 @@ const folders = await createFolders({
   onChange: (folder) => bridge.announce({ type: "folder", path: folder.path }),
 });
 // Follows the folder in use, so everything below switches with it.
-const { store } = folders;
+const { store, history } = folders;
 const iconify = createIconify(process.env.ICONIFY_URL ?? "https://api.iconify.design");
 const icons = createIcons("./dist/icons", iconify, store);
 
@@ -55,6 +56,9 @@ app.use(securityGuard);
 app.onError((error, c) => {
   if (error instanceof StoreError) {
     return c.json({ error: error.code, message: error.message }, STATUS[error.code]);
+  }
+  if (error instanceof HistoryUnavailable) {
+    return c.json({ message: error.message }, 503);
   }
   if (error instanceof IconifyUnreachable) {
     return c.json({ error: "unreachable", message: error.message }, STATUS.unreachable);
@@ -158,6 +162,20 @@ app.use("/api/snippets/*", appOnly);
 app.use("/api/duplicate", appOnly);
 
 app.post("/api/duplicate", async (c) => c.json(await store.duplicate(pathOf(c)), 201));
+
+app.use("/api/history", appOnly);
+app.use("/api/history/*", appOnly);
+
+app.get("/api/history/status", (c) => c.json(history.status()));
+
+app.get("/api/history", async (c) => c.json({ versions: await history.versions(pathOf(c)) }));
+
+app.get("/api/history/version", async (c) =>
+  c.body(await history.read(pathOf(c), c.req.query("id") ?? ""), 200, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+  }),
+);
 
 app.get("/api/browse", async (c) => c.json(await folders.list(c.req.query("path"))));
 
@@ -279,12 +297,19 @@ warmUp();
 guardUpgrades(server as Server);
 const bridge = createBridge(server as Server);
 
+let stopping = false;
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
-  process.on(signal, () => {
+  process.on(signal, async () => {
+    if (stopping) return;
+    stopping = true;
     // Open WebSockets would keep the server from closing.
     bridge.close();
-    // Let requests in flight finish, so a save isn't cut off.
-    server.close(() => process.exit(0));
+    // Changes waiting for a quiet moment are kept first, before the time
+    // allowed to close runs out. It never fails.
+    await history.record("Kept when the app stopped");
+    // Let requests in flight finish, so a save isn't cut off, and keep what
+    // they saved too.
+    server.close(() => void history.record("Kept when the app stopped").then(() => process.exit(0)));
     setTimeout(() => process.exit(0), 3000).unref();
   });
 }
