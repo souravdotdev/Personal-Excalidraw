@@ -1,6 +1,8 @@
 // Before anything is typed, the hand-written list of common tech leads.
+import { readFileSync } from "node:fs";
+import type { IconifyJSON } from "@iconify/types";
 import { COMMON_ICONS } from "../src/server/common-icons";
-import { expect, test } from "./fixtures";
+import { expect, test, type App } from "./fixtures";
 import { searchIcons } from "./icons";
 
 const ids = (result: { icons: { id: string }[] }) => result.icons.map((icon) => icon.id);
@@ -10,6 +12,24 @@ const isOptional = (id: string) => /^(aws|azure):/.test(id);
 
 /** The listed ids, in list order, leaving out optional ones that weren't found. */
 const present = (listed: string[], found: string[]) => listed.filter((id) => !isOptional(id) || found.includes(id));
+
+/** A set's ids as the set itself lists them, which is the order they are browsed in. */
+function setIds(prefix: string): string[] {
+  const file = new URL(import.meta.resolve(`@iconify-json/${prefix}/icons.json`));
+  const { icons }: IconifyJSON = JSON.parse(readFileSync(file, "utf8"));
+  return Object.entries(icons).flatMap(([name, { hidden }]) => (hidden ? [] : [`${prefix}:${name}`]));
+}
+
+/** Everything in a category, a page at a time. */
+async function browseAll(app: App, category: string) {
+  const all: string[] = [];
+  for (let offset = 0, total = 1; offset < total; offset += 200) {
+    const page = await searchIcons(app, { category, offset, limit: 200 });
+    total = page.total;
+    all.push(...ids(page));
+  }
+  return all;
+}
 
 test("All opens on the common icons, in list order", async ({ app }) => {
   const found = ids(await searchIcons(app, { limit: 200 }));
@@ -32,3 +52,25 @@ for (const [category, label, sets] of [
     expect(found.slice(0, own.length)).toEqual(own);
   });
 }
+
+test("everything else follows in its usual order, and pages never repeat or skip an icon", async ({ app }) => {
+  const usual = ["logos", "devicon", "simple-icons"].flatMap(setIds);
+  const own = COMMON_ICONS.filter((id) => usual.includes(id));
+
+  expect(await browseAll(app, "tech")).toEqual([...own, ...usual.filter((id) => !own.includes(id))]);
+
+  const all = await browseAll(app, "");
+  expect(new Set(all).size).toBe(all.length);
+});
+
+test("other categories and typed searches are ordered as before", async ({ app }) => {
+  // Some of Google Cloud's are on the list, but only All leads with them.
+  expect(COMMON_ICONS).toContain("gcp:cloud-run");
+  expect(await browseAll(app, "gcp")).toEqual(setIds("gcp"));
+  const [shape] = ids(await searchIcons(app, { category: "system-design" }));
+  expect(shape).toBe("system-design:server");
+
+  // JavaScript heads the list, and still comes after what was typed exactly.
+  const found = ids(await searchIcons(app, { q: "java" }));
+  expect(found.slice(0, 2)).toEqual(["logos:java", "devicon:java"]);
+});
