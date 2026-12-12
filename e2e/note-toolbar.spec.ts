@@ -242,5 +242,21 @@ test("a button is unavailable where it would do nothing", async ({ page, app }) 
   await unavailable("task", ["Quote"]);
   await unavailable("listed", ["Task list"]);
   await box.getByText("plain").click();
-  for (const name of await toolbar(page).getByRole("button").all()) await expect(name).toBeEnabled();
+  for (const each of await toolbar(page).getByRole("button").all()) await expect(each).toBeEnabled();
+});
+
+test("a heading, code block or task is turned into one another in one press", async ({ page, app }) => {
+  const box = await writeNote(page, app);
+  await paste(box, "## one\n\n```\ntwo\n```\n\n- [ ] three\n\n- [ ] four");
+
+  await box.getByText("one").click();
+  await press(page, "Task list");
+  await box.getByText("two").click();
+  await press(page, "Task list");
+  await box.getByRole("paragraph").getByText("three").click();
+  await press(page, "Heading 1");
+  await box.getByRole("paragraph").getByText("four").click();
+  await press(page, "Code block");
+
+  expect(await insertWritten(page, app)).toBe("- [ ] one\n- [ ] two\n\n# three\n\n```\nfour\n```");
 });

@@ -26,29 +26,33 @@ interface Tool {
   applies?: (editor: Editor) => boolean;
   /** A block, which a table's cell can't hold: a cell of a Markdown table is one line. */
   block?: boolean;
+  /** Where it works though Tiptap's `can()` says it wouldn't, as it does of what it has to lift out first. */
+  lifts?: (editor: Editor) => boolean;
   /** Where else it can't be used. */
   unavailable?: (editor: Editor) => boolean;
 }
+
+const isOn = (name: string) => (editor: Editor) => editor.isActive(name);
 
 const heading = (level: 1 | 2 | 3): Tool => ({
   name: `Heading ${level}`,
   face: `H${level}`,
   block: true,
   applies: (editor) => editor.isActive("heading", { level }),
+  lifts: isOn("taskItem"),
   run: (chain) => chain.toggleHeading({ level }),
 });
 
-const isOn = (name: string) => (editor: Editor) => editor.isActive(name);
-
-/** Whether the list the cursor is in, the innermost if they are nested, is of this kind. */
-const inList = (kind: string) => (editor: Editor) => {
+/** The kind of list the cursor is in, the innermost if they are nested. */
+function listAt(editor: Editor): string | undefined {
   const { $from } = editor.state.selection;
   for (let depth = $from.depth; depth > 0; depth--) {
     const { name } = $from.node(depth).type;
-    if (name === "bulletList" || name === "orderedList" || name === "taskList") return name === kind;
+    if (name === "bulletList" || name === "orderedList" || name === "taskList") return name;
   }
-  return false;
-};
+}
+
+const inList = (kind: string) => (editor: Editor) => listAt(editor) === kind;
 
 /** Puts a block beside what is selected, not over it. */
 const beside = (chain: ChainedCommands) =>
@@ -66,13 +70,45 @@ const GROUPS: Tool[][] = [
     { name: "Inline code", applies: isOn("code"), face: "</>", run: (chain) => chain.toggleCode() },
   ],
   [
-    { name: "Bulleted list", applies: inList("bulletList"), face: <BulletListGlyph />, block: true, run: (chain) => chain.toggleBulletList() },
-    { name: "Numbered list", applies: inList("orderedList"), face: <NumberedListGlyph />, block: true, run: (chain) => chain.toggleOrderedList() },
-    { name: "Task list", applies: inList("taskList"), face: <TaskListGlyph />, block: true, run: (chain) => chain.toggleTaskList() },
+    {
+      name: "Bulleted list",
+      applies: inList("bulletList"),
+      face: <BulletListGlyph />,
+      block: true,
+      run: (chain) => chain.toggleBulletList(),
+    },
+    {
+      name: "Numbered list",
+      applies: inList("orderedList"),
+      face: <NumberedListGlyph />,
+      block: true,
+      run: (chain) => chain.toggleOrderedList(),
+    },
+    {
+      name: "Task list",
+      applies: inList("taskList"),
+      face: <TaskListGlyph />,
+      block: true,
+      run: (chain) => chain.toggleTaskList(),
+      lifts: (editor) => !listAt(editor) && (editor.isActive("heading") || editor.isActive("codeBlock")),
+    },
   ],
   [
-    { name: "Quote", applies: isOn("blockquote"), face: <QuoteGlyph />, block: true, run: (chain) => chain.toggleBlockquote() },
-    { name: "Code block", applies: isOn("codeBlock"), face: <CodeBlockGlyph />, block: true, run: (chain) => chain.toggleCodeBlock() },
+    {
+      name: "Quote",
+      applies: isOn("blockquote"),
+      face: <QuoteGlyph />,
+      block: true,
+      run: (chain) => chain.toggleBlockquote(),
+    },
+    {
+      name: "Code block",
+      applies: isOn("codeBlock"),
+      face: <CodeBlockGlyph />,
+      block: true,
+      run: (chain) => chain.toggleCodeBlock(),
+      lifts: isOn("taskItem"),
+    },
     {
       name: "Table",
       applies: isOn("table"),
@@ -107,7 +143,10 @@ export function NoteToolbar({ editor }: { editor: Editor }) {
       const inTable = editor.isActive("table");
       const tools = [...GROUPS.flat(), ...(inTable ? TABLE_TOOLS : [])];
       const off = tools.filter(
-        (tool) => (tool.block && inTable) || tool.unavailable?.(editor) || !tool.run(editor.can().chain()).run(),
+        (tool) =>
+          (tool.block && inTable) ||
+          tool.unavailable?.(editor) ||
+          !(tool.run(editor.can().chain()).run() || tool.lifts?.(editor)),
       );
       return {
         inTable,
