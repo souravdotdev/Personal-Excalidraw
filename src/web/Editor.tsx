@@ -4,6 +4,7 @@ import type { ExcalidrawImperativeAPI, ExcalidrawProps } from "@excalidraw/excal
 import { useEffect, useImperativeHandle, useState, type Ref } from "react";
 import { ApiError, createDrawing, ensureFolder, saveDrawing } from "./api";
 import { createAutosave } from "./autosave";
+import { HistoryButton } from "./HistoryView";
 import { IconSidebar, IconSidebarTrigger } from "./IconSidebar";
 import { libraryOptions } from "./library";
 import { LocalMainMenu, localOnlyProps } from "./localOnly";
@@ -220,7 +221,13 @@ export function Editor({ drawing, onSaveAgain, onConflict, onDiscard, viewOnly, 
         }}
         // Left undefined otherwise, so the editor's own view mode still works.
         viewModeEnabled={viewOnly ? true : undefined}
-        renderTopRightUI={() => (viewOnly ? null : <IconSidebarTrigger />)}
+        renderTopRightUI={() => (
+          <>
+            {/* Only looks, so a view-only tab has it too. */}
+            <HistoryButton path={drawing.path} />
+            {!viewOnly && <IconSidebarTrigger />}
+          </>
+        )}
       >
         <LocalMainMenu />
         {!viewOnly && <IconSidebar api={api} />}

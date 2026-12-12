@@ -76,6 +76,14 @@ export const TrashGlyph = () => (
   </Glyph>
 );
 
+/** A clock with an arrow going back round it, for the history. */
+export const HistoryGlyph = () => (
+  <Glyph>
+    <path d="M2.8 8a5.2 5.2 0 1 0 1.5-3.7M2.8 2.8v2.5h2.5" />
+    <path d="M8 5.2V8l2 1.3" />
+  </Glyph>
+);
+
 export const UpGlyph = () => (
   <Glyph>
     <path d="M8 13V3.5M4 7l4-4 4 4" />
