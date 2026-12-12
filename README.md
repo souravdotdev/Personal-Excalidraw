@@ -70,6 +70,20 @@ next to it as "Name (conflict …)" and the version from disk is opened.
 If a drawing can't be saved at all, you can download your version or discard
 the changes.
 
+## Exporting to SVG or PNG
+
+**Export to folder**, in a drawing's menu in the sidebar or in the editor's
+menu, writes SVG and/or PNG files beside the drawing: `Plan.excalidraw` gets
+`Plan.excalidraw.svg` and `Plan.excalidraw.png`, ready to link from a README.
+The open drawing is saved first. You choose the formats, the PNG's scale
+(2× by default), and whether to embed the drawing in the files, so that
+dropping one back onto the app opens it as a drawing. The background is light.
+
+Nothing is exported unless you ask. The app asks before replacing an earlier
+export, and a failed export leaves existing files alone. After that, exports are
+ordinary files: renaming, moving or deleting the drawing leaves them where they
+are.
+
 ## Shapes and your library
 
 The system design and wireframe shapes come from MIT-licensed community
