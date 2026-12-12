@@ -79,6 +79,30 @@ export const MAX_CHARACTERS = 100_000;
 /** Body of POST /api/snippets/code. */
 export type RenderCodeRequest = CodeSource;
 
+/**
+ * A Snippet the user keeps in the Snippets panel, to insert again. Only what it
+ * is drawn from is kept: its picture is drawn again when needed.
+ */
+export interface SavedSnippet {
+  id: string;
+  kind: Snippet["kind"];
+  name: string;
+  source: string;
+  /** For code only. */
+  language?: Language;
+  theme: SnippetTheme;
+  /** ISO 8601. */
+  createdAt: string;
+}
+
+/** Body of POST /api/snippets. */
+export type NewSavedSnippet = Omit<SavedSnippet, "id" | "createdAt">;
+
+/** Body of PATCH /api/snippets/:id: what changes. The kind never does. */
+export type SavedSnippetChange = Partial<Omit<NewSavedSnippet, "kind">>;
+
+export const MAX_NAME_LENGTH = 120;
+
 /** The snippet an element shows, if it is one. */
 export function snippetOf(element: { type: string; customData?: Record<string, unknown> } | undefined) {
   const snippet = element?.type === "image" ? element.customData?.snippet : undefined;

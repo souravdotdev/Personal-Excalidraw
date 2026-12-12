@@ -1,5 +1,5 @@
 import { APP_HEADER } from "../shared/protocol";
-import type { RenderCodeRequest } from "../shared/snippet";
+import type { NewSavedSnippet, RenderCodeRequest, SavedSnippet, SavedSnippetChange } from "../shared/snippet";
 import type {
   ErrorBody,
   DrawingsFolder,
@@ -240,6 +240,34 @@ export async function writeExports(
     body: JSON.stringify({ replace, files } satisfies ExportRequest),
   });
   return (await response.json()).written;
+}
+
+/** The Snippets panel's saved snippets, newest first. */
+export async function readSavedSnippets(): Promise<SavedSnippet[]> {
+  const response = await request("/api/snippets", { cache: "no-store" });
+  return (await response.json()).snippets;
+}
+
+export async function createSavedSnippet(snippet: NewSavedSnippet): Promise<SavedSnippet> {
+  const response = await request("/api/snippets", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(snippet),
+  });
+  return response.json();
+}
+
+export async function updateSavedSnippet(id: string, change: SavedSnippetChange): Promise<SavedSnippet> {
+  const response = await request(`/api/snippets/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(change),
+  });
+  return response.json();
+}
+
+export async function deleteSavedSnippet(id: string): Promise<void> {
+  await request(`/api/snippets/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
 /** A code snippet's picture, as SVG source. */

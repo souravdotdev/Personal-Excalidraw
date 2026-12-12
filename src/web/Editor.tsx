@@ -13,6 +13,7 @@ import { RemovedNotice } from "./RemovedNotice";
 import { SaveIndicator, type SaveState } from "./SaveIndicator";
 import { SnippetDialog } from "./SnippetDialog";
 import { SnippetEditTriggers } from "./SnippetEditing";
+import { SnippetsSidebar, SnippetsSidebarTrigger, type SnippetDialogRequest } from "./SnippetsPanel";
 import { insertSnippet, replaceSnippet } from "./snippets";
 import { UnsavedActions } from "./UnsavedActions";
 
@@ -195,12 +196,15 @@ export function Editor({ drawing, onSaveAgain, onConflict, onDiscard, viewOnly, 
   const [removed, setRemoved] = useState(false);
   const [session] = useState(() => createSession(drawing, setSaveState, setRemoved, onConflict, mayEdit));
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null);
-  /** The snippet dialog, when shown: for the element `id`, or for a new snippet of `kind`. */
-  const [snippetTarget, setSnippetTarget] = useState<{ kind: Snippet["kind"]; id?: string; snippet?: Snippet }>();
+  /** The snippet dialog, when shown, and what it does with the picture. */
+  const [snippetDialog, setSnippetDialog] = useState<SnippetDialogRequest>();
   const editSnippet = useCallback(
-    (id: string, snippet: Snippet) => setSnippetTarget({ kind: snippet.kind, id, snippet }),
-    [],
+    (id: string, snippet: Snippet) =>
+      setSnippetDialog({ kind: snippet.kind, initial: snippet, onApply: (picture) => replaceSnippet(api!, id, picture) }),
+    [api],
   );
+  const newSnippet = (kind: Snippet["kind"]) =>
+    setSnippetDialog({ kind, onApply: (picture) => insertSnippet(api!, picture) });
   const name = drawingName(drawing.path);
 
   useImperativeHandle(ref, () => session, [session]);
@@ -232,28 +236,34 @@ export function Editor({ drawing, onSaveAgain, onConflict, onDiscard, viewOnly, 
         }}
         // Left undefined otherwise, so the editor's own view mode still works.
         viewModeEnabled={viewOnly ? true : undefined}
-        renderTopRightUI={() => (viewOnly ? null : <IconSidebarTrigger />)}
+        renderTopRightUI={() =>
+          viewOnly ? null : (
+            <>
+              <SnippetsSidebarTrigger />
+              <IconSidebarTrigger />
+            </>
+          )
+        }
       >
         {/* Exporting saves the drawing first, which a view-only tab doesn't do. */}
         <LocalMainMenu
           onExportToFolder={viewOnly ? undefined : onExportToFolder}
-          onNewSnippet={viewOnly ? undefined : () => setSnippetTarget({ kind: "code" })}
-          onNewNote={viewOnly ? undefined : () => setSnippetTarget({ kind: "note" })}
+          onNewSnippet={viewOnly ? undefined : () => newSnippet("code")}
+          onNewNote={viewOnly ? undefined : () => newSnippet("note")}
         />
         {!viewOnly && <IconSidebar api={api} />}
+        {!viewOnly && <SnippetsSidebar api={api} openDialog={setSnippetDialog} />}
       </Excalidraw>
       {!viewOnly && api && <SnippetEditTriggers api={api} onEdit={editSnippet} />}
-      {snippetTarget && api && (
+      {snippetDialog && api && (
         <SnippetDialog
-          kind={snippetTarget.kind}
-          initial={snippetTarget.snippet}
-          onApply={(picture) =>
-            snippetTarget.id ? replaceSnippet(api, snippetTarget.id, picture) : insertSnippet(api, picture)
-          }
+          {...snippetDialog}
           onClose={() => {
-            setSnippetTarget(undefined);
+            setSnippetDialog(undefined);
+            // Opening the dialog closed the panel it came from, which the user returns to.
+            if (snippetDialog.returnTo) api.toggleSidebar({ name: snippetDialog.returnTo, force: true });
             // The editor only hears shortcuts, such as undo, while it has the focus.
-            document.querySelector<HTMLElement>(".excalidraw-container")?.focus();
+            else document.querySelector<HTMLElement>(".excalidraw-container")?.focus();
           }}
         />
       )}

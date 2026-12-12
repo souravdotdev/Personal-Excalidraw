@@ -32,6 +32,10 @@ import { createTrash } from "./trash";
 const APP_DIR = ".excalidraw-app";
 /** The user's own saved shapes, inside it. */
 const LIBRARY_FILE = "library.excalidrawlib";
+/** The user's saved Snippets, one file each, inside it. */
+const SNIPPETS_DIR = "snippets";
+/** A saved snippet's id: a UUID, so that it can only name a file in that folder. */
+const SNIPPET_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export class StoreError extends Error {
   constructor(
@@ -342,6 +346,12 @@ export function createStore(root: string) {
 
   const libraryFile = () => join(root, APP_DIR, LIBRARY_FILE);
 
+  const snippetDir = join(root, APP_DIR, SNIPPETS_DIR);
+  function snippetFile(id: string) {
+    if (!SNIPPET_ID.test(id)) throw new StoreError("not-found", "There's no saved snippet with that id");
+    return join(snippetDir, `${id}.json`);
+  }
+
   return {
     /** Keeps a copy of an icon, replacing any earlier one. */
     async saveIcon(id: string, content: string): Promise<void> {
@@ -401,6 +411,56 @@ export function createStore(root: string) {
           await rm(staged, { force: true });
         }
         await syncDirectory(dirname(libraryFile()));
+      });
+    },
+
+    /** The content of every saved snippet's file, by its id. */
+    async readSnippets(): Promise<{ id: string; content: string }[]> {
+      const names = await readdir(snippetDir).catch((error) => {
+        if (isErrno(error, "ENOENT")) return [];
+        throw error;
+      });
+      const ids = names.map((name) => name.replace(/\.json$/, "")).filter((id) => SNIPPET_ID.test(id));
+      const read = await Promise.all(
+        ids.map(async (id) => ({ id, content: await readFile(snippetFile(id), "utf8").catch(() => null) })),
+      );
+      return read.filter((file): file is { id: string; content: string } => file.content !== null);
+    },
+
+    /** The content of one saved snippet's file. */
+    async readSnippet(id: string): Promise<string> {
+      try {
+        return await readFile(snippetFile(id), "utf8");
+      } catch (error) {
+        if (isErrno(error, "ENOENT")) throw new StoreError("not-found", "That snippet isn't saved any more");
+        throw error;
+      }
+    },
+
+    /** Writes a saved snippet's file, replacing any earlier one, in one step. */
+    async writeSnippet(id: string, content: string): Promise<void> {
+      const file = snippetFile(id);
+      return serialised(async () => {
+        await mkdir(snippetDir, { recursive: true });
+        const staged = await stage(content);
+        try {
+          await rename(staged, file);
+        } finally {
+          await rm(staged, { force: true });
+        }
+        await syncDirectory(snippetDir);
+      });
+    },
+
+    async deleteSnippet(id: string): Promise<void> {
+      const file = snippetFile(id);
+      return serialised(async () => {
+        try {
+          await unlink(file);
+        } catch (error) {
+          if (isErrno(error, "ENOENT")) throw new StoreError("not-found", "That snippet isn't saved any more");
+          throw error;
+        }
       });
     },
 

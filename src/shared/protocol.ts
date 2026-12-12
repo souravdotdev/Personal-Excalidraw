@@ -38,7 +38,11 @@
  * POST /api/export?path=…    ExportRequest: write exports beside the drawing: { written: ExportedFile[] }
  *      The two above need the X-Excalidraw-App header.
  * POST /api/snippets/code    RenderCodeRequest: a code snippet's picture, as SVG.
- *      Needs the X-Excalidraw-App header.
+ * GET  /api/snippets         { snippets: SavedSnippet[] }, the Snippets panel's, newest first
+ * POST /api/snippets         NewSavedSnippet: keep one: SavedSnippet
+ * PATCH /api/snippets/:id    SavedSnippetChange: rename it or change it: SavedSnippet
+ * DELETE /api/snippets/:id   stop keeping it
+ *      The five above need the X-Excalidraw-App header.
  * WS   /ws                     the tab bridge: ServerMessage and TabMessage, as JSON
  *
  * Paths are relative to the drawings folder and use "/".
