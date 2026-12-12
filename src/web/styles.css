@@ -895,24 +895,28 @@ body {
   margin: 12vh auto auto;
   padding: 0;
   overflow: hidden;
-  color-scheme: dark;
-  -webkit-font-smoothing: antialiased;
 }
 
 .switcher[open] {
   display: flex;
   flex-direction: column;
+  transition: none;
 }
 
-.switcher-input {
+.switcher::backdrop {
+  transition: none;
+}
+
+.switcher-input,
+.switcher-input:focus {
   flex: none;
-  height: 48px;
-  padding: 0 16px;
+  height: 50px;
+  padding: 0 18px;
   border: 0;
   border-bottom: 1px solid var(--sb-border);
+  border-radius: 0;
   background: none;
-  color: var(--sb-text);
-  font: inherit;
+  box-shadow: none;
   font-size: 15px;
   outline: none;
 }
