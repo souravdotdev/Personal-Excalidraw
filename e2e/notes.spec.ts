@@ -139,6 +139,21 @@ test("raw HTML in a note is drawn as plain text and does nothing", async ({ page
   expect(dialogs).toEqual([]);
 });
 
+test("characters a picture can't hold are drawn as spaces, so the note still loads", async ({ page, app }) => {
+  await openApp(page, app);
+
+  await insertNote(page, { source: "before\u0001after \u001f end￿" });
+
+  await expect.poll(async () => (await notes(app)).length).toBe(1);
+  const svg = await pictureOf(app, (await notes(app))[0].fileId);
+  const parsed = await page.evaluate(
+    (source) => new DOMParser().parseFromString(source, "image/svg+xml").getElementsByTagName("parsererror").length,
+    svg,
+  );
+  expect(parsed).toBe(0);
+  expect(words(linesOf(svg))).toBe("before after end");
+});
+
 test("a note survives a reload, copy, duplicate and export", async ({ page, app, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   // Without the native save dialog, which a test can't operate, the editor downloads the file.

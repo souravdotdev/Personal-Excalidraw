@@ -525,7 +525,9 @@ export async function renderNote({ source, theme }: NoteSource): Promise<string>
   check(source);
   const data = await loadFonts();
   const colours = COLOURS[theme];
-  const tokens = Lexer.lex(source.replace(/\r\n?/g, "\n"), { gfm: true });
+  // Characters XML can't hold would make the picture unloadable, so they're drawn as spaces.
+  const drawable = source.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f￾￿]/g, " ");
+  const tokens = Lexer.lex(drawable, { gfm: true });
   const base: Style = { face: "regular", size: BODY.size, colour: colours.text };
 
   // Once without wrapping to find how wide the text wants to be, then for real.
