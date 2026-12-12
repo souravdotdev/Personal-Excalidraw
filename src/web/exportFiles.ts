@@ -1,6 +1,6 @@
 // Turns a drawing into the files "Export to folder" writes, with the editor's own export.
 import { exportToBlob, exportToSvg, loadFromBlob } from "@excalidraw/excalidraw";
-import type { ExportFormat } from "../shared/protocol";
+import { EXPORT_FORMATS, type ExportFormat } from "../shared/protocol";
 
 export interface ExportOptions {
   formats: ExportFormat[];
@@ -10,7 +10,7 @@ export interface ExportOptions {
   scale: number;
 }
 
-export const DEFAULT_EXPORT: ExportOptions = { formats: ["svg", "png"], embed: true, scale: 2 };
+export const DEFAULT_EXPORT: ExportOptions = { formats: [...EXPORT_FORMATS], embed: true, scale: 2 };
 
 function toBase64(bytes: Uint8Array): string {
   let binary = "";

@@ -6,11 +6,8 @@ import { execFile } from "node:child_process";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { isPlainName } from "../shared/names";
-import { DRAWING_EXTENSION, type HistoryStatus, type Version } from "../shared/protocol";
-import { StoreError } from "./store";
-
-/** The app's own hidden directory inside the drawings folder. */
-const APP_DIR = ".excalidraw-app";
+import { DRAWING_EXTENSION, EXPORT_FORMATS, type HistoryStatus, type Version } from "../shared/protocol";
+import { APP_DIR, StoreError } from "./store";
 
 /** How long a changed drawing stays quiet before a version is kept. */
 const QUIET_MS = Number(process.env.HISTORY_QUIET_MS ?? 2 * 60_000);
@@ -22,7 +19,13 @@ const LONGEST_MS = Number(process.env.HISTORY_MAX_MS ?? 10 * 60_000);
  * What the history leaves out, in gitignore syntax: everything but drawings
  * (so no exports and no other files), and the app's own data.
  */
-const EXCLUDED = ["*", "!*/", `!*${DRAWING_EXTENSION}`, "*.excalidraw.svg", "*.excalidraw.png", `/${APP_DIR}/`];
+const EXCLUDED = [
+  "*",
+  "!*/",
+  `!*${DRAWING_EXTENSION}`,
+  ...EXPORT_FORMATS.map((format) => `*${DRAWING_EXTENSION}.${format}`),
+  `/${APP_DIR}/`,
+];
 
 /** After this many versions, the repository is packed tightly again. */
 const HOUSEKEEPING_EVERY = Number(process.env.HISTORY_HOUSEKEEPING_EVERY ?? 100);

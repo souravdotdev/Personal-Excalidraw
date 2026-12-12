@@ -29,7 +29,7 @@ import {
 import { createTrash } from "./trash";
 
 /** The app's own hidden directory inside the drawings folder. */
-const APP_DIR = ".excalidraw-app";
+export const APP_DIR = ".excalidraw-app";
 /** The user's own saved shapes, inside it. */
 const LIBRARY_FILE = "library.excalidrawlib";
 /** The user's saved Snippets, one file each, inside it. */
