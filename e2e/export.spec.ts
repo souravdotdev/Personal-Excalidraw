@@ -71,6 +71,28 @@ test("replacing an earlier export asks first", async ({ page, app }) => {
   expect(await filesIn(app)).toEqual(["Plan.excalidraw", "Plan.excalidraw.png", "Plan.excalidraw.svg"]);
 });
 
+test("a failed export leaves existing files as they were and says why", async ({ page, app }) => {
+  await app.write("Plan.excalidraw", drawingWith("box"));
+  await app.write("Plan.excalidraw.svg", "earlier");
+  // A folder where the PNG would go can't be replaced.
+  await app.write("Plan.excalidraw.png/keep.txt", "mine");
+  await openApp(page, app);
+  const dialog = exportDialog(page);
+
+  await exportFromEditor(page);
+  await dialog.getByRole("button", { name: "Export", exact: true }).click();
+  await dialog.getByRole("button", { name: "Replace" }).click();
+
+  await expect(dialog.getByRole("alert")).toContainText("Plan.excalidraw.png");
+  await expect(dialog.getByRole("alert")).toContainText("nothing was exported");
+  await expect(dialog.getByRole("status")).toBeHidden();
+  expect(await readFile(join(app.dir, "Plan.excalidraw.svg"), "utf8")).toBe("earlier");
+  expect(await readFile(join(app.dir, "Plan.excalidraw.png/keep.txt"), "utf8")).toBe("mine");
+  // Nothing half written is left behind either.
+  expect(await readdir(join(app.dir, ".excalidraw-app/tmp")).catch(() => [])).toEqual([]);
+  expect(await filesIn(app)).toEqual(["Plan.excalidraw", "Plan.excalidraw.png", "Plan.excalidraw.svg"]);
+});
+
 test("a drawing that isn't open can be exported from its menu in the sidebar, in one format", async ({ page, app }) => {
   await app.write("Work/Plan.excalidraw", drawingWith("box"));
   await app.write(DEFAULT_DRAWING, drawingWith("other"));
