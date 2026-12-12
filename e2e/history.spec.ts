@@ -166,6 +166,17 @@ test.describe("without git", () => {
   });
 });
 
+test("only the app itself may read the history", async ({ app }) => {
+  await createDrawing(app, drawingWith("first"), "a.excalidraw");
+  await move(app, "a.excalidraw", "b.excalidraw");
+  const [version] = await getVersions(app, "b.excalidraw");
+
+  expect((await getVersion(app, "b.excalidraw", version.id, {})).status).toBe(403);
+  expect((await fetch(`${app.url}/api/history?path=b.excalidraw`)).status).toBe(403);
+  expect((await getVersion(app, "../b.excalidraw", version.id)).status).toBe(400);
+  expect((await getVersion(app, "b.excalidraw", "HEAD")).status).toBe(404);
+});
+
 test.describe("while editing goes on", () => {
   test.use({ appEnv: { HISTORY_QUIET_MS: "60000", HISTORY_MAX_MS: "1500" } });
 
