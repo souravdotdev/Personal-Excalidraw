@@ -168,6 +168,11 @@ app.use("/api/history/*", appOnly);
 
 app.get("/api/history/status", (c) => c.json(history.status()));
 
+app.post("/api/history/keep", async (c) => {
+  await history.keep("Kept before restoring a version");
+  return c.body(null, 204);
+});
+
 app.get("/api/history", async (c) => c.json({ versions: await history.versions(pathOf(c)) }));
 
 app.get("/api/history/version", async (c) =>

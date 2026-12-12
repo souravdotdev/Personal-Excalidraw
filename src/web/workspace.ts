@@ -3,18 +3,20 @@ import { loadFromBlob, serializeAsJSON } from "@excalidraw/excalidraw";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { isPlainName, PLAIN_NAME_RULE } from "../shared/names";
-import { DRAWING_EXTENSION, type DrawingsFolder, type ExportedFile, type TreeNode } from "../shared/protocol";
+import { DRAWING_EXTENSION, type DrawingsFolder, type ExportedFile, type TreeNode, type Version } from "../shared/protocol";
 import {
   ApiError,
   createDrawing,
   createFolder,
   duplicateDrawing,
+  keepVersion,
   move,
   moveToTrash,
   readDrawing,
   readDrawingsFolder,
   readHash,
   readTree,
+  readVersion,
   restoreFromTrash,
   saveDrawing,
   selectDrawingsFolder,
@@ -83,6 +85,11 @@ export interface Actions {
    * one. Files of the same name are only replaced if `replace` is true.
    */
   exportDrawing(path: string, options: ExportOptions, replace: boolean): Promise<ExportedFile[]>;
+  /**
+   * Puts a Version back into the open drawing `path`, as one undo step, once
+   * what it shows now is kept in the history.
+   */
+  restoreVersion(path: string, version: Version): Promise<void>;
 }
 
 /** A name the user typed, as a file or folder name. */
@@ -480,6 +487,16 @@ export function useWorkspace() {
         if (pathOf(current.current) === path) await saveOpen("nothing was exported");
         const { content } = await readDrawing(path);
         return writeExports(path, await renderExports(content, options), replace);
+      }),
+    restoreVersion: (path, version) =>
+      inTurn(async () => {
+        const open = editor.current;
+        if (pathOf(current.current) !== path || !open) throw new Error("The drawing isn't open any more.");
+        const content = await readVersion(path, version.id);
+        // On disk and then in the history, so that restoring can't lose it.
+        await saveOpen("the version wasn't restored");
+        await keepVersion();
+        await open.showVersion(content);
       }),
   };
 

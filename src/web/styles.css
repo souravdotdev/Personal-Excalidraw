@@ -857,7 +857,8 @@ body {
   margin-top: 12px;
 }
 
-.export-dialog button.primary {
+.export-dialog button.primary,
+.history-dialog button.primary {
   border-color: transparent;
   background: var(--sb-accent);
   color: #17171c;
@@ -869,7 +870,8 @@ body {
     background: var(--sb-hover);
   }
 
-  .export-dialog button.primary:not(:disabled):hover {
+  .export-dialog button.primary:not(:disabled):hover,
+  .history-dialog button.primary:not(:disabled):hover {
     filter: brightness(1.08);
   }
 }
@@ -1384,7 +1386,18 @@ body {
   outline-offset: 1px;
 }
 
+.history-shown {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.history-dialog .history-actions {
+  margin-top: 12px;
+}
+
 .history-preview {
+  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 8px;

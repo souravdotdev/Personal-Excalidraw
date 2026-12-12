@@ -35,7 +35,8 @@
  *      following it across renames and moves
  * GET  /api/history/version?path=…&id=…  the drawing's content as it was in that Version
  * GET  /api/history/status  HistoryStatus: whether the history is working
- *      These three need the X-Excalidraw-App header. If the history can't be used they
+ * POST /api/history/keep     keep a version of whatever changed now, as before a restore
+ *      These four need the X-Excalidraw-App header. If the history can't be used they
  *      answer 503 with a message fit to show; saving goes on regardless.
  * GET  /api/search?q=…       { results: SearchResult[] }, drawings in the folder in use
  *      whose name or text matches every word, names first; at most 50. Needs the

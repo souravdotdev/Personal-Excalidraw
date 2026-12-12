@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
-import { create, etagOf, getVersions, move, saveDrawing } from "./api";
-import { openApp } from "./editor";
+import { create, etagOf, getVersion, getVersions, move, saveDrawing } from "./api";
+import { drawRectangle, focusEditor, openApp } from "./editor";
 import { DEFAULT_DRAWING, expect, test, type App } from "./fixtures";
 
 /** A drawing holding one free text element with these words. */
@@ -70,4 +70,39 @@ test("a drawing with no versions yet says so", async ({ page, app }) => {
   await page.getByRole("button", { name: "History" }).click();
 
   await expect(historyView(page)).toContainText("No earlier versions");
+});
+
+/** What the saved drawing shows: its text, and how many rectangles it has. */
+async function shown(app: App, path = DEFAULT_DRAWING) {
+  const live = ((await app.drawing(path))?.elements ?? []).filter((element) => !element.isDeleted);
+  return {
+    text: live.filter((element) => element.type === "text").map((element) => element.text),
+    rectangles: live.filter((element) => element.type === "rectangle").length,
+  };
+}
+
+test("restoring a version into the open drawing is one undo step, and keeps what was there first", async ({ page, app }) => {
+  await withTwoVersions(app);
+  await openApp(page, app);
+  // A change not yet in the history.
+  await drawRectangle(page);
+  await expect.poll(() => shown(app)).toEqual({ text: ["second"], rectangles: 1 });
+
+  await page.getByRole("button", { name: "History" }).click();
+  await versionItems(page).last().getByRole("button").click();
+  await historyView(page).getByRole("button", { name: "Restore", exact: true }).click();
+
+  await expect(historyView(page)).toBeHidden();
+  // Autosave writes it like any edit.
+  await expect.poll(() => shown(app)).toEqual({ text: ["first"], rectangles: 0 });
+  // What was there before is now a version of its own.
+  const versions = await getVersions(app);
+  expect(versions).toHaveLength(5);
+  const before = JSON.parse(await (await getVersion(app, DEFAULT_DRAWING, versions[0].id)).text());
+  expect(before.elements.filter((element: any) => element.type === "rectangle")).toHaveLength(1);
+
+  await focusEditor(page);
+  await page.keyboard.press("ControlOrMeta+z");
+
+  await expect.poll(() => shown(app)).toEqual({ text: ["second"], rectangles: 1 });
 });

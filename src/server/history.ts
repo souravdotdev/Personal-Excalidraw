@@ -159,16 +159,22 @@ export function createHistory(root: string) {
   /** Runs out a while after the first change not yet kept, however busy things are. */
   let longestTimer: NodeJS.Timeout | undefined;
 
-  /** Keeps a version now if anything changed. Never fails: a problem is logged. */
-  function record(message: string): Promise<void> {
+  /** Keeps a version now if anything changed. Rejects with a HistoryUnavailable if it can't. */
+  function keep(message: string): Promise<void> {
     clearTimeout(quietTimer);
     clearTimeout(longestTimer);
     quietTimer = longestTimer = undefined;
-    return serialised(() => commit(message)).catch((error) => console.error("History:", error.message));
+    return serialised(() => commit(message));
+  }
+
+  /** Keeps a version now if anything changed. Never fails: a problem is logged. */
+  function record(message: string): Promise<void> {
+    return keep(message).catch((error) => console.error("History:", error.message));
   }
 
   return {
     record,
+    keep,
 
     /** Why the history isn't working, if it isn't. */
     status: (): HistoryStatus => (problem ? { problem } : {}),

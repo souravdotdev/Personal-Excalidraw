@@ -225,6 +225,11 @@ export async function readVersion(path: string, id: string): Promise<string> {
   return (await request(`/api/history/version?${query}`, { cache: "no-store" })).text();
 }
 
+/** Keeps a version of whatever changed, now. Rejects if the history can't be used. */
+export async function keepVersion(): Promise<void> {
+  await request("/api/history/keep", { method: "POST" });
+}
+
 /** The sub-folders of a folder inside the browsable area; names only. */
 export async function browseFolders(path?: string): Promise<FolderListing> {
   const query = path === undefined ? "" : `?path=${encodeURIComponent(path)}`;

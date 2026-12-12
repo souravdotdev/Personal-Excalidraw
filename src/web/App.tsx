@@ -100,6 +100,7 @@ export function App() {
             onConflict={onConflict}
             onDiscard={() => actions.discardChanges().catch((error: Error) => setError(error.message))}
             onExportToFolder={() => setExporting(view.drawing.path)}
+            restore={{ into: actions.restoreVersion }}
           />
         )}
         {exporting && !viewOnly && (

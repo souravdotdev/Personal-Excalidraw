@@ -5,12 +5,13 @@ import { useCallback, useEffect, useImperativeHandle, useState, type Ref } from 
 import type { Snippet } from "../shared/snippet";
 import { ApiError, createDrawing, ensureFolder, saveDrawing } from "./api";
 import { createAutosave } from "./autosave";
-import { HistoryButton } from "./HistoryView";
+import { HistoryButton, type Restore } from "./HistoryView";
 import { IconSidebar, IconSidebarTrigger } from "./IconSidebar";
 import { libraryOptions } from "./library";
 import { LocalMainMenu, localOnlyProps } from "./localOnly";
 import { drawingName, parentOf } from "./paths";
 import { RemovedNotice } from "./RemovedNotice";
+import { showVersion } from "./restoreVersion";
 import { SaveIndicator, type SaveState } from "./SaveIndicator";
 import { SnippetDialog } from "./SnippetDialog";
 import { SnippetEditTriggers } from "./SnippetEditing";
@@ -71,6 +72,8 @@ export interface EditorHandle {
   api(): ExcalidrawImperativeAPI | null;
   /** What the user is in the middle of, such as "drawing" or "typing"; nothing if they're idle. */
   busy(): string | undefined;
+  /** Shows the drawing `content` in place of what is there, as one undo step. */
+  showVersion(content: string): Promise<void>;
 }
 
 /** Tracks one open drawing and writes it back to its file. */
@@ -124,6 +127,10 @@ function createSession(
       setRemoved(false);
     },
     api: () => api,
+    async showVersion(content: string) {
+      if (!api) throw new Error("The editor hasn't started yet.");
+      await showVersion(api, content);
+    },
     setApi(next: ExcalidrawImperativeAPI | null) {
       api = next;
     },
@@ -187,11 +194,13 @@ interface Props {
   mayEdit: () => boolean;
   /** The user chose "Export to folder" from the editor's menu. */
   onExportToFolder: () => void;
+  /** What the History dialog can do with a Version, if this tab may change things. */
+  restore?: Restore;
   ref?: Ref<EditorHandle>;
 }
 
 /** Edits one drawing. Give it a new `key` to open another. */
-export function Editor({ drawing, onSaveAgain, onConflict, onDiscard, viewOnly, mayEdit, onExportToFolder, ref }: Props) {
+export function Editor({ drawing, onSaveAgain, onConflict, onDiscard, viewOnly, mayEdit, onExportToFolder, restore, ref }: Props) {
   const [saveState, setSaveState] = useState<SaveState>({ status: "saved" });
   const [removed, setRemoved] = useState(false);
   const [session] = useState(() => createSession(drawing, setSaveState, setRemoved, onConflict, mayEdit));
@@ -236,7 +245,7 @@ export function Editor({ drawing, onSaveAgain, onConflict, onDiscard, viewOnly, 
         renderTopRightUI={() => (
           <>
             {/* Only looks, so a view-only tab has it too. */}
-            <HistoryButton path={drawing.path} />
+            <HistoryButton path={drawing.path} restore={viewOnly ? undefined : restore} />
             {!viewOnly && <IconSidebarTrigger />}
           </>
         )}
