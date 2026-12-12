@@ -171,7 +171,11 @@ looks the same on every machine and in exports, and its Markdown is kept in the
 drawing.
 
 The fonts are Excalifont (headings), Nunito (text) and JetBrains Mono (code),
-all under the SIL Open Font License 1.1. Their licences are in
+all under the SIL Open Font License 1.1. A note carries them for Latin
+(accented letters included), Cyrillic and, in code, Greek; headings and code
+snippets carry Latin only. Other characters (arrows, box drawing, most maths
+symbols, Chinese, Japanese, Korean, emoji) are drawn in whatever font the
+viewer's machine has, so they can look different elsewhere. Their licences are in
 [assets/fonts](assets/fonts) and are served beside the fonts at
 `/fonts/note/`.
 

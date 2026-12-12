@@ -154,6 +154,25 @@ test("characters a picture can't hold are drawn as spaces, so the note still loa
   expect(words(linesOf(svg))).toBe("before after end");
 });
 
+test("a note in other alphabets carries fonts for them, and a Latin one carries only what it needs", async ({ page, app }) => {
+  await openApp(page, app);
+  /** The character ranges of the fonts inside a picture. */
+  const ranges = (svg: string) => [...svg.matchAll(/unicode-range:([^;}]+)/g)].map((match) => match[1]).join(",");
+
+  await insertNote(page, { source: "Plain text — “quoted” and `code`" });
+  await expect.poll(async () => (await notes(app)).length).toBe(1);
+  const latin = ranges(await pictureOf(app, (await notes(app))[0].fileId));
+  expect(latin).not.toContain("U+0400-045F");
+
+  await insertNote(page, { source: "Привет, **Żółw** and `λ → ψ`" });
+  await expect.poll(async () => (await notes(app)).length).toBe(2);
+  const svg = await pictureOf(app, (await notes(app))[1].fileId);
+  // Cyrillic, Latin Extended (Ż) and, in the code font, Greek.
+  expect(ranges(svg)).toContain("U+0400-045F");
+  expect(ranges(svg)).toContain("U+0100-02BA");
+  expect(ranges(svg)).toContain("U+0370-0377");
+});
+
 test("a note survives a reload, copy, duplicate and export", async ({ page, app, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   // Without the native save dialog, which a test can't operate, the editor downloads the file.
