@@ -21,21 +21,21 @@ Where deleted **Drawings**, deleted **Folders** and **Pre-edit copies** wait unt
 A **Drawing** as it was before Claude changed it, kept in the **Trash**. It is not a **Version**.
 
 **Version**:
-An earlier state of a **Drawing**, kept automatically in its **History**.
+An earlier state of a **Drawing**, kept automatically in its **History**. Not the same as a **Pre-edit copy**, which stays in the **Trash**.
 _Avoid_: Snapshot, revision, backup
 
 **History**:
 All kept **Versions** of the **Drawings** in one **Drawings folder**.
 
 **Quick switcher**:
-The Cmd+P dialog for opening a **Drawing**, found by its name or by the words inside it.
+The Cmd+P dialog (also opened from the sidebar) for opening a **Drawing**, found by its name or by the words inside it.
 _Avoid_: Command palette, search dialog
 
 **Export**:
 An SVG or PNG file of a **Drawing**, written beside it ("Name.excalidraw.svg") only when the user asks. The app never changes it afterwards.
 
 **Snippet**:
-A piece of highlighted code, or a **Note**, shown in a **Drawing** as a picture that keeps what it was made from, so it can be edited again.
+A piece of highlighted code, or a **Note**, shown in a **Drawing** as a picture that keeps what it was made from, so it can be edited again and saved in the **Snippets panel** to reuse.
 
 **Note**:
 A **Snippet** of short Markdown text (a definition, a comparison), drawn as a card.
