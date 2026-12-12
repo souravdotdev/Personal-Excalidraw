@@ -34,6 +34,8 @@
  * GET  /api/export?path=…    { existing: string[] }: the names of the drawing's exports already on disk
  * POST /api/export?path=…    ExportRequest: write exports beside the drawing: { written: ExportedFile[] }
  *      The two above need the X-Excalidraw-App header.
+ * POST /api/snippets/code    RenderCodeRequest: a code snippet's picture, as SVG.
+ *      Needs the X-Excalidraw-App header.
  * WS   /ws                     the tab bridge: ServerMessage and TabMessage, as JSON
  *
  * Paths are relative to the drawings folder and use "/".
