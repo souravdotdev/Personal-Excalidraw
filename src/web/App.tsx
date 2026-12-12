@@ -3,13 +3,16 @@ import { ConflictNotice } from "./ConflictNotice";
 import { Editor } from "./Editor";
 import { FileBrowser } from "./FileBrowser";
 import { useFileDrop } from "./fileDrop";
+import { SidebarGlyph } from "./glyphs";
 import { fileName } from "./paths";
+import { useSidebar } from "./useSidebar";
 import { pathOf, useWorkspace } from "./workspace";
 
 export function App() {
   const workspace = useWorkspace();
   const { tree, view, editor, actions, conflict, dismissConflict, onConflict, viewOnly } = workspace;
   const [error, setError] = useState<string>();
+  const [sidebarShown, setSidebarShown] = useSidebar();
 
   useFileDrop((files) => {
     if (viewOnly) return;
@@ -19,8 +22,22 @@ export function App() {
 
   return (
     <div className="layout">
-      <FileBrowser tree={tree} openPath={pathOf(view)} actions={actions} viewOnly={viewOnly} />
+      <div className="sidebar-slot" data-shown={sidebarShown}>
+        <FileBrowser
+          tree={tree}
+          openPath={pathOf(view)}
+          actions={actions}
+          viewOnly={viewOnly}
+          shown={sidebarShown}
+          onHide={() => setSidebarShown(false)}
+        />
+      </div>
       <main>
+        {!sidebarShown && (
+          <button className="sidebar-show" aria-label="Show sidebar" title="Show sidebar" onClick={() => setSidebarShown(true)}>
+            <SidebarGlyph />
+          </button>
+        )}
         <div className="notices-top">
           {viewOnly && (
             <div className="notice">

@@ -1,4 +1,5 @@
 import { rm } from "node:fs/promises";
+import type { Page } from "@playwright/test";
 import { join } from "node:path";
 import { drawingWith } from "./api";
 import { drawRectangle, entry, expectOpen, openApp, openDrawing, saveStatus, sidebar } from "./editor";
@@ -119,4 +120,58 @@ test("if the drawing that was open is gone, another is opened", async ({ page, a
   // Neither brought back the old one nor started a new one.
   await expect(entry(page, "Gone.excalidraw")).toBeHidden();
   await expect(entry(page, DEFAULT_DRAWING)).toBeHidden();
+});
+
+const hideSidebar = (page: Page) => sidebar(page).getByRole("button", { name: "Hide sidebar" });
+const showSidebar = (page: Page) => page.getByRole("button", { name: "Show sidebar" });
+const canvasWidth = async (page: Page) =>
+  (await page.locator("canvas.excalidraw__canvas.interactive").boundingBox())!.width;
+
+test("the sidebar can be hidden, which gives the editor its room, and shown again", async ({ page, app }) => {
+  await app.write(DEFAULT_DRAWING, drawingWith("a"));
+  await openApp(page, app);
+  const withSidebar = await canvasWidth(page);
+  await expect(showSidebar(page)).toHaveCount(0);
+
+  await hideSidebar(page).click();
+
+  await expect(sidebar(page)).toBeHidden();
+  await expect(showSidebar(page)).toBeVisible();
+  await expect.poll(() => canvasWidth(page)).toBeGreaterThan(withSidebar + 200);
+
+  await showSidebar(page).click();
+
+  await expect(sidebar(page)).toBeVisible();
+  await expect(showSidebar(page)).toHaveCount(0);
+  await expect.poll(() => canvasWidth(page)).toBe(withSidebar);
+  await expectOpen(page, DEFAULT_DRAWING);
+});
+
+test("a hidden sidebar can't be reached with the keyboard", async ({ page, app }) => {
+  await app.write(DEFAULT_DRAWING, drawingWith("a"));
+  await openApp(page, app);
+
+  await hideSidebar(page).click();
+  await expect(sidebar(page)).toBeHidden();
+
+  await page.keyboard.press("Tab");
+  expect(await page.evaluate(() => document.activeElement?.closest("nav")?.getAttribute("aria-label"))).not.toBe(
+    "Drawings",
+  );
+});
+
+test("whether the sidebar is showing is remembered when the page is reloaded", async ({ page, app }) => {
+  await app.write(DEFAULT_DRAWING, drawingWith("a"));
+  await openApp(page, app);
+
+  await hideSidebar(page).click();
+  await page.reload();
+  await expect(page.locator("canvas.excalidraw__canvas.interactive")).toBeVisible();
+  await expect(sidebar(page)).toBeHidden();
+  await expect(showSidebar(page)).toBeVisible();
+
+  await showSidebar(page).click();
+  await page.reload();
+  await expect(page.locator("canvas.excalidraw__canvas.interactive")).toBeVisible();
+  await expect(sidebar(page)).toBeVisible();
 });

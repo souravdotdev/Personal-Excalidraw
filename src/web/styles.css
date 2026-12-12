@@ -20,27 +20,200 @@ body {
   min-width: 0;
 }
 
-.file-browser {
-  display: flex;
-  flex-direction: column;
-  width: 240px;
-  border-right: 1px solid #0002;
-  background: #f8f9fa;
-  color: #1b1b1f;
-  font-size: 13px;
+:root {
+  /* Motion: strong ease-out for things that react, a drawer curve for the sidebar. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* The sidebar is always dark, whatever the editor's theme. */
+  --sidebar-width: 264px;
+  --sb-bg: #151517;
+  --sb-raised: #1f1f23;
+  --sb-raised-hover: #29292e;
+  --sb-input: #0f0f11;
+  --sb-hover: #ffffff0f;
+  --sb-pressed: #ffffff1a;
+  --sb-active: #a8a5ff29;
+  --sb-border: #ffffff14;
+  --sb-border-strong: #ffffff26;
+  --sb-text: #ececf1;
+  --sb-muted: #9a9aa6;
+  --sb-accent: #a8a5ff;
+  --sb-danger: #ff8a8a;
 }
 
-.file-browser [role="alert"] {
+/* The slot is what takes up room. Its width changes at once, so the editor is
+   resized one time, not on every frame; the sidebar slides over the top. */
+.sidebar-slot {
+  position: relative;
+  z-index: 6;
+  flex: none;
+  width: var(--sidebar-width);
+}
+
+.sidebar-slot[data-shown="false"] {
+  width: 0;
+}
+
+.file-browser {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: flex;
+  flex-direction: column;
+  width: var(--sidebar-width);
+  border-right: 1px solid var(--sb-border);
+  background: var(--sb-bg);
+  color: var(--sb-text);
+  color-scheme: dark;
+  font-size: 13px;
+  -webkit-font-smoothing: antialiased;
+  transition:
+    transform 260ms var(--ease-drawer),
+    opacity 260ms var(--ease-out),
+    visibility 0s;
+}
+
+/* Leaving is quicker than arriving, and the sidebar can't be reached meanwhile. */
+.file-browser[data-shown="false"] {
+  transform: translateX(-100%);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    transform 200ms var(--ease-out),
+    opacity 160ms ease-out,
+    visibility 0s linear 200ms;
+}
+
+.file-browser button {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition:
+    transform 150ms var(--ease-out),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    opacity 150ms ease;
+}
+
+.file-browser :focus-visible,
+.sidebar-show:focus-visible {
+  outline: 2px solid var(--sb-accent);
+  outline-offset: 1px;
+}
+
+.file-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 10px 4px 16px;
+}
+
+.file-header h2 {
   margin: 0;
-  padding: 8px 12px;
-  background: #ffe3e3;
-  color: #a61e1e;
+  color: var(--sb-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Square buttons that only hold a glyph. */
+.sidebar-hide,
+.sidebar-show,
+.entry-actions,
+.file-toolbar .icon-only {
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  color: var(--sb-muted);
+}
+
+.sidebar-hide,
+.entry-actions {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+
+.sidebar-hide:active,
+.sidebar-show:active,
+.entry-actions:active,
+.file-toolbar button:active,
+.inline-form button:active,
+.entry-menu button:active,
+.trash button:active {
+  transform: scale(0.97);
+}
+
+/* Shown again from the editor's corner, next to its own menu. */
+.sidebar-show {
+  position: absolute;
+  top: 12px;
+  left: 64px;
+  z-index: 5;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--sb-border);
+  border-radius: 10px;
+  background: var(--sb-raised);
+  color: var(--sb-text);
+  cursor: pointer;
+  transition:
+    transform 150ms var(--ease-out),
+    opacity 200ms var(--ease-out),
+    background-color 150ms ease;
+
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+.file-toolbar {
+  display: flex;
+  gap: 6px;
+  padding: 6px 10px 10px;
+}
+
+.file-toolbar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  border: 1px solid var(--sb-border);
+  border-radius: 8px;
+  background: var(--sb-raised);
+  color: var(--sb-text);
+  font-weight: 500;
+}
+
+.file-toolbar .primary {
+  flex: 1;
+  padding: 0 12px;
+}
+
+.file-toolbar .icon-only {
+  width: 32px;
+  padding: 0;
+}
+
+.file-browser > [role="alert"] {
+  margin: 0 10px 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #ff8a8a1f;
+  color: #ffb4b4;
 }
 
 .file-tree {
   flex: 1;
   overflow: auto;
-  padding: 4px;
+  padding: 2px 8px 8px;
+  scrollbar-color: #ffffff26 transparent;
+  scrollbar-width: thin;
 }
 
 .file-tree ul {
@@ -49,63 +222,202 @@ body {
   list-style: none;
 }
 
+/* A line down the left of what is inside a folder. */
 .file-tree ul ul {
-  padding-left: 14px;
+  margin-left: 14px;
+  padding-left: 4px;
+  border-left: 1px solid var(--sb-border);
 }
 
 .entry {
   display: flex;
   align-items: center;
-  border-radius: 6px;
-}
-
-.entry:hover {
-  background: #0000000a;
+  border-radius: 8px;
 }
 
 .entry-name {
+  display: flex;
   flex: 1;
+  align-items: center;
+  gap: 6px;
   min-width: 0;
   overflow: hidden;
-  padding: 5px 8px;
+  padding: 6px 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 8px;
   background: none;
-  color: inherit;
-  font: inherit;
   text-align: left;
+}
+
+.entry-name .glyph {
+  flex: none;
+  color: var(--sb-muted);
+}
+
+.entry-label {
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  cursor: pointer;
+}
+
+.entry-chevron {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 12px;
+  color: var(--sb-muted);
+  transition: transform 150ms var(--ease-out);
+}
+
+.entry-chevron[data-expanded="true"] {
+  transform: rotate(90deg);
+}
+
+.entry-name:active {
+  background: var(--sb-pressed);
 }
 
 .entry-name[aria-current="page"] {
-  background: #e0dfff;
-  font-weight: 600;
+  background: var(--sb-active);
+  color: #fff;
+  font-weight: 500;
 }
 
-.file-toolbar {
+.entry-name[aria-current="page"] .glyph {
+  color: var(--sb-accent);
+}
+
+.entry-actions {
+  opacity: 0;
+}
+
+.entry:focus-within .entry-actions,
+.entry-actions:focus-visible,
+.entry-actions[aria-expanded="true"] {
+  opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .entry:hover {
+    background: var(--sb-hover);
+  }
+
+  .entry:hover .entry-actions {
+    opacity: 1;
+  }
+
+  .sidebar-hide:hover,
+  .entry-actions:hover {
+    background: var(--sb-hover);
+    color: var(--sb-text);
+  }
+
+  .sidebar-show:hover,
+  .file-toolbar button:hover {
+    background: var(--sb-raised-hover);
+    border-color: var(--sb-border-strong);
+  }
+
+  .entry-menu button:hover {
+    background: var(--sb-hover);
+  }
+
+  .trash-button:hover {
+    background: var(--sb-hover);
+    color: var(--sb-text);
+  }
+
+  .inline-form button:not(:disabled):hover,
+  .trash button:hover {
+    background: var(--sb-raised-hover);
+    border-color: var(--sb-border-strong);
+  }
+}
+
+/* No hover on a touch screen, so the actions are always there. */
+@media (hover: none) {
+  .entry-actions {
+    opacity: 1;
+  }
+}
+
+.entry-menu,
+.inline-form {
+  transition:
+    opacity 150ms var(--ease-out),
+    transform 150ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.entry-menu {
   display: flex;
-  gap: 6px;
-  padding: 8px;
-  border-bottom: 1px solid #0002;
+  flex-direction: column;
+  margin: 2px 4px 6px;
+  padding: 4px;
+  border: 1px solid var(--sb-border);
+  border-radius: 10px;
+  background: var(--sb-raised);
+  box-shadow: 0 8px 24px #0006;
 }
 
-.file-toolbar button,
-.inline-form button,
+.entry-menu button {
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+}
+
+.entry-menu button.danger {
+  color: var(--sb-danger);
+}
+
+.inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 4px 8px;
+}
+
 .inline-form input,
 .inline-form select {
-  padding: 4px 8px;
-  border: 1px solid #0003;
-  border-radius: 6px;
-  background: #fff;
+  width: 100%;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--sb-border-strong);
+  border-radius: 8px;
+  background: var(--sb-input);
   color: inherit;
   font: inherit;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
 }
 
-.file-toolbar button,
+.inline-form input:focus,
+.inline-form select:focus {
+  border-color: var(--sb-accent);
+  box-shadow: 0 0 0 3px #a8a5ff33;
+  outline: none;
+}
+
 .inline-form button {
-  cursor: pointer;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--sb-border);
+  border-radius: 8px;
+  background: var(--sb-raised);
+}
+
+.inline-form button[type="submit"] {
+  border-color: transparent;
+  background: var(--sb-accent);
+  color: #17171c;
+  font-weight: 600;
 }
 
 .inline-form button:disabled {
@@ -113,87 +425,45 @@ body {
   cursor: default;
 }
 
-.inline-form {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  padding: 6px 8px;
-}
-
-.inline-form input,
-.inline-form select {
-  width: 100%;
-}
-
-.entry-actions {
-  padding: 3px 7px;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  color: #666;
-  cursor: pointer;
-  opacity: 0;
-}
-
-.entry:hover .entry-actions,
-.entry-actions:focus-visible,
-.entry-actions[aria-expanded="true"] {
-  opacity: 1;
-}
-
-.entry-menu {
-  display: flex;
-  flex-direction: column;
-  margin: 2px 8px 4px;
-  padding: 4px;
-  border-radius: 8px;
-  background: #fff;
-  box-shadow: 0 0 0 1px #0002;
-}
-
-.entry-menu button {
-  padding: 5px 8px;
-  border: 0;
-  border-radius: 4px;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.entry-menu button:hover {
-  background: #e0dfff;
-}
-
 .trash-button {
-  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
   border: 0;
-  border-top: 1px solid #0002;
+  border-top: 1px solid var(--sb-border);
   background: none;
-  color: inherit;
-  font: inherit;
+  color: var(--sb-muted);
   text-align: left;
-  cursor: pointer;
-}
-
-.trash-button:hover {
-  background: #0000000a;
 }
 
 .trash {
   width: min(560px, calc(100vw - 48px));
   max-height: calc(100vh - 96px);
   padding: 0 20px 16px;
-  border: 0;
-  border-radius: 12px;
-  box-shadow: 0 8px 40px #0004;
-  color: #1b1b1f;
+  border: 1px solid var(--sb-border-strong);
+  border-radius: 14px;
+  background: #1a1a1e;
+  box-shadow: 0 24px 64px #000a;
+  color: var(--sb-text);
   font-size: 13px;
 }
 
+.trash[open] {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 180ms var(--ease-out),
+    transform 180ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
 .trash::backdrop {
-  background: #0006;
+  background: #000a;
 }
 
 .trash header,
@@ -215,7 +485,7 @@ body {
 
 .trash li {
   padding: 10px 0;
-  border-top: 1px solid #0002;
+  border-top: 1px solid var(--sb-border);
 }
 
 .trash-item {
@@ -227,7 +497,7 @@ body {
 }
 
 .trash-item span {
-  color: #666;
+  color: var(--sb-muted);
 }
 
 .trash footer {
@@ -235,27 +505,48 @@ body {
   justify-content: flex-end;
   gap: 8px;
   padding-top: 12px;
-  border-top: 1px solid #0002;
+  border-top: 1px solid var(--sb-border);
 }
 
 .trash button {
   padding: 4px 10px;
-  border: 1px solid #0003;
-  border-radius: 6px;
-  background: #fff;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
+  border: 1px solid var(--sb-border-strong);
+  border-radius: 8px;
+  background: var(--sb-raised);
 }
 
 .trash button.danger {
-  border-color: #a61e1e;
-  background: #a61e1e;
+  border-color: transparent;
+  background: #e03131;
   color: #fff;
 }
 
 .trash [role="alert"] {
-  color: #a61e1e;
+  color: var(--sb-danger);
+}
+
+/* Reduced motion keeps the fades and drops the movement. */
+@media (prefers-reduced-motion: reduce) {
+  .file-browser,
+  .file-browser[data-shown="false"] {
+    transform: none;
+    transition:
+      opacity 150ms ease,
+      visibility 0s linear 150ms;
+  }
+
+  .file-browser[data-shown="true"] {
+    transition:
+      opacity 150ms ease,
+      visibility 0s;
+  }
+
+  .entry-menu,
+  .inline-form,
+  .sidebar-show,
+  .trash[open] {
+    transition-property: opacity;
+  }
 }
 
 .save-status {

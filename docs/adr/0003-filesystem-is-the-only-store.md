@@ -6,4 +6,4 @@ Drawings must be ordinary files the user controls, can back up and can open else
 
 Concurrency and safety are handled at the file level: writes are atomic, saves state the content hash they were based on, and outside changes have to be detected by polling.
 
-The one accepted exception is the path of the last opened drawing, which the browser remembers in `localStorage` (`LAST_OPENED_KEY` in `src/web/workspace.ts`) to reopen it on reload: losing it costs nothing, since the app falls back to the default drawing.
+The accepted exceptions are two small interface preferences that the browser remembers in `localStorage`: the path of the last opened drawing (`LAST_OPENED_KEY` in `src/web/workspace.ts`), to reopen it on reload, and whether the sidebar is shown (`SIDEBAR_KEY` in `src/web/useSidebar.ts`). Losing either costs nothing: the app falls back to the default drawing and to a visible sidebar.

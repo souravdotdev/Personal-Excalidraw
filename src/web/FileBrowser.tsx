@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { TreeNode } from "../shared/protocol";
 import { MoveForm, NameForm } from "./forms";
+import { ChevronGlyph, DotsGlyph, DrawingGlyph, FolderGlyph, FolderPlusGlyph, PlusGlyph, SidebarGlyph } from "./glyphs";
 import { flatten, isWithin, parentOf } from "./paths";
 import { TrashButton } from "./TrashView";
 import type { Actions } from "./workspace";
@@ -12,6 +13,9 @@ interface Props {
   actions: Actions;
   /** Drawings can be looked at, but nothing can be changed. */
   viewOnly: boolean;
+  /** Whether the sidebar is showing; when not, nothing in it can be reached. */
+  shown: boolean;
+  onHide: () => void;
 }
 
 /** What is showing under an entry, or under the toolbar when `path` is "". */
@@ -28,7 +32,7 @@ const MENU: { label: string; mode: Panel["mode"]; foldersOnly?: boolean }[] = [
 ];
 
 /** The sidebar: the drawings folder as a tree. */
-export function FileBrowser({ tree, openPath, actions, viewOnly }: Props) {
+export function FileBrowser({ tree, openPath, actions, viewOnly, shown, onHide }: Props) {
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const [panel, setPanel] = useState<Panel>();
   const [error, setError] = useState<string>();
@@ -103,7 +107,7 @@ export function FileBrowser({ tree, openPath, actions, viewOnly }: Props) {
               {item.label}
             </button>
           ))}
-          <button role="menuitem" onClick={() => submit(() => actions.moveToTrash(node.path))}>
+          <button className="danger" role="menuitem" onClick={() => submit(() => actions.moveToTrash(node.path))}>
             Move to trash
           </button>
         </div>
@@ -147,8 +151,11 @@ export function FileBrowser({ tree, openPath, actions, viewOnly }: Props) {
                     aria-expanded={expanded}
                     onClick={() => setOpen(node.path, !expanded)}
                   >
-                    <span aria-hidden="true">{expanded ? "▾" : "▸"} </span>
-                    {node.name}
+                    <span className="entry-chevron" data-expanded={expanded}>
+                      <ChevronGlyph />
+                    </span>
+                    <FolderGlyph />
+                    <span className="entry-label">{node.name}</span>
                   </button>
                 ) : (
                   <button
@@ -156,7 +163,9 @@ export function FileBrowser({ tree, openPath, actions, viewOnly }: Props) {
                     aria-current={node.path === openPath ? "page" : undefined}
                     onClick={() => perform(() => actions.open(node.path))}
                   >
-                    {node.name}
+                    <span className="entry-chevron" aria-hidden="true" />
+                    <DrawingGlyph />
+                    <span className="entry-label">{node.name}</span>
                   </button>
                 )}
                 {!viewOnly && (
@@ -167,7 +176,7 @@ export function FileBrowser({ tree, openPath, actions, viewOnly }: Props) {
                     aria-expanded={menuShown}
                     onClick={() => (menuShown ? dismiss() : show({ path: node.path, mode: "menu" }))}
                   >
-                    ⋯
+                    <DotsGlyph />
                   </button>
                 )}
               </div>
@@ -181,11 +190,27 @@ export function FileBrowser({ tree, openPath, actions, viewOnly }: Props) {
   }
 
   return (
-    <nav className="file-browser" aria-label="Drawings">
+    <nav className="file-browser" aria-label="Drawings" data-shown={shown} inert={!shown}>
+      <header className="file-header">
+        <h2>Drawings</h2>
+        <button className="sidebar-hide" aria-label="Hide sidebar" title="Hide sidebar" onClick={onHide}>
+          <SidebarGlyph />
+        </button>
+      </header>
       {!viewOnly && (
         <div className="file-toolbar">
-          <button onClick={() => show({ path: "", mode: "new-drawing" })}>New drawing</button>
-          <button onClick={() => show({ path: "", mode: "new-folder" })}>New folder</button>
+          <button className="primary" onClick={() => show({ path: "", mode: "new-drawing" })}>
+            <PlusGlyph />
+            New drawing
+          </button>
+          <button
+            className="icon-only"
+            aria-label="New folder"
+            title="New folder"
+            onClick={() => show({ path: "", mode: "new-folder" })}
+          >
+            <FolderPlusGlyph />
+          </button>
         </div>
       )}
       {error && <p role="alert">{error}</p>}

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { TrashEntry } from "../shared/protocol";
 import { deleteFromTrash, emptyTrash, readTrash } from "./api";
 import { ConfirmButton } from "./forms";
+import { TrashGlyph } from "./glyphs";
 import { drawingName, fileName, parentOf } from "./paths";
 import type { Actions } from "./workspace";
 
@@ -94,6 +95,7 @@ export function TrashButton({ actions }: { actions: Actions }) {
   return (
     <>
       <button className="trash-button" onClick={() => setShown(true)}>
+        <TrashGlyph />
         Trash
       </button>
       {shown && <TrashDialog actions={actions} onClose={() => setShown(false)} />}
