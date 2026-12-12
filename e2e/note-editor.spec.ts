@@ -44,7 +44,7 @@ test("a note shows as rich text where it is written, and applying it untouched k
   await expect(box.getByRole("listitem")).toHaveText(["one", "two"]);
   await expect(box.locator("strong")).toHaveText("two");
   await expect(box.getByRole("cell", { name: "2" })).toBeVisible();
-  // The editor is the preview, and the toolbar's ticket replaces the hint.
+  // The editor is the preview, and the toolbar stands in for a hint about Markdown.
   await expect(noteDialog(page).getByRole("img", { name: "Preview" })).toHaveCount(0);
   await expect(noteDialog(page).getByText("Markdown: headings")).toHaveCount(0);
 
