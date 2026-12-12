@@ -148,7 +148,7 @@ body {
 .file-toolbar button:active,
 .inline-form button:active,
 .entry-menu button:active,
-.app-dialog button:active {
+.app-dialog button:not(:disabled):active {
   transform: scale(0.97);
 }
 
@@ -344,9 +344,13 @@ body {
   }
 
   .inline-form button:not(:disabled):hover,
-  .app-dialog button:hover {
+  .app-dialog button:not(:disabled, .primary, .danger):hover {
     background: var(--sb-raised-hover);
     border-color: var(--sb-border-strong);
+  }
+
+  .app-dialog button:is(.primary, .danger):not(:disabled):hover {
+    filter: brightness(1.08);
   }
 }
 
@@ -453,6 +457,7 @@ body {
   text-align: left;
 }
 
+/* Every dialog of the app: always dark, like the sidebar, whatever the editor's theme. */
 .app-dialog {
   width: min(560px, calc(100vw - 48px));
   max-height: calc(100vh - 96px);
@@ -462,9 +467,12 @@ body {
   background: #1a1a1e;
   box-shadow: 0 24px 64px #000a;
   color: var(--sb-text);
-  font-size: 13px;
+  color-scheme: dark;
+  font: 13px/1.4 system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 
+/* Centred, so it grows from its centre. Closing is instant: quicker than opening. */
 .app-dialog[open] {
   opacity: 1;
   transform: none;
@@ -480,6 +488,11 @@ body {
 
 .app-dialog::backdrop {
   background: #000a;
+  transition: opacity 180ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+  }
 }
 
 .app-dialog header,
@@ -491,6 +504,52 @@ body {
 
 .app-dialog header {
   justify-content: space-between;
+  padding: 14px 0 10px;
+}
+
+.app-dialog h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+
+.app-dialog :where(button, input, select, textarea) {
+  color: inherit;
+  font: inherit;
+}
+
+.app-dialog :focus-visible {
+  outline: 2px solid var(--sb-accent);
+  outline-offset: 1px;
+}
+
+/* One field look for every text box and list in a dialog. */
+.app-dialog :where(input[type="text"], select, textarea) {
+  box-sizing: border-box;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--sb-border-strong);
+  border-radius: 8px;
+  background: var(--sb-input);
+  color: var(--sb-text);
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.app-dialog :where(input[type="text"], select, textarea)::placeholder {
+  color: var(--sb-muted);
+}
+
+.app-dialog :where(input[type="text"], select, textarea):focus {
+  border-color: var(--sb-accent);
+  box-shadow: 0 0 0 3px #a8a5ff33;
+  outline: none;
+}
+
+.app-dialog :where(select, input):disabled {
+  opacity: 0.5;
 }
 
 .app-dialog ul {
@@ -524,11 +583,39 @@ body {
   border-top: 1px solid var(--sb-border);
 }
 
+/* One button look for every dialog; .primary and .danger are the two accents. */
 .app-dialog button {
-  padding: 4px 10px;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 5px 12px;
   border: 1px solid var(--sb-border-strong);
   border-radius: 8px;
   background: var(--sb-raised);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    transform 150ms var(--ease-out),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    opacity 150ms ease;
+}
+
+.app-dialog button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.app-dialog button.primary {
+  border-color: transparent;
+  background: var(--sb-accent);
+  color: #17171c;
+  font-weight: 600;
 }
 
 .app-dialog button.danger {
@@ -537,8 +624,13 @@ body {
   color: #fff;
 }
 
+/* As in the sidebar: a tinted box, so a failure isn't mistaken for content. */
 .app-dialog [role="alert"] {
-  color: var(--sb-danger);
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #ff8a8a1f;
+  color: #ffb4b4;
+  overflow-wrap: anywhere;
 }
 
 /* The drawings folder: a button above the tree, and the dialog that changes it
@@ -559,8 +651,7 @@ body {
     background-color 150ms ease;
 }
 
-.folder-button:active,
-.folder-dialog button:active {
+.folder-button:active {
   transform: scale(0.97);
 }
 
@@ -579,32 +670,8 @@ body {
 
 .folder-dialog {
   width: min(520px, calc(100vw - 48px));
-  padding-top: 0;
 }
 
-.folder-dialog header {
-  padding: 14px 0 8px;
-}
-
-.folder-dialog h2 {
-  margin: 0;
-  font-size: 15px;
-}
-
-.folder-dialog button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: inherit;
-  font: inherit;
-}
-
-.folder-dialog button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.folder-dialog :focus-visible,
 .folder-button:focus-visible {
   outline: 2px solid var(--sb-accent);
   outline-offset: 1px;
@@ -632,6 +699,7 @@ body {
 }
 
 .folder-crumbs li button {
+  min-height: 0;
   padding: 2px 6px;
   border-color: transparent;
   background: none;
@@ -659,19 +727,6 @@ body {
 .folder-new input {
   flex: 1;
   min-width: 0;
-  height: 30px;
-  padding: 0 10px;
-  border: 1px solid var(--sb-border-strong);
-  border-radius: 8px;
-  background: var(--sb-input);
-  color: inherit;
-  font: inherit;
-}
-
-.folder-new input:focus {
-  border-color: var(--sb-accent);
-  box-shadow: 0 0 0 3px #a8a5ff33;
-  outline: none;
 }
 
 .folder-scroll {
@@ -689,6 +744,7 @@ body {
 }
 
 .folder-dialog .folder-list button {
+  justify-content: flex-start;
   width: 100%;
   padding: 7px 12px;
   border: 0;
@@ -728,28 +784,13 @@ body {
   text-align: left;
 }
 
-.folder-dialog button.primary {
-  flex: none;
-  white-space: nowrap;
-  border-color: transparent;
-  background: var(--sb-accent);
-  color: #17171c;
-  font-weight: 600;
-}
-
 /* Export to folder, in the shared dialog look. */
 .export-dialog {
   width: min(400px, calc(100vw - 48px));
-  padding-top: 0;
 }
 
 .export-dialog header {
-  padding: 14px 0 4px;
-}
-
-.export-dialog h2 {
-  margin: 0;
-  font-size: 15px;
+  padding-bottom: 4px;
 }
 
 .export-where {
@@ -797,35 +838,7 @@ body {
 .export-dialog select {
   height: 28px;
   padding: 0 8px;
-  border: 1px solid var(--sb-border-strong);
-  border-radius: 8px;
   background: var(--sb-raised);
-  color: inherit;
-  font: inherit;
-}
-
-.export-dialog select:disabled {
-  opacity: 0.5;
-}
-
-.export-dialog button {
-  color: inherit;
-  font: inherit;
-  transition: transform 150ms var(--ease-out);
-}
-
-.export-dialog button:active:not(:disabled) {
-  transform: scale(0.97);
-}
-
-.export-dialog button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.export-dialog :focus-visible {
-  outline: 2px solid var(--sb-accent);
-  outline-offset: 1px;
 }
 
 .export-dialog [role="alert"],
@@ -857,26 +870,11 @@ body {
   margin-top: 12px;
 }
 
-.export-dialog button.primary,
-.history-dialog button.primary {
-  border-color: transparent;
-  background: var(--sb-accent);
-  color: #17171c;
-  font-weight: 600;
-}
-
 @media (hover: hover) and (pointer: fine) {
   .export-dialog label:hover {
     background: var(--sb-hover);
   }
 
-  .export-dialog button.primary:not(:disabled):hover,
-  .history-dialog button.primary:not(:disabled):hover {
-    filter: brightness(1.08);
-  }
-}
-
-@media (hover: hover) and (pointer: fine) {
   .folder-button:hover {
     background: var(--sb-raised-hover);
     border-color: var(--sb-border-strong);
@@ -887,14 +885,10 @@ body {
     background: var(--sb-hover);
     color: var(--sb-text);
   }
-
-  .folder-dialog button.primary:not(:disabled):hover {
-    background: var(--sb-accent);
-    filter: brightness(1.08);
-  }
 }
 
-/* The quick switcher: the shared dialog look, near the top of the window. */
+/* The quick switcher: the shared dialog look, near the top of the window. It is
+   opened and closed from the keyboard many times a day, so it doesn't animate. */
 .switcher {
   width: min(600px, calc(100vw - 32px));
   max-height: min(520px, calc(100vh - 24vh));
