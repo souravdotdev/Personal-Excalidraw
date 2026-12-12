@@ -80,6 +80,22 @@ test("the toolbar's lists, quote, code block and divider apply and come off agai
   );
 });
 
+test("a divider put in an empty note leaves the cursor below it, pressed by mouse or keyboard", async ({ page, app }) => {
+  const box = await writeNote(page, app);
+  await press(page, "Divider");
+  await page.keyboard.type("below");
+  await expect(box.locator("hr + p")).toHaveText("below");
+
+  await box.press("ControlOrMeta+a");
+  await box.press("Backspace");
+  await button(page, "Divider").press("Enter");
+  await expect(box).toBeFocused();
+  await page.keyboard.type("under");
+
+  await expect(box.getByRole("separator")).toHaveCount(1);
+  expect(await insertWritten(page, app)).toBe("---\n\nunder");
+});
+
 const TABLE_CONTROLS = ["Add row below", "Add column to the right", "Delete row", "Delete column", "Delete table"];
 
 /** The text of each row of the table being written, its cells apart by "|". */

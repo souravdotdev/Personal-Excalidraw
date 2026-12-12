@@ -30,6 +30,8 @@ interface Tool {
   lifts?: (editor: Editor) => boolean;
   /** Where else it can't be used. */
   unavailable?: (editor: Editor) => boolean;
+  /** Done once it has run. */
+  after?: (editor: Editor) => void;
 }
 
 const isOn = (name: string) => (editor: Editor) => editor.isActive(name);
@@ -60,6 +62,19 @@ const beside = (chain: ChainedCommands) =>
     tr.setSelection(Selection.near(tr.selection.$to, -1));
     return true;
   });
+
+/**
+ * Puts the browser's caret where the editor's cursor already is. Chrome goes on
+ * typing above a rule that was put in before an empty line's cursor otherwise.
+ */
+function placeCaret({ view }: Editor) {
+  view.focus();
+  const caret = getSelection();
+  const { anchorNode, anchorOffset } = caret ?? {};
+  if (!view.state.selection.empty || !anchorNode) return;
+  caret!.removeAllRanges();
+  caret!.collapse(anchorNode, anchorOffset);
+}
 
 const GROUPS: Tool[][] = [
   [heading(1), heading(2), heading(3)],
@@ -116,7 +131,13 @@ const GROUPS: Tool[][] = [
       block: true,
       run: (chain) => beside(chain).insertTable({ rows: 3, cols: 3, withHeaderRow: true }),
     },
-    { name: "Divider", face: <DividerGlyph />, block: true, run: (chain) => beside(chain).setHorizontalRule() },
+    {
+      name: "Divider",
+      face: <DividerGlyph />,
+      block: true,
+      run: (chain) => beside(chain).setHorizontalRule(),
+      after: placeCaret,
+    },
   ],
 ];
 
@@ -197,7 +218,7 @@ export function NoteToolbar({ editor, ref }: { editor: Editor; ref: Ref<HTMLDivE
     >
       {groups.map((tools, index) => (
         <div key={index} role="group">
-          {tools.map(({ name, face, run, applies }) => (
+          {tools.map(({ name, face, run, applies, after }) => (
             <button
               key={name}
               type="button"
@@ -209,7 +230,10 @@ export function NoteToolbar({ editor, ref }: { editor: Editor; ref: Ref<HTMLDivE
               onFocus={() => setLast(name)}
               // The cursor stays where it is.
               onMouseDown={(event) => event.preventDefault()}
-              onClick={() => run(editor.chain().focus()).run()}
+              onClick={() => {
+                run(editor.chain().focus()).run();
+                after?.(editor);
+              }}
             >
               {face}
             </button>
