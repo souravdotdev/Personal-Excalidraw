@@ -32,6 +32,8 @@ async function picture(content: string): Promise<SVGSVGElement> {
 export interface Restore {
   /** Puts the version back into the open drawing, once its current state is kept. */
   into(path: string, version: Version): Promise<void>;
+  /** Makes a new drawing of the version beside the original, which stays as it is. */
+  asCopy(path: string, version: Version): Promise<void>;
 }
 
 /** Shows one version's picture, without touching the open drawing. */
@@ -148,6 +150,9 @@ function HistoryDialog({ path, restore, onClose }: { path: string; restore?: Res
               <Preview path={path} version={shown} />
               {restore && (
                 <footer className="history-actions">
+                  <button disabled={busy} onClick={() => act(restore.asCopy)}>
+                    Restore as copy
+                  </button>
                   <button className="primary" disabled={busy} onClick={() => act(restore.into)}>
                     Restore
                   </button>

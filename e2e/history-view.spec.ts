@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
-import { create, etagOf, getVersion, getVersions, move, saveDrawing } from "./api";
-import { drawRectangle, focusEditor, openApp } from "./editor";
+import { create, etagOf, getTree, getVersion, getVersions, move, saveDrawing } from "./api";
+import { drawRectangle, expectOpen, focusEditor, openApp } from "./editor";
 import { DEFAULT_DRAWING, expect, test, type App } from "./fixtures";
 
 /** A drawing holding one free text element with these words. */
@@ -105,4 +105,23 @@ test("restoring a version into the open drawing is one undo step, and keeps what
   await page.keyboard.press("ControlOrMeta+z");
 
   await expect.poll(() => shown(app)).toEqual({ text: ["second"], rectangles: 1 });
+});
+
+test("restoring a version as a copy makes a new drawing and leaves the original alone", async ({ page, app }) => {
+  await withTwoVersions(app);
+  await openApp(page, app);
+
+  await page.getByRole("button", { name: "History" }).click();
+  await versionItems(page).last().getByRole("button").click();
+  await historyView(page).getByRole("button", { name: "Restore as copy" }).click();
+
+  await expect(historyView(page)).toBeHidden();
+  const names: string[] = (await getTree(app)).map((node: { path: string }) => node.path);
+  const copy = names.find((name) => /^Untitled \(restored \d{4}-\d{2}-\d{2} \d{2}\.\d{2}\)\.excalidraw$/.test(name));
+  expect(copy, `a restored copy among ${names.join(", ")}`).toBeDefined();
+  expect(await shown(app, copy)).toEqual({ text: ["first"], rectangles: 0 });
+  // The copy is opened, and the original is as it was.
+  await expectOpen(page, copy!);
+  await page.waitForTimeout(1500);
+  expect(await app.read(DEFAULT_DRAWING)).toBe(drawingSaying("second"));
 });
