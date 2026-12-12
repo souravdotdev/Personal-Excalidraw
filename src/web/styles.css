@@ -1052,6 +1052,22 @@ body {
   opacity: 0.6;
 }
 
+/* A note is read at its real size: a tall one scrolls from its top instead of
+   shrinking to unreadable text. */
+.snippet-dialog[data-kind="note"] .snippet-preview {
+  place-items: start center;
+  height: 280px;
+}
+
+.snippet-dialog[data-kind="note"] .snippet-preview img {
+  max-height: none;
+  margin: 12px 0;
+}
+
+.snippet-dialog[data-kind="note"] .snippet-preview > span {
+  align-self: center;
+}
+
 .snippet-dialog [role="alert"] {
   margin: 10px 0 0;
 }

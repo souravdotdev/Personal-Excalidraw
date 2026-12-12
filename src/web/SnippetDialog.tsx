@@ -102,6 +102,7 @@ export function SnippetDialog({ kind, initial, onApply, onClose }: Props) {
     <dialog
       ref={dialog}
       className="trash snippet-dialog"
+      data-kind={kind}
       aria-labelledby="snippet-title"
       onClose={onClose}
       onKeyDown={keepInside}
