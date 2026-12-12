@@ -1294,7 +1294,7 @@ main:has(.excalidraw.theme--dark) .sidebar-show {
 
 /* A little more air above a heading that follows something, as on the card. */
 .note-editor .ProseMirror * + :is(h1, h2, h3, h4, h5, h6) {
-  margin-top: calc(var(--note-gap) + 4px);
+  margin-top: calc(var(--note-gap) + var(--note-heading-air));
 }
 
 .note-editor .ProseMirror h1 {
@@ -1353,11 +1353,11 @@ main:has(.excalidraw.theme--dark) .sidebar-show {
 
 .note-editor .ProseMirror li > * + *,
 .note-editor .ProseMirror li > div > * + * {
-  margin-top: 3px;
+  margin-top: var(--note-item-gap);
 }
 
 .note-editor .ProseMirror li + li {
-  margin-top: 3px;
+  margin-top: var(--note-item-gap);
 }
 
 /* A loose list, its Markdown's items a blank line apart. */
@@ -1405,18 +1405,18 @@ main:has(.excalidraw.theme--dark) .sidebar-show {
 
 .note-editor .ProseMirror code {
   font-family: var(--note-mono-font);
-  font-size: 0.88em;
+  font-size: calc(var(--note-mono-scale) * 1em);
 }
 
 .note-editor .ProseMirror :not(pre) > code {
   padding: 0 3px;
-  border-radius: 4px;
+  border-radius: var(--note-code-radius);
   background: var(--note-code);
 }
 
 .note-editor .ProseMirror pre {
   padding: var(--note-cell-y) var(--note-cell-x);
-  border-radius: 6px;
+  border-radius: var(--note-code-block-radius);
   background: var(--note-code);
   white-space: pre-wrap;
 }

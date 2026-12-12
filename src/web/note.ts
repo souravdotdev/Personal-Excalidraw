@@ -78,6 +78,13 @@ const HEADINGS = [
 const MONO_SCALE = 0.88;
 const BLOCK_GAP = 10;
 const LIST_INDENT = 22;
+/** Between the items of a tight list. */
+const ITEM_GAP = 3;
+/** A little air above a heading that follows something. */
+const HEADING_AIR = 4;
+/** The corners of the tint behind inline code, and behind a block of it. */
+const CODE_RADIUS = 4;
+const CODE_BLOCK_RADIUS = 6;
 const QUOTE_INDENT = 16;
 const CELL_X = 10;
 const CELL_Y = 6;
@@ -100,10 +107,15 @@ export function cardVariables(theme: SnippetTheme): Record<`--note-${string}`, s
     "--note-size": px(BODY.size),
     "--note-line": px(BODY.line),
     "--note-mono-size": px(Math.round(BODY.size * MONO_SCALE * 2) / 2),
+    "--note-mono-scale": String(MONO_SCALE),
     "--note-width": px(MAX_CONTENT),
     "--note-padding": px(PADDING),
     "--note-gap": px(BLOCK_GAP),
     "--note-list-indent": px(LIST_INDENT),
+    "--note-item-gap": px(ITEM_GAP),
+    "--note-heading-air": px(HEADING_AIR),
+    "--note-code-radius": px(CODE_RADIUS),
+    "--note-code-block-radius": px(CODE_BLOCK_RADIUS),
     "--note-quote-indent": px(QUOTE_INDENT),
     "--note-cell-x": px(CELL_X),
     "--note-cell-y": px(CELL_Y),
@@ -383,8 +395,7 @@ class Layout {
       case "heading": {
         const { size, line } = HEADINGS[Math.min(token.depth, HEADINGS.length) - 1];
         const style: Style = { face: "heading", size, colour: colours.heading };
-        // A little air above a heading that follows something.
-        return this.paragraph(runsOf(token.tokens, style, colours), x, y + (y > 0 ? 4 : 0), width, line);
+        return this.paragraph(runsOf(token.tokens, style, colours), x, y + (y > 0 ? HEADING_AIR : 0), width, line);
       }
       case "paragraph":
       case "text":
@@ -428,7 +439,7 @@ class Layout {
   list(list: Tokens.List, x: number, y: number, width: number, base: Style, depth = 0) {
     const start = typeof list.start === "number" ? list.start : 1;
     list.items.forEach((item, index) => {
-      if (index > 0) y += list.loose ? BLOCK_GAP : 3;
+      if (index > 0) y += list.loose ? BLOCK_GAP : ITEM_GAP;
       const marker = list.ordered ? `${start + index}.` : depth === 0 ? "•" : "–";
       const prefix = item.task ? (item.checked ? "[x] " : "[ ] ") : "";
       const markerStyle: Style = { ...base, colour: list.ordered ? base.colour : this.colours.muted };
@@ -437,7 +448,7 @@ class Layout {
       const indent = Math.max(LIST_INDENT, list.ordered ? measure(`${start + list.items.length - 1}.`, base) + 8 : 0);
       for (const token of item.tokens) {
         if (token.type === "space") continue;
-        if (!first) y += list.loose ? BLOCK_GAP : 3;
+        if (!first) y += list.loose ? BLOCK_GAP : ITEM_GAP;
         if (token.type === "list") {
           y = this.list(token as Tokens.List, x + indent, y, width - indent, base, depth + 1);
         } else if (first && prefix) {
@@ -470,7 +481,7 @@ class Layout {
     const index = this.shapes.length;
     const bottom = this.lines(lines, x + CELL_X, y + CELL_Y, lineHeight) + CELL_Y;
     const boxWidth = Number.isFinite(width) ? width : this.right - x + CELL_X;
-    this.shapes.splice(index, 0, { kind: "rect", x, y, width: boxWidth, height, fill: this.colours.code, radius: 6 });
+    this.shapes.splice(index, 0, { kind: "rect", x, y, width: boxWidth, height, fill: this.colours.code, radius: CODE_BLOCK_RADIUS });
     this.right = Math.max(this.right, x + boxWidth);
     return bottom;
   }
@@ -596,7 +607,7 @@ export async function renderNote({ source, theme }: NoteSource): Promise<string>
       const baseline = at(shape.y + shape.lineHeight / 2 + style.size * 0.35);
       if (style.boxed) {
         extras.push(
-          `<rect x="${+(x - 3).toFixed(2)}" y="${+(baseline - style.size * 0.95).toFixed(2)}" width="${+(piece.width + 6).toFixed(2)}" height="${+(style.size * 1.3).toFixed(2)}" rx="4" fill="${colours.code}"/>`,
+          `<rect x="${+(x - 3).toFixed(2)}" y="${+(baseline - style.size * 0.95).toFixed(2)}" width="${+(piece.width + 6).toFixed(2)}" height="${+(style.size * 1.3).toFixed(2)}" rx="${CODE_RADIUS}" fill="${colours.code}"/>`,
         );
       }
       if (style.strike) {
