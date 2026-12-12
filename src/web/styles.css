@@ -148,7 +148,7 @@ body {
 .file-toolbar button:active,
 .inline-form button:active,
 .entry-menu button:active,
-.app-dialog button:active {
+.app-dialog button:not(:disabled):active {
   transform: scale(0.97);
 }
 
@@ -344,9 +344,13 @@ body {
   }
 
   .inline-form button:not(:disabled):hover,
-  .app-dialog button:hover {
+  .app-dialog button:not(:disabled, .primary, .danger):hover {
     background: var(--sb-raised-hover);
     border-color: var(--sb-border-strong);
+  }
+
+  .app-dialog button:is(.primary, .danger):not(:disabled):hover {
+    filter: brightness(1.08);
   }
 }
 
@@ -453,6 +457,7 @@ body {
   text-align: left;
 }
 
+/* Every dialog of the app: always dark, like the sidebar, whatever the editor's theme. */
 .app-dialog {
   width: min(560px, calc(100vw - 48px));
   max-height: calc(100vh - 96px);
@@ -462,9 +467,12 @@ body {
   background: #1a1a1e;
   box-shadow: 0 24px 64px #000a;
   color: var(--sb-text);
-  font-size: 13px;
+  color-scheme: dark;
+  font: 13px/1.4 system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 
+/* Centred, so it grows from its centre. Closing is instant: quicker than opening. */
 .app-dialog[open] {
   opacity: 1;
   transform: none;
@@ -480,6 +488,11 @@ body {
 
 .app-dialog::backdrop {
   background: #000a;
+  transition: opacity 180ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+  }
 }
 
 .app-dialog header,
@@ -491,6 +504,52 @@ body {
 
 .app-dialog header {
   justify-content: space-between;
+  padding: 14px 0 10px;
+}
+
+.app-dialog h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+
+.app-dialog :where(button, input, select, textarea) {
+  color: inherit;
+  font: inherit;
+}
+
+.app-dialog :focus-visible {
+  outline: 2px solid var(--sb-accent);
+  outline-offset: 1px;
+}
+
+/* One field look for every text box and list in a dialog. */
+.app-dialog :where(input[type="text"], select, textarea) {
+  box-sizing: border-box;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--sb-border-strong);
+  border-radius: 8px;
+  background: var(--sb-input);
+  color: var(--sb-text);
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.app-dialog :where(input[type="text"], select, textarea)::placeholder {
+  color: var(--sb-muted);
+}
+
+.app-dialog :where(input[type="text"], select, textarea):focus {
+  border-color: var(--sb-accent);
+  box-shadow: 0 0 0 3px #a8a5ff33;
+  outline: none;
+}
+
+.app-dialog :where(select, input):disabled {
+  opacity: 0.5;
 }
 
 .app-dialog ul {
@@ -524,11 +583,39 @@ body {
   border-top: 1px solid var(--sb-border);
 }
 
+/* One button look for every dialog; .primary and .danger are the two accents. */
 .app-dialog button {
-  padding: 4px 10px;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 5px 12px;
   border: 1px solid var(--sb-border-strong);
   border-radius: 8px;
   background: var(--sb-raised);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    transform 150ms var(--ease-out),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    opacity 150ms ease;
+}
+
+.app-dialog button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.app-dialog button.primary {
+  border-color: transparent;
+  background: var(--sb-accent);
+  color: #17171c;
+  font-weight: 600;
 }
 
 .app-dialog button.danger {
@@ -537,8 +624,13 @@ body {
   color: #fff;
 }
 
+/* As in the sidebar: a tinted box, so a failure isn't mistaken for content. */
 .app-dialog [role="alert"] {
-  color: var(--sb-danger);
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #ff8a8a1f;
+  color: #ffb4b4;
+  overflow-wrap: anywhere;
 }
 
 /* The drawings folder: a button above the tree, and the dialog that changes it
@@ -559,8 +651,7 @@ body {
     background-color 150ms ease;
 }
 
-.folder-button:active,
-.folder-dialog button:active {
+.folder-button:active {
   transform: scale(0.97);
 }
 
@@ -579,32 +670,8 @@ body {
 
 .folder-dialog {
   width: min(520px, calc(100vw - 48px));
-  padding-top: 0;
 }
 
-.folder-dialog header {
-  padding: 14px 0 8px;
-}
-
-.folder-dialog h2 {
-  margin: 0;
-  font-size: 15px;
-}
-
-.folder-dialog button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: inherit;
-  font: inherit;
-}
-
-.folder-dialog button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.folder-dialog :focus-visible,
 .folder-button:focus-visible {
   outline: 2px solid var(--sb-accent);
   outline-offset: 1px;
@@ -632,6 +699,7 @@ body {
 }
 
 .folder-crumbs li button {
+  min-height: 0;
   padding: 2px 6px;
   border-color: transparent;
   background: none;
@@ -659,19 +727,6 @@ body {
 .folder-new input {
   flex: 1;
   min-width: 0;
-  height: 30px;
-  padding: 0 10px;
-  border: 1px solid var(--sb-border-strong);
-  border-radius: 8px;
-  background: var(--sb-input);
-  color: inherit;
-  font: inherit;
-}
-
-.folder-new input:focus {
-  border-color: var(--sb-accent);
-  box-shadow: 0 0 0 3px #a8a5ff33;
-  outline: none;
 }
 
 .folder-scroll {
@@ -689,6 +744,7 @@ body {
 }
 
 .folder-dialog .folder-list button {
+  justify-content: flex-start;
   width: 100%;
   padding: 7px 12px;
   border: 0;
@@ -728,28 +784,13 @@ body {
   text-align: left;
 }
 
-.folder-dialog button.primary {
-  flex: none;
-  white-space: nowrap;
-  border-color: transparent;
-  background: var(--sb-accent);
-  color: #17171c;
-  font-weight: 600;
-}
-
 /* Export to folder, in the shared dialog look. */
 .export-dialog {
   width: min(400px, calc(100vw - 48px));
-  padding-top: 0;
 }
 
 .export-dialog header {
-  padding: 14px 0 4px;
-}
-
-.export-dialog h2 {
-  margin: 0;
-  font-size: 15px;
+  padding-bottom: 4px;
 }
 
 .export-where {
@@ -797,35 +838,7 @@ body {
 .export-dialog select {
   height: 28px;
   padding: 0 8px;
-  border: 1px solid var(--sb-border-strong);
-  border-radius: 8px;
   background: var(--sb-raised);
-  color: inherit;
-  font: inherit;
-}
-
-.export-dialog select:disabled {
-  opacity: 0.5;
-}
-
-.export-dialog button {
-  color: inherit;
-  font: inherit;
-  transition: transform 150ms var(--ease-out);
-}
-
-.export-dialog button:active:not(:disabled) {
-  transform: scale(0.97);
-}
-
-.export-dialog button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.export-dialog :focus-visible {
-  outline: 2px solid var(--sb-accent);
-  outline-offset: 1px;
 }
 
 .export-dialog [role="alert"],
@@ -857,26 +870,11 @@ body {
   margin-top: 12px;
 }
 
-.export-dialog button.primary,
-.history-dialog button.primary {
-  border-color: transparent;
-  background: var(--sb-accent);
-  color: #17171c;
-  font-weight: 600;
-}
-
 @media (hover: hover) and (pointer: fine) {
   .export-dialog label:hover {
     background: var(--sb-hover);
   }
 
-  .export-dialog button.primary:not(:disabled):hover,
-  .history-dialog button.primary:not(:disabled):hover {
-    filter: brightness(1.08);
-  }
-}
-
-@media (hover: hover) and (pointer: fine) {
   .folder-button:hover {
     background: var(--sb-raised-hover);
     border-color: var(--sb-border-strong);
@@ -887,38 +885,38 @@ body {
     background: var(--sb-hover);
     color: var(--sb-text);
   }
-
-  .folder-dialog button.primary:not(:disabled):hover {
-    background: var(--sb-accent);
-    filter: brightness(1.08);
-  }
 }
 
-/* The quick switcher: the shared dialog look, near the top of the window. */
+/* The quick switcher: the shared dialog look, near the top of the window. It is
+   opened and closed from the keyboard many times a day, so it doesn't animate. */
 .switcher {
   width: min(600px, calc(100vw - 32px));
   max-height: min(520px, calc(100vh - 24vh));
   margin: 12vh auto auto;
   padding: 0;
   overflow: hidden;
-  color-scheme: dark;
-  -webkit-font-smoothing: antialiased;
 }
 
 .switcher[open] {
   display: flex;
   flex-direction: column;
+  transition: none;
 }
 
-.switcher-input {
+.switcher::backdrop {
+  transition: none;
+}
+
+.switcher-input,
+.switcher-input:focus {
   flex: none;
-  height: 48px;
-  padding: 0 16px;
+  height: 50px;
+  padding: 0 18px;
   border: 0;
   border-bottom: 1px solid var(--sb-border);
+  border-radius: 0;
   background: none;
-  color: var(--sb-text);
-  font: inherit;
+  box-shadow: none;
   font-size: 15px;
   outline: none;
 }
@@ -1028,49 +1026,25 @@ body {
   border-radius: 4px;
   font: inherit;
   text-align: center;
+}
 
-/* Code snippets: the dialog that writes them (in the shared dialog look) and
-   the Edit button above a selected one. */
+/* Code snippets and notes: the dialog that writes them (in the shared dialog
+   look) and the tools above a selected one. */
 .snippet-dialog {
   width: min(760px, calc(100vw - 48px));
-  padding-top: 0;
 }
 
-.snippet-dialog header {
-  padding: 14px 0 8px;
+.snippet-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+  color: var(--sb-muted);
 }
 
-.snippet-dialog h2 {
-  margin: 0;
-  font-size: 15px;
-}
-
-.snippet-dialog button,
-.snippet-dialog select,
-.snippet-dialog textarea {
-  color: inherit;
-  font: inherit;
-}
-
-.snippet-dialog button {
-  transition:
-    transform 150ms var(--ease-out),
-    background-color 150ms ease,
-    border-color 150ms ease;
-}
-
-.snippet-dialog button:active {
-  transform: scale(0.97);
-}
-
-.snippet-dialog button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.snippet-dialog :focus-visible {
-  outline: 2px solid var(--sb-accent);
-  outline-offset: 1px;
+.snippet-name input {
+  flex: 1;
+  min-width: 0;
 }
 
 .snippet-fields {
@@ -1085,17 +1059,8 @@ body {
 .snippet-language {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   color: var(--sb-muted);
-}
-
-.snippet-language select {
-  height: 30px;
-  padding: 0 8px;
-  border: 1px solid var(--sb-border-strong);
-  border-radius: 8px;
-  background: var(--sb-input);
-  color: var(--sb-text);
 }
 
 .snippet-hint {
@@ -1131,6 +1096,7 @@ body {
   padding: 4px 12px;
   border-radius: 7px;
   color: var(--sb-muted);
+  font-weight: 500;
   transition:
     background-color 150ms ease,
     color 150ms ease;
@@ -1138,6 +1104,7 @@ body {
 
 .snippet-theme input:checked + span {
   background: var(--sb-raised-hover);
+  box-shadow: 0 1px 2px #0006;
   color: var(--sb-text);
 }
 
@@ -1147,28 +1114,17 @@ body {
 }
 
 .snippet-dialog .snippet-source {
-  box-sizing: border-box;
   display: block;
   width: 100%;
   height: 200px;
   padding: 10px 12px;
-  border: 1px solid var(--sb-border-strong);
-  border-radius: 8px;
-  background: var(--sb-input);
   font-family: ui-monospace, "SF Mono", Menlo, monospace;
   font-size: 12.5px;
   line-height: 1.5;
   tab-size: 4;
   resize: vertical;
-  transition:
-    border-color 150ms ease,
-    box-shadow 150ms ease;
-}
-
-.snippet-dialog .snippet-source:focus {
-  border-color: var(--sb-accent);
-  box-shadow: 0 0 0 3px #a8a5ff33;
-  outline: none;
+  scrollbar-color: #ffffff26 transparent;
+  scrollbar-width: thin;
 }
 
 .snippet-preview {
@@ -1182,11 +1138,15 @@ body {
   /* A faint checkerboard, so both card themes stand out. */
   background: repeating-conic-gradient(#ffffff08 0 25%, transparent 0 50%) 0 0 / 16px 16px, var(--sb-input);
   color: var(--sb-muted);
+  scrollbar-color: #ffffff26 transparent;
+  scrollbar-width: thin;
 }
 
 .snippet-preview img {
   max-width: calc(100% - 24px);
   max-height: calc(100% - 24px);
+  border-radius: 6px;
+  box-shadow: 0 4px 16px #0006;
   transition: opacity 150ms ease;
 }
 
@@ -1218,19 +1178,19 @@ body {
   margin-top: 12px;
 }
 
-.snippet-dialog button.primary {
-  border-color: transparent;
-  background: var(--sb-accent);
-  color: #17171c;
-  font-weight: 600;
-}
-
-/* Centred above the snippet; it grows from its bottom edge, which touches it. */
+/* One small dark bar centred above the snippet, like the sidebar; it grows from
+   its bottom edge, which points at the snippet. */
 .snippet-tools {
   position: absolute;
   z-index: 4;
   display: flex;
-  gap: 6px;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--sb-border-strong);
+  border-radius: 10px;
+  background: var(--sb-raised);
+  box-shadow: 0 8px 24px #0006;
+  color-scheme: dark;
   transform: translate(-50%, -100%);
   transform-origin: 50% 100%;
   transition:
@@ -1239,18 +1199,19 @@ body {
 
   @starting-style {
     opacity: 0;
-    scale: 0.95;
+    scale: 0.96;
   }
 }
 
 .snippet-tool {
-  padding: 4px 12px;
-  border: 1px solid var(--sb-border-strong);
-  border-radius: 8px;
-  background: var(--sb-raised);
-  box-shadow: 0 6px 16px #0005;
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
   color: var(--sb-text);
   font: 500 12px system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
   white-space: nowrap;
   cursor: pointer;
   transition:
@@ -1258,87 +1219,105 @@ body {
     background-color 150ms ease;
 }
 
+.snippet-tool + .snippet-tool {
+  position: relative;
+}
+
+/* A hairline between the two. */
+.snippet-tool + .snippet-tool::before {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: -2px;
+  width: 1px;
+  background: var(--sb-border-strong);
+  content: "";
+}
+
 .snippet-tool:active {
+  background: var(--sb-pressed);
   scale: 0.97;
 }
 
 .snippet-tool:focus-visible {
   outline: 2px solid var(--sb-accent);
-  outline-offset: 1px;
+  outline-offset: 0;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .snippet-tool:hover,
-  .snippet-language select:hover {
-    background: var(--sb-raised-hover);
-    border-color: var(--sb-border-strong);
+  .snippet-tool:hover {
+    background: var(--sb-hover);
+  }
+
+  .snippet-dialog select:hover {
+    border-color: #ffffff3d;
   }
 
   .snippet-theme label:hover span {
     color: var(--sb-text);
   }
-
-  .snippet-dialog button.primary:not(:disabled):hover {
-    background: var(--sb-accent);
-    filter: brightness(1.08);
-  }
 }
 
-/* The open drawing's history: a button beside the editor's own, in its theme,
-   and a dialog in the shared dialog's dark style. */
+/* The open drawing's history: a button beside the editor's own, made to look
+   like them (and so in the editor's theme), and a dialog in the shared dark look. */
 .history-button {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 0.5rem;
   height: var(--lg-button-size, 36px);
-  padding: 0 12px;
+  padding: 0 0.75rem;
   border: 0;
   border-radius: var(--border-radius-lg, 8px);
-  background: var(--island-bg-color, #fff);
-  box-shadow: var(--shadow-island, 0 0 0 1px #0002);
-  color: var(--text-primary-color, #1b1b1f);
-  font: inherit;
-  font-size: 0.875rem;
+  background: var(--color-surface-low, #f1f0ff);
+  box-shadow: 0 0 0 1px var(--color-surface-lowest, #fff);
+  color: var(--color-on-surface, #1b1b1f);
+  font-family: var(--ui-font, system-ui, sans-serif);
+  font-size: 0.75rem;
+  letter-spacing: 0.4px;
+  line-height: 1;
   cursor: pointer;
   transition:
     transform 150ms var(--ease-out),
     background-color 150ms ease;
 }
 
-.history-button:active,
-.history-list button:active {
+.history-button:active {
+  box-shadow: 0 0 0 1px var(--color-brand-active, #4a47b1);
   transform: scale(0.97);
+}
+
+.history-button:focus-visible {
+  outline: 2px solid var(--focus-highlight-color, #a5d8ff);
+  outline-offset: 1px;
 }
 
 .history-dialog {
   width: min(880px, calc(100vw - 48px));
 }
 
-.history-dialog header {
-  padding: 14px 0 10px;
-}
-
 .history-heading {
   display: flex;
   flex-direction: column;
+  gap: 2px;
   min-width: 0;
-}
-
-.history-heading h2 {
-  margin: 0;
-  font-size: 15px;
 }
 
 .history-heading span {
   overflow: hidden;
   color: var(--sb-muted);
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .history-empty {
-  margin: 4px 0 8px;
+  margin: 0;
+  padding: 28px 16px;
+  border: 1px dashed var(--sb-border-strong);
+  border-radius: 8px;
   color: var(--sb-muted);
+  text-align: center;
+  text-wrap: balance;
 }
 
 .history-body {
@@ -1364,19 +1343,22 @@ body {
   border-top: 0;
 }
 
+/* Rows, not buttons: no border, and the chosen one changes at once. */
 .history-dialog .history-list button {
-  display: flex;
   flex-direction: column;
   align-items: flex-start;
+  gap: 1px;
   width: 100%;
+  min-height: 0;
   padding: 7px 10px;
   border: 0;
   border-radius: 6px;
   background: none;
-  color: inherit;
-  font: inherit;
+  font-weight: 400;
   text-align: left;
+  white-space: normal;
   font-variant-numeric: tabular-nums;
+  transition: transform 150ms var(--ease-out);
 }
 
 .history-list button span {
@@ -1387,11 +1369,7 @@ body {
 .history-dialog .history-list button[aria-current="true"] {
   background: var(--sb-active);
   color: #fff;
-}
-
-.history-dialog :focus-visible {
-  outline: 2px solid var(--sb-accent);
-  outline-offset: 1px;
+  font-weight: 500;
 }
 
 .history-shown {
@@ -1402,6 +1380,8 @@ body {
 
 .history-dialog .history-actions {
   margin-top: 12px;
+  padding-top: 0;
+  border-top: 0;
 }
 
 .history-preview {
@@ -1432,9 +1412,13 @@ body {
   }
 }
 
+.history-preview [role="alert"] {
+  margin: 0;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .history-button:hover {
-    background: var(--button-hover-bg, #f1f0ff);
+    background: var(--button-hover-bg, var(--island-bg-color));
   }
 
   .history-dialog .history-list button:not([aria-current="true"]):hover {
@@ -1442,32 +1426,11 @@ body {
   }
 }
 
-.snippet-name {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 10px;
-  color: var(--sb-muted);
-}
-
-.snippet-name input {
-  flex: 1;
-  height: 30px;
-  padding: 0 10px;
-  border: 1px solid var(--sb-border-strong);
-  border-radius: 8px;
-  background: var(--sb-input);
-  color: var(--sb-text);
-  font: inherit;
-  transition:
-    border-color 150ms ease,
-    box-shadow 150ms ease;
-}
-
-.snippet-name input:focus {
-  border-color: var(--sb-accent);
-  box-shadow: 0 0 0 3px #a8a5ff33;
-  outline: none;
+@media (max-width: 640px) {
+  .history-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 120px minmax(0, 1fr);
+  }
 }
 
 /* The Snippets panel: the editor's sidebar, in the app's dark sidebar look. */
@@ -1515,7 +1478,10 @@ body {
   outline-offset: 1px;
 }
 
-.snippets-search {
+/* Beats the editor's own text box look, which would make it white. */
+.snippets-panel .snippets .snippets-search,
+.snippets-panel .snippets .snippets-search:not(:focus):hover {
+  box-sizing: border-box;
   height: 32px;
   padding: 0 10px;
   border: 1px solid var(--sb-border-strong);
@@ -1532,7 +1498,7 @@ body {
   color: var(--sb-muted);
 }
 
-.snippets .snippets-search:focus {
+.snippets-panel .snippets .snippets-search:focus {
   border-color: var(--sb-accent);
   box-shadow: 0 0 0 3px #a8a5ff33;
   outline: none;
@@ -1550,6 +1516,8 @@ body {
   border: 1px solid var(--sb-border);
   border-radius: 8px;
   background: var(--sb-raised);
+  font-weight: 500;
+  white-space: nowrap;
 }
 
 .snippets [role="alert"] {
@@ -1559,21 +1527,28 @@ body {
 
 .snippets-results {
   min-height: 0;
+  margin: 0 -4px;
+  padding: 4px 4px 0;
   overflow-y: auto;
   scrollbar-color: #ffffff26 transparent;
   scrollbar-width: thin;
 }
 
 .snippets-empty {
-  margin: 12px 4px;
+  margin: 4px 0 0;
+  padding: 20px 14px;
+  border: 1px dashed var(--sb-border-strong);
+  border-radius: 10px;
   color: var(--sb-muted);
   line-height: 1.45;
+  text-align: center;
+  text-wrap: pretty;
 }
 
 .snippets-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 12px 10px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1589,27 +1564,34 @@ body {
   padding: 0;
   border: 1px solid var(--sb-border);
   border-radius: 10px;
-  background: none;
+  background: var(--sb-raised);
   overflow: hidden;
 }
 
 /* A fixed-height window onto the card's top, which is where its heading or
-   first lines are. */
+   first lines are. The card sits on the tile, so both themes read as cards. */
 .snippets-preview {
   display: grid;
   place-items: start center;
-  height: 96px;
+  height: 88px;
+  padding: 8px 8px 0;
   overflow: hidden;
-  background: var(--sb-input);
-}
-
-.snippets-preview[data-theme="light"] {
-  background: #fff;
 }
 
 .snippets-preview img {
   width: 100%;
   height: auto;
+  border-radius: 4px;
+  box-shadow: 0 2px 8px #0005;
+}
+
+/* Where the picture goes while it is drawn. */
+.snippets-drawing {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 4px 4px 0 0;
+  background: var(--sb-input);
 }
 
 .snippets-caption {
@@ -1622,6 +1604,7 @@ body {
 
 .snippets-name {
   flex: 1;
+  font-size: 12px;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1660,16 +1643,29 @@ body {
   padding: 6px 0 0;
 }
 
+/* A tile is narrow: the form's buttons take a line each, at full width. */
+.snippets .inline-form button {
+  flex: 1 1 auto;
+  height: 30px;
+}
+
+.snippets .entry-menu button {
+  font-size: 12.5px;
+}
+
 .snippets-confirm span {
   width: 100%;
+  margin-bottom: 2px;
   color: var(--sb-muted);
+  font-size: 12px;
   line-height: 1.4;
+  text-wrap: pretty;
 }
 
 .snippets-confirm button.danger {
   border-color: transparent;
-  background: var(--sb-danger);
-  color: #17171c;
+  background: #e03131;
+  color: #fff;
   font-weight: 600;
 }
 
@@ -1681,6 +1677,7 @@ body {
 
   .snippets-insert:hover {
     border-color: var(--sb-accent);
+    background: var(--sb-raised-hover);
   }
 
   .snippets-actions:hover {
@@ -1709,7 +1706,8 @@ body {
   .inline-form,
   .sidebar-show,
   .app-dialog[open],
-  .snippet-tools {
+  .snippet-tools,
+  .notice {
     transition-property: opacity;
   }
 
@@ -1860,12 +1858,39 @@ body {
   gap: 12px;
   width: max-content;
   max-width: 80%;
-  padding: 8px 12px;
-  border-radius: 8px;
-  background: #fff3bf;
-  box-shadow: 0 0 0 1px #0002;
-  color: #1b1b1f;
-  font-size: 13px;
+  padding: 6px 6px 6px 12px;
+  border: 1px solid var(--sb-border-strong);
+  border-radius: 10px;
+  background: var(--sb-raised);
+  box-shadow: 0 8px 24px #0005;
+  color: var(--sb-text);
+  color-scheme: dark;
+  font: 13px/1.4 system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  /* Arrives once, from just above where it rests. */
+  transition:
+    opacity 200ms var(--ease-out),
+    translate 200ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+
+/* Notices ask for attention: an amber mark, the editor's warning colour. */
+.notice::before {
+  flex: none;
+  align-self: center;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ffc034;
+  content: "";
+}
+
+.notice > span {
+  min-width: 0;
 }
 
 /* A stack of notices below the editor's toolbar. */
@@ -1890,16 +1915,37 @@ body {
 
 .notice button {
   flex: none;
-  padding: 4px 10px;
-  border: 1px solid #0003;
-  border-radius: 6px;
-  background: #fff;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--sb-border-strong);
+  border-radius: 7px;
+  background: var(--sb-raised-hover);
   color: inherit;
   font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
+  transition:
+    transform 150ms var(--ease-out),
+    background-color 150ms ease;
+}
+
+.notice button:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+.notice button:focus-visible {
+  outline: 2px solid var(--sb-accent);
+  outline-offset: 1px;
 }
 
 .notice button:disabled {
   opacity: 0.6;
   cursor: progress;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .notice button:not(:disabled):hover {
+    background: #34343a;
+  }
 }
