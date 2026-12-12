@@ -48,6 +48,29 @@ test("Export writes the chosen formats beside the drawing, and nothing is writte
   await expectOpen(page, "Work/Plan.excalidraw");
 });
 
+test("replacing an earlier export asks first", async ({ page, app }) => {
+  await app.write("Plan.excalidraw", drawingWith("box"));
+  await app.write("Plan.excalidraw.svg", "earlier");
+  await openApp(page, app);
+  const dialog = exportDialog(page);
+
+  await exportFromEditor(page);
+  await dialog.getByRole("button", { name: "Export", exact: true }).click();
+  await expect(dialog).toContainText("Plan.excalidraw.svg already exists");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+
+  await expect(dialog.getByRole("button", { name: "Replace" })).toBeHidden();
+  expect(await readFile(join(app.dir, "Plan.excalidraw.svg"), "utf8")).toBe("earlier");
+  expect(await filesIn(app)).toEqual(["Plan.excalidraw", "Plan.excalidraw.svg"]);
+
+  await dialog.getByRole("button", { name: "Export", exact: true }).click();
+  await dialog.getByRole("button", { name: "Replace" }).click();
+
+  await expect(dialog.getByRole("status")).toContainText("Plan.excalidraw.png");
+  expect(await readFile(join(app.dir, "Plan.excalidraw.svg"), "utf8")).toMatch(/^<svg/);
+  expect(await filesIn(app)).toEqual(["Plan.excalidraw", "Plan.excalidraw.png", "Plan.excalidraw.svg"]);
+});
+
 test("a drawing that isn't open can be exported from its menu in the sidebar, in one format", async ({ page, app }) => {
   await app.write("Work/Plan.excalidraw", drawingWith("box"));
   await app.write(DEFAULT_DRAWING, drawingWith("other"));
