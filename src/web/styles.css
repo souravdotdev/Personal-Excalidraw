@@ -1706,7 +1706,8 @@ body {
   .inline-form,
   .sidebar-show,
   .app-dialog[open],
-  .snippet-tools {
+  .snippet-tools,
+  .notice {
     transition-property: opacity;
   }
 
@@ -1857,12 +1858,39 @@ body {
   gap: 12px;
   width: max-content;
   max-width: 80%;
-  padding: 8px 12px;
-  border-radius: 8px;
-  background: #fff3bf;
-  box-shadow: 0 0 0 1px #0002;
-  color: #1b1b1f;
-  font-size: 13px;
+  padding: 6px 6px 6px 12px;
+  border: 1px solid var(--sb-border-strong);
+  border-radius: 10px;
+  background: var(--sb-raised);
+  box-shadow: 0 8px 24px #0005;
+  color: var(--sb-text);
+  color-scheme: dark;
+  font: 13px/1.4 system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  /* Arrives once, from just above where it rests. */
+  transition:
+    opacity 200ms var(--ease-out),
+    translate 200ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+
+/* Notices ask for attention: an amber mark, the editor's warning colour. */
+.notice::before {
+  flex: none;
+  align-self: center;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ffc034;
+  content: "";
+}
+
+.notice > span {
+  min-width: 0;
 }
 
 /* A stack of notices below the editor's toolbar. */
@@ -1887,16 +1915,37 @@ body {
 
 .notice button {
   flex: none;
-  padding: 4px 10px;
-  border: 1px solid #0003;
-  border-radius: 6px;
-  background: #fff;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--sb-border-strong);
+  border-radius: 7px;
+  background: var(--sb-raised-hover);
   color: inherit;
   font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
+  transition:
+    transform 150ms var(--ease-out),
+    background-color 150ms ease;
+}
+
+.notice button:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+.notice button:focus-visible {
+  outline: 2px solid var(--sb-accent);
+  outline-offset: 1px;
 }
 
 .notice button:disabled {
   opacity: 0.6;
   cursor: progress;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .notice button:not(:disabled):hover {
+    background: #34343a;
+  }
 }
