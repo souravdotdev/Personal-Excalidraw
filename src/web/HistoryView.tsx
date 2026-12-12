@@ -200,7 +200,16 @@ type TidyState = { kind: "offer" } | { kind: "tidying" } | { kind: "done"; messa
  * Says so when the history has grown large, and offers to tidy it. Tidying
  * keeps every version; if the history is still large afterwards, it says so.
  */
-function LargeHistoryNotice({ bytes, onTidied }: { bytes: number; onTidied: (status: HistoryStatus) => void }) {
+function LargeHistoryNotice({
+  bytes,
+  viewOnly,
+  onTidied,
+}: {
+  bytes: number;
+  /** A view-only tab says how large the history is, but leaves tidying to the tab that edits. */
+  viewOnly: boolean;
+  onTidied: (status: HistoryStatus) => void;
+}) {
   const [state, setState] = useState<TidyState>({ kind: "offer" });
   const [dismissed, setDismissed] = useState(false);
 
@@ -225,9 +234,11 @@ function LargeHistoryNotice({ bytes, onTidied }: { bytes: number; onTidied: (sta
       ) : (
         <>
           <span>Version history is taking up {megabytes(bytes)}. Tidying packs it tightly and keeps every version.</span>
-          <button onClick={tidy} disabled={state.kind === "tidying"}>
-            {state.kind === "tidying" ? "Tidying…" : "Tidy history"}
-          </button>
+          {!viewOnly && (
+            <button onClick={tidy} disabled={state.kind === "tidying"}>
+              {state.kind === "tidying" ? "Tidying…" : "Tidy history"}
+            </button>
+          )}
         </>
       )}
       <button onClick={() => setDismissed(true)}>Dismiss</button>
@@ -239,7 +250,7 @@ function LargeHistoryNotice({ bytes, onTidied }: { bytes: number; onTidied: (sta
  * Says so when versions aren't being kept (saving goes on regardless), and
  * when the history has grown large.
  */
-export function HistoryNotice() {
+export function HistoryNotice({ viewOnly }: { viewOnly: boolean }) {
   const [problem, setProblem] = useState<string>();
   const [dismissed, setDismissed] = useState<string>();
   const [large, setLarge] = useState<HistoryStatus["large"]>();
@@ -272,7 +283,7 @@ export function HistoryNotice() {
           <button onClick={() => setDismissed(problem)}>Dismiss</button>
         </div>
       )}
-      {large && <LargeHistoryNotice bytes={large.bytes} onTidied={(status) => setLarge(status.large)} />}
+      {large && <LargeHistoryNotice bytes={large.bytes} viewOnly={viewOnly} onTidied={(status) => setLarge(status.large)} />}
     </>
   );
 }
