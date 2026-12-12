@@ -31,6 +31,8 @@
  * GET  /api/drawings-folder  DrawingsFolder, the folder in use
  * PUT  /api/drawings-folder  { path }: use another folder, live; remembered across restarts
  *      The four above need the X-Excalidraw-App header, and take absolute paths.
+ * POST /api/snippets/code    RenderCodeRequest: a code snippet's picture, as SVG.
+ *      Needs the X-Excalidraw-App header.
  * WS   /ws                     the tab bridge: ServerMessage and TabMessage, as JSON
  *
  * Paths are relative to the drawings folder and use "/".

@@ -1,0 +1,71 @@
+/**
+ * A Snippet is an image element whose picture the app drew, and whose
+ * `customData.snippet` holds what it was drawn from, so it can be edited again.
+ */
+
+/** The languages a code snippet can be highlighted as, in the order the dialog lists them. */
+export const LANGUAGES = [
+  { id: "plaintext", name: "Plain text" },
+  { id: "bash", name: "Bash" },
+  { id: "c", name: "C" },
+  { id: "cpp", name: "C++" },
+  { id: "csharp", name: "C#" },
+  { id: "css", name: "CSS" },
+  { id: "diff", name: "Diff" },
+  { id: "dockerfile", name: "Dockerfile" },
+  { id: "go", name: "Go" },
+  { id: "graphql", name: "GraphQL" },
+  { id: "html", name: "HTML" },
+  { id: "java", name: "Java" },
+  { id: "javascript", name: "JavaScript" },
+  { id: "json", name: "JSON" },
+  { id: "jsx", name: "JSX" },
+  { id: "kotlin", name: "Kotlin" },
+  { id: "markdown", name: "Markdown" },
+  { id: "php", name: "PHP" },
+  { id: "python", name: "Python" },
+  { id: "ruby", name: "Ruby" },
+  { id: "rust", name: "Rust" },
+  { id: "sql", name: "SQL" },
+  { id: "swift", name: "Swift" },
+  { id: "toml", name: "TOML" },
+  { id: "tsx", name: "TSX" },
+  { id: "typescript", name: "TypeScript" },
+  { id: "xml", name: "XML" },
+  { id: "yaml", name: "YAML" },
+] as const;
+
+export type Language = (typeof LANGUAGES)[number]["id"];
+
+export type SnippetTheme = "dark" | "light";
+
+/** What a code snippet is drawn from. */
+export interface CodeSource {
+  source: string;
+  language: Language;
+  theme: SnippetTheme;
+}
+
+/** Kept in the image element's `customData.snippet`. */
+export interface CodeSnippet extends CodeSource {
+  kind: "code";
+  /** Bumped if the way snippets are kept ever changes. */
+  version: 1;
+  /** The picture's own size, before the user scaled it. */
+  width: number;
+  height: number;
+}
+
+/** Limits that keep one snippet from swamping a drawing. */
+export const MAX_LINES = 1000;
+export const MAX_CHARACTERS = 100_000;
+
+/** Body of POST /api/snippets/code. */
+export type RenderCodeRequest = CodeSource;
+
+/** The snippet an element shows, if it is one. */
+export function snippetOf(element: { type: string; customData?: Record<string, unknown> } | undefined) {
+  const snippet = element?.type === "image" ? element.customData?.snippet : undefined;
+  const kept = snippet as Partial<CodeSnippet> | undefined;
+  return kept?.kind === "code" && typeof kept.source === "string" ? (kept as CodeSnippet) : undefined;
+}
