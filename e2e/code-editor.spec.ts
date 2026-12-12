@@ -1,8 +1,18 @@
 import type { Locator, Page } from "@playwright/test";
-import { FROM_APP } from "./api";
 import { openApp, saveStatus } from "./editor";
-import { expect, test, type App } from "./fixtures";
-import { codeBox, expectCode, newSnippet, paste, pictureOf, snippetDialog, snippets } from "./snippets";
+import { expect, test } from "./fixtures";
+import {
+  codeBox,
+  editKept,
+  expectCode,
+  insertWrittenCode as insert,
+  newSnippet,
+  paste,
+  pictureOf,
+  snippetDialog,
+  snippets,
+  surfaceOf,
+} from "./snippets";
 
 /** The colour a piece of code is shown in where it is written, as "#rrggbb". */
 const colourOf = (box: Locator, piece: string) =>
@@ -39,9 +49,8 @@ test("the highlighting and the writing surface follow the language and the theme
   await newSnippet(page);
   const box = codeBox(page);
   await paste(box, "def greet():\n    pass");
-  const surface = () => box.evaluate((element) => getComputedStyle(element.parentElement!.parentElement!).backgroundColor);
   await choose(page, "Plain text");
-  await expect.poll(surface).toBe("rgb(13, 17, 23)");
+  await expect.poll(() => surfaceOf(box)).toBe("rgb(13, 17, 23)");
   // Nothing is picked out in plain text, so the code is one piece.
   await expect(box.locator("span")).toHaveCount(2);
   const plain = await colourOf(box, "def greet():");
@@ -51,18 +60,11 @@ test("the highlighting and the writing surface follow the language and the theme
   const dark = await colourOf(box, "def");
 
   await snippetDialog(page).getByRole("radio", { name: "Light" }).check();
-  await expect.poll(surface).toBe("rgb(255, 255, 255)");
+  await expect.poll(() => surfaceOf(box)).toBe("rgb(255, 255, 255)");
   expect(await colourOf(box, "def")).not.toBe(dark);
   // The code editor is the preview.
   await expect(snippetDialog(page).getByRole("img", { name: "Preview" })).toHaveCount(0);
 });
-
-async function insert(page: Page, app: App) {
-  await snippetDialog(page).getByRole("button", { name: "Insert" }).click();
-  await expect(snippetDialog(page)).toBeHidden();
-  await expect.poll(async () => (await snippets(app)).length).toBe(1);
-  return (await snippets(app))[0].customData.snippet.source as string;
-}
 
 test("what is typed is the code: nothing turns into formatting, and Tab indents", async ({ page, app }) => {
   await openApp(page, app);
@@ -146,25 +148,9 @@ test("long lines scroll rather than wrap", async ({ page, app }) => {
   expect(overflow).toBeGreaterThan(1000);
 });
 
-/** Puts a code snippet with exactly this source in the drawing, by way of the Snippets panel, and opens it. */
-async function editKept(page: Page, app: App, source: string) {
-  const response = await fetch(`${app.url}/api/snippets`, {
-    method: "POST",
-    headers: { ...FROM_APP, "Content-Type": "application/json" },
-    body: JSON.stringify({ kind: "code", name: "Kept", source, language: "python", theme: "dark" }),
-  });
-  expect(response.status).toBe(201);
-  await openApp(page, app);
-  await page.getByTitle("Snippets", { exact: true }).click();
-  await page.getByRole("button", { name: "Insert Kept", exact: true }).click();
-  await expect.poll(async () => (await snippets(app)).length).toBe(1);
-  await page.getByRole("button", { name: "Edit snippet" }).click();
-  await expect(snippetDialog(page)).toBeVisible();
-}
-
 test("an existing snippet opens as it was, and applying it untouched keeps its source", async ({ page, app }) => {
   const source = "\n\tif x:  \r\n\t\treturn \"é λ\"\n\n";
-  await editKept(page, app, source);
+  await editKept(page, app, { kind: "code", language: "python", source });
   const [{ fileId, width, height }] = await snippets(app);
   await expect(codeBox(page)).toBeFocused();
   await expect(codeBox(page)).toContainText("return");

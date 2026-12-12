@@ -1,24 +1,18 @@
 import type { Page } from "@playwright/test";
-import { FROM_APP } from "./api";
 import { openApp, saveStatus } from "./editor";
 import { expect, test, type App } from "./fixtures";
-import { insertWritten as insert, markdownBox, noteDialog, notes, paste, pictureOf, sourceOf, writeNote as write } from "./snippets";
-
-/** Puts a note with exactly this Markdown in the drawing, by way of the Snippets panel, and opens it. */
-async function editKept(page: Page, app: App, source: string) {
-  const response = await fetch(`${app.url}/api/snippets`, {
-    method: "POST",
-    headers: { ...FROM_APP, "Content-Type": "application/json" },
-    body: JSON.stringify({ kind: "note", name: "Kept", source, theme: "light" }),
-  });
-  expect(response.status).toBe(201);
-  await openApp(page, app);
-  await page.getByTitle("Snippets", { exact: true }).click();
-  await page.getByRole("button", { name: "Insert Kept", exact: true }).click();
-  await expect.poll(async () => (await notes(app)).length).toBe(1);
-  await page.getByRole("button", { name: "Edit snippet" }).click();
-  await expect(noteDialog(page)).toBeVisible();
-}
+import {
+  editKept,
+  insertWritten as insert,
+  markdownBox,
+  noteDialog,
+  notes,
+  paste,
+  pictureOf,
+  sourceOf,
+  surfaceOf,
+  writeNote as write,
+} from "./snippets";
 
 /** Applies the dialog, and waits for the drawing's file to hold the new picture. */
 async function apply(page: Page, app: App) {
@@ -42,7 +36,7 @@ const UNTIDY = [
 ].join("\n");
 
 test("a note shows as rich text where it is written, and applying it untouched keeps its Markdown", async ({ page, app }) => {
-  await editKept(page, app, UNTIDY);
+  await editKept(page, app, { kind: "note", source: UNTIDY });
   const box = markdownBox(page);
 
   await expect(box).toBeFocused();
@@ -98,7 +92,7 @@ test("editing a note loses none of its table, lists, links, pictures or HTML", a
     dialogs.push(dialog.message());
     void dialog.dismiss();
   });
-  await editKept(page, app, DELICATE);
+  await editKept(page, app, { kind: "note", source: DELICATE });
   const box = markdownBox(page);
   // HTML is text in the editor too, and none of it is an element.
   await expect(box).toContainText('Hello <b>bold?</b> <img src=x onerror="alert(1)">');
@@ -149,7 +143,7 @@ const LOOSE = [
 ].join("\n\n");
 
 test("editing a note keeps its loose lists loose, on the card as where it is written", async ({ page, app }) => {
-  await editKept(page, app, LOOSE);
+  await editKept(page, app, { kind: "note", source: LOOSE });
   const box = markdownBox(page);
   /** The space between an item's words and the next item's. */
   const space = async (above: string, below: string) => {
@@ -318,14 +312,13 @@ test("a note whose card would show no words can't be inserted, though a divider 
 
 test("the writing surface follows the card's theme, inside a dark dialog", async ({ page, app }) => {
   const box = await write(page, app);
-  const surface = () => box.evaluate((element) => getComputedStyle(element.parentElement!.parentElement!).backgroundColor);
   const dialog = () => noteDialog(page).evaluate((element) => getComputedStyle(element).backgroundColor);
   const around = await dialog();
 
   // The card's own colours.
-  expect(await surface()).toBe("rgb(255, 255, 255)");
+  expect(await surfaceOf(box)).toBe("rgb(255, 255, 255)");
   await noteDialog(page).getByRole("radio", { name: "Dark" }).check();
-  expect(await surface()).toBe("rgb(35, 35, 41)");
+  expect(await surfaceOf(box)).toBe("rgb(35, 35, 41)");
   expect(await dialog()).toBe(around);
 });
 
