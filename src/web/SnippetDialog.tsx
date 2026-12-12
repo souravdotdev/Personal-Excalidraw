@@ -24,18 +24,35 @@ const sameCode = (a: CodeSource, b: CodeSource) =>
 /** Keeps the editor's shortcuts and paste handling away from what is typed here. */
 const keepInside = (event: SyntheticEvent) => event.stopPropagation();
 
+/** What a snippet being changed is drawn from. */
+export interface SnippetDraft {
+  source: string;
+  language?: Language;
+  theme: SnippetTheme;
+}
+
 interface Props {
   kind: Snippet["kind"];
   /** The snippet being changed; a new one if not given. */
-  initial?: Snippet;
-  /** Puts the picture in the drawing. The dialog closes once it resolves. */
-  onApply: (picture: SnippetPicture) => void | Promise<void>;
+  initial?: SnippetDraft;
+  /**
+   * Given for a snippet kept in the Snippets panel: the dialog asks for its
+   * name, starting with this, and saves rather than inserts.
+   */
+  name?: string;
+  /**
+   * Puts the picture in the drawing, or keeps it in the Snippets panel under
+   * `name`. The dialog closes once it resolves.
+   */
+  onApply: (picture: SnippetPicture, name: string) => void | Promise<void>;
   onClose: () => void;
 }
 
-export function SnippetDialog({ kind, initial, onApply, onClose }: Props) {
+export function SnippetDialog({ kind, initial, name: initialName, onApply, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [code, setCode] = useState<Draft>(() => ({ ...NEW[kind], ...initial }));
+  const naming = initialName !== undefined;
+  const [name, setName] = useState(initialName ?? "");
   /** The picture of `code` as it was when last drawn. */
   const [preview, setPreview] = useState<{ code: Draft; picture: SnippetPicture }>();
   const [error, setError] = useState<string>();
@@ -78,7 +95,7 @@ export function SnippetDialog({ kind, initial, onApply, onClose }: Props) {
     setError(undefined);
     try {
       const picture = preview && sameCode(preview.code, code) ? preview.picture : await draw(kind, code);
-      await onApply(picture);
+      await onApply(picture, name.trim());
       dialog.current!.close();
     } catch (failure) {
       setError((failure as Error).message);
@@ -116,6 +133,19 @@ export function SnippetDialog({ kind, initial, onApply, onClose }: Props) {
         <h2 id="snippet-title">{`${editing ? "Edit" : "New"} ${kind === "note" ? "note" : "code snippet"}`}</h2>
         <button onClick={() => dialog.current!.close()}>Cancel</button>
       </header>
+      {naming && (
+        <label className="snippet-name">
+          <span>Name</span>
+          <input
+            type="text"
+            autoFocus={!editing}
+            spellCheck={false}
+            placeholder={kind === "note" ? "What the note is about" : "What the code does"}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </label>
+      )}
       <div className="snippet-fields">
         {kind === "code" ? (
         <label className="snippet-language">
@@ -149,7 +179,7 @@ export function SnippetDialog({ kind, initial, onApply, onClose }: Props) {
       <textarea
         className="snippet-source"
         aria-label={kind === "note" ? "Markdown" : "Code"}
-        autoFocus
+        autoFocus={!naming || editing}
         spellCheck={false}
         autoCapitalize="off"
         autoCorrect="off"
@@ -168,8 +198,8 @@ export function SnippetDialog({ kind, initial, onApply, onClose }: Props) {
       </div>
       {error && <p role="alert">{error}</p>}
       <footer>
-        <button className="primary" disabled={busy || !code.source.trim()} onClick={apply}>
-          {editing ? "Apply" : "Insert"}
+        <button className="primary" disabled={busy || !code.source.trim() || (naming && !name.trim())} onClick={apply}>
+          {naming ? "Save" : editing ? "Apply" : "Insert"}
         </button>
       </footer>
     </dialog>

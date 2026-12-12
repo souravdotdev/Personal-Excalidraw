@@ -19,6 +19,7 @@ import { createIcons } from "./icons";
 import { guardUpgrades, securityGuard } from "./security";
 import { createFolders } from "./folders";
 import { HistoryUnavailable } from "./history";
+import { createSavedSnippets } from "./saved-snippets";
 import { createSearch } from "./search";
 import { StoreError } from "./store";
 import { createMcpServer, runTool } from "./tools";
@@ -36,6 +37,7 @@ const folders = await createFolders({
 const { store, history } = folders;
 const iconify = createIconify(process.env.ICONIFY_URL ?? "https://api.iconify.design");
 const icons = createIcons("./dist/icons", iconify, store);
+const savedSnippets = createSavedSnippets(store);
 
 const STATUS: Record<ErrorCode, ContentfulStatusCode> = {
   "invalid-path": 400,
@@ -278,6 +280,22 @@ app.post("/api/snippets/code", async (c) => {
     "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; font-src data:; sandbox",
     "X-Content-Type-Options": "nosniff",
   });
+});
+
+// The Snippets panel's collection, in the folder in use.
+app.use("/api/snippets", appOnly);
+
+app.get("/api/snippets", async (c) => c.json({ snippets: await savedSnippets.list() }));
+
+app.post("/api/snippets", async (c) => c.json(await savedSnippets.create(await c.req.json().catch(() => null)), 201));
+
+app.patch("/api/snippets/:id", async (c) =>
+  c.json(await savedSnippets.update(c.req.param("id"), await c.req.json().catch(() => null))),
+);
+
+app.delete("/api/snippets/:id", async (c) => {
+  await savedSnippets.remove(c.req.param("id"));
+  return c.json({});
 });
 
 // Claude Code connects here. Each request gets its own MCP server, so there
