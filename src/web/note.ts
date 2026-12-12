@@ -82,10 +82,38 @@ const QUOTE_INDENT = 16;
 const CELL_X = 10;
 const CELL_Y = 6;
 
+/** The card's look, as CSS variables for the editor that is meant to look like it. */
+export function cardVariables(theme: SnippetTheme): Record<`--note-${string}`, string> {
+  const colours = COLOURS[theme];
+  const px = (size: number) => `${size}px`;
+  return {
+    ...Object.fromEntries(Object.entries(colours).map(([name, colour]) => [`--note-${name}`, colour])),
+    ...Object.fromEntries(
+      HEADINGS.flatMap(({ size, line }, index) => [
+        [`--note-h${index + 1}-size`, px(size)],
+        [`--note-h${index + 1}-line`, px(line)],
+      ]),
+    ),
+    "--note-heading-font": `"${FACES.heading.family}", cursive`,
+    "--note-body-font": `"${FACES.regular.family}", sans-serif`,
+    "--note-mono-font": `"${FACES.mono.family}", monospace`,
+    "--note-size": px(BODY.size),
+    "--note-line": px(BODY.line),
+    "--note-mono-size": px(Math.round(BODY.size * MONO_SCALE * 2) / 2),
+    "--note-width": px(MAX_CONTENT),
+    "--note-padding": px(PADDING),
+    "--note-gap": px(BLOCK_GAP),
+    "--note-list-indent": px(LIST_INDENT),
+    "--note-quote-indent": px(QUOTE_INDENT),
+    "--note-cell-x": px(CELL_X),
+    "--note-cell-y": px(CELL_Y),
+  };
+}
+
 let fonts: Promise<NoteFonts> | undefined;
 
-/** Fetches the fonts once, and loads them into the page for measuring. */
-function loadFonts(): Promise<NoteFonts> {
+/** Fetches the fonts once, and loads them into the page for measuring and writing. */
+export function loadFonts(): Promise<NoteFonts> {
   return (fonts ??= (async () => {
     const response = await fetch("/fonts/note/fonts.json");
     if (!response.ok) throw new Error("The note fonts couldn't be loaded.");

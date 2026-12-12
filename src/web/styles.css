@@ -1088,14 +1088,11 @@ main:has(.excalidraw.theme--dark) .sidebar-show {
   color: var(--sb-muted);
 }
 
-.snippet-hint {
-  color: var(--sb-muted);
-  font-size: 12px;
-}
-
 /* Two segments, the chosen one raised. */
 .snippet-theme {
   display: flex;
+  /* At the end of the row, with or without a language picker before it. */
+  margin-left: auto;
   padding: 2px;
   border: 1px solid var(--sb-border);
   border-radius: 9px;
@@ -1179,20 +1176,246 @@ main:has(.excalidraw.theme--dark) .sidebar-show {
   opacity: 0.6;
 }
 
-/* A note is read at its real size: a tall one scrolls from its top instead of
-   shrinking to unreadable text. */
-.snippet-dialog[data-kind="note"] .snippet-preview {
-  place-items: start center;
-  height: 280px;
+/* A note is written on its card: the colours, type and reading width come from
+   the card's drawing, as variables. Long notes scroll. */
+.note-editor {
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
+  height: min(440px, calc(100vh - 300px));
+  min-height: 200px;
+  margin: 0 auto;
+  overflow: auto;
+  border: 1px solid var(--note-border);
+  border-radius: 12px;
+  background: var(--note-card);
+  color-scheme: light;
+  cursor: text;
 }
 
-.snippet-dialog[data-kind="note"] .snippet-preview img {
-  max-height: none;
-  margin: 12px 0;
+.note-editor[data-theme="dark"] {
+  color-scheme: dark;
 }
 
-.snippet-dialog[data-kind="note"] .snippet-preview > span {
-  align-self: center;
+.note-editor:focus-within {
+  box-shadow: 0 0 0 3px #a8a5ff33;
+}
+
+/* The wrapper Tiptap mounts into, and the text itself, both as tall as the card. */
+.note-editor > div,
+.note-editor .ProseMirror {
+  min-height: 100%;
+}
+
+.note-editor .ProseMirror {
+  box-sizing: border-box;
+  position: relative;
+  width: calc(var(--note-width) + 2 * var(--note-padding));
+  max-width: 100%;
+  padding: var(--note-padding);
+  color: var(--note-text);
+  font: 400 var(--note-size) / var(--note-line) var(--note-body-font);
+  font-variant-ligatures: none;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  outline: none;
+}
+
+.note-editor .ProseMirror :where(p, h1, h2, h3, h4, h5, h6, ul, ol, blockquote, pre, table, hr, [data-literal]) {
+  margin: 0;
+}
+
+.note-editor .ProseMirror :where(*) + :where(p, h1, h2, h3, h4, h5, h6, ul, ol, blockquote, pre, .tableWrapper, hr, [data-literal]) {
+  margin-top: var(--note-gap);
+}
+
+/* The card's headings have one weight: the hand-drawn face. */
+.note-editor .ProseMirror :is(h1, h2, h3, h4, h5, h6) {
+  color: var(--note-heading);
+  font-family: var(--note-heading-font);
+  font-weight: 400;
+  font-synthesis: none;
+  letter-spacing: normal;
+}
+
+.note-editor .ProseMirror :is(h1, h2, h3, h4, h5, h6) * {
+  font-weight: 400;
+  font-style: normal;
+}
+
+/* A little more air above a heading that follows something, as on the card. */
+.note-editor .ProseMirror * + :is(h1, h2, h3, h4, h5, h6) {
+  margin-top: calc(var(--note-gap) + 4px);
+}
+
+.note-editor .ProseMirror h1 {
+  font-size: var(--note-h1-size);
+  line-height: var(--note-h1-line);
+}
+
+.note-editor .ProseMirror h2 {
+  font-size: var(--note-h2-size);
+  line-height: var(--note-h2-line);
+}
+
+.note-editor .ProseMirror h3 {
+  font-size: var(--note-h3-size);
+  line-height: var(--note-h3-line);
+}
+
+.note-editor .ProseMirror :is(h4, h5, h6) {
+  font-size: var(--note-h4-size);
+  line-height: var(--note-h4-line);
+}
+
+.note-editor .ProseMirror a {
+  color: var(--note-link);
+  text-decoration: none;
+  cursor: text;
+}
+
+.note-editor .ProseMirror ul,
+.note-editor .ProseMirror ol {
+  padding-left: var(--note-list-indent);
+}
+
+.note-editor .ProseMirror ul {
+  list-style: disc;
+}
+
+.note-editor .ProseMirror ul ul {
+  list-style: "–  ";
+}
+
+/* Not a row of the dialog's lists, as the Trash has. */
+.note-editor .ProseMirror li {
+  display: list-item;
+  padding: 0;
+  border-top: 0;
+}
+
+.note-editor .ProseMirror li::marker {
+  color: var(--note-muted);
+}
+
+.note-editor .ProseMirror ol > li::marker {
+  color: inherit;
+}
+
+.note-editor .ProseMirror li > * + *,
+.note-editor .ProseMirror li > div > * + * {
+  margin-top: 3px;
+}
+
+.note-editor .ProseMirror li + li {
+  margin-top: 3px;
+}
+
+.note-editor .ProseMirror ul[data-type="taskList"] {
+  padding-left: 0;
+  list-style: none;
+}
+
+.note-editor .ProseMirror ul[data-type="taskList"] > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.note-editor .ProseMirror ul[data-type="taskList"] > li > label {
+  display: flex;
+  align-items: center;
+  height: var(--note-line);
+  cursor: pointer;
+}
+
+.note-editor .ProseMirror ul[data-type="taskList"] input {
+  margin: 0;
+  accent-color: var(--note-link);
+  cursor: pointer;
+}
+
+.note-editor .ProseMirror ul[data-type="taskList"] > li > div {
+  flex: 1;
+  margin-top: 0;
+  min-width: 0;
+}
+
+.note-editor .ProseMirror blockquote {
+  padding-left: calc(var(--note-quote-indent) - 3px);
+  border-left: 3px solid var(--note-rule);
+  color: var(--note-muted);
+}
+
+.note-editor .ProseMirror code {
+  font-family: var(--note-mono-font);
+  font-size: 0.88em;
+}
+
+.note-editor .ProseMirror :not(pre) > code {
+  padding: 0 3px;
+  border-radius: 4px;
+  background: var(--note-code);
+}
+
+.note-editor .ProseMirror pre {
+  padding: var(--note-cell-y) var(--note-cell-x);
+  border-radius: 6px;
+  background: var(--note-code);
+  white-space: pre-wrap;
+}
+
+.note-editor .ProseMirror pre code {
+  font-size: var(--note-mono-size);
+}
+
+.note-editor .ProseMirror table {
+  border-collapse: collapse;
+}
+
+.note-editor .ProseMirror :is(th, td) {
+  position: relative;
+  min-width: 24px;
+  padding: var(--note-cell-y) var(--note-cell-x);
+  border: 1px solid var(--note-rule);
+  text-align: left;
+  vertical-align: top;
+}
+
+.note-editor .ProseMirror th {
+  background: var(--note-head);
+  font-weight: 700;
+}
+
+.note-editor .ProseMirror :is(th, td)[style*="center"] {
+  text-align: center;
+}
+
+.note-editor .ProseMirror :is(th, td)[style*="right"] {
+  text-align: right;
+}
+
+.note-editor .ProseMirror .selectedCell::after {
+  position: absolute;
+  inset: 0;
+  background: #a8a5ff33;
+  content: "";
+  pointer-events: none;
+}
+
+.note-editor .ProseMirror hr {
+  height: 16px;
+  border: 0;
+  background: linear-gradient(var(--note-rule), var(--note-rule)) center / 100% 1px no-repeat;
+}
+
+/* A picture is drawn by its words. */
+.note-editor .ProseMirror [data-picture] {
+  color: var(--note-muted);
+}
+
+.note-editor .ProseMirror .ProseMirror-selectednode {
+  outline: 2px solid var(--sb-accent);
 }
 
 .snippet-dialog [role="alert"] {

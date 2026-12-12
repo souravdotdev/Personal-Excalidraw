@@ -161,14 +161,20 @@ an ordinary picture still crops it. A view-only tab can't add or edit snippets.
 
 ## Notes
 
-**Note**, in the editor's menu, adds a short Markdown note as a clean card:
-headings (in Excalidraw's hand-drawn font), bold, italic, bullet and numbered
-lists, inline code, block quotes and tables, wrapped at a reading width, on a
-light card (or a dark one). The preview follows what you type. Select a note and
-press **Edit**, or double-click it, to change it; applying is one undo step. Raw
-HTML is shown as the text you typed and does nothing. A note is a picture with its fonts inside it, so it
-looks the same on every machine and in exports, and its Markdown is kept in the
-drawing.
+**Note**, in the editor's menu, adds a short note as a clean card: headings (in
+Excalidraw's hand-drawn font), bold, italic, bullet, numbered and task lists,
+inline code, code blocks, block quotes, tables and dividers, wrapped at a reading
+width, on a light card (or a dark one). You write it as rich text, in an editor
+that looks like the card. Markdown typing shortcuts work (`# `, `- `, `1. `,
+`[ ] `, `> `), as do Cmd+B and Cmd+I, and Tab and Shift+Tab nest list items.
+Pasted Markdown turns into formatted text.
+
+A note is kept as Markdown, in the drawing. Applying one you didn't change leaves
+it exactly as it was; after an edit its Markdown may be laid out differently (a
+table padded, `*` bullets written as `-`), but says the same. Raw HTML is shown as
+the text you typed and does nothing. Select a note and press **Edit**, or
+double-click it, to change it; applying is one undo step. A note is a picture with
+its fonts inside it, so it looks the same on every machine and in exports.
 
 The fonts are Excalifont (headings), Nunito (text) and JetBrains Mono (code),
 all under the SIL Open Font License 1.1. A note carries them for Latin
