@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { DrawingsFolder, TreeNode } from "../shared/protocol";
 import { FolderButton } from "./FolderPicker";
 import { MoveForm, NameForm } from "./forms";
-import { ChevronGlyph, DotsGlyph, DrawingGlyph, FolderGlyph, FolderPlusGlyph, PlusGlyph, SidebarGlyph } from "./glyphs";
+import { ChevronGlyph, DotsGlyph, DrawingGlyph, FolderGlyph, FolderPlusGlyph, PlusGlyph, SearchGlyph, SidebarGlyph } from "./glyphs";
 import { flatten, isWithin, parentOf } from "./paths";
 import { TrashButton } from "./TrashView";
 import type { Actions } from "./workspace";
@@ -19,6 +19,8 @@ interface Props {
   /** Whether the sidebar is showing; when not, nothing in it can be reached. */
   shown: boolean;
   onHide: () => void;
+  /** Opens the quick switcher. */
+  onSearch: () => void;
 }
 
 /** What is showing under an entry, or under the toolbar when `path` is "". */
@@ -35,7 +37,7 @@ const MENU: { label: string; mode: Panel["mode"]; foldersOnly?: boolean }[] = [
 ];
 
 /** The sidebar: the drawings folder as a tree. */
-export function FileBrowser({ tree, folder, openPath, actions, viewOnly, shown, onHide }: Props) {
+export function FileBrowser({ tree, folder, openPath, actions, viewOnly, shown, onHide, onSearch }: Props) {
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const [panel, setPanel] = useState<Panel>();
   const [error, setError] = useState<string>();
@@ -196,9 +198,20 @@ export function FileBrowser({ tree, folder, openPath, actions, viewOnly, shown, 
     <nav className="file-browser" aria-label="Drawings" data-shown={shown} inert={!shown}>
       <header className="file-header">
         <h2>Drawings</h2>
-        <button className="sidebar-hide" aria-label="Hide sidebar" title="Hide sidebar" onClick={onHide}>
-          <SidebarGlyph />
-        </button>
+        <div className="file-header-actions">
+          <button
+            className="sidebar-hide"
+            aria-label="Search drawings"
+            aria-haspopup="dialog"
+            title={`Search drawings (${navigator.platform.startsWith("Mac") ? "⌘" : "Ctrl+"}P)`}
+            onClick={onSearch}
+          >
+            <SearchGlyph />
+          </button>
+          <button className="sidebar-hide" aria-label="Hide sidebar" title="Hide sidebar" onClick={onHide}>
+            <SidebarGlyph />
+          </button>
+        </div>
       </header>
       {!viewOnly && <FolderButton folder={folder} actions={actions} />}
       {!viewOnly && (

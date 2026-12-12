@@ -1,7 +1,7 @@
 // Finding drawings by name and by the words inside them: the search the quick switcher uses.
 import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { drawingWith, FROM_APP, setDrawingsFolder, trashed } from "./api";
+import { drawingSaying, drawingWith, FROM_APP, setDrawingsFolder, trashed } from "./api";
 import { expect, test, type App } from "./fixtures";
 import { rawStatus } from "./http";
 
@@ -21,20 +21,6 @@ test("a drawing is found by its name, even with a typo or skipped letters", asyn
   expect(await found(app, "kuberentes")).toEqual(["Kubernetes cluster.excalidraw"]);
   expect(await found(app, "kbcls")).toEqual(["Kubernetes cluster.excalidraw"]);
 });
-
-/** A drawing whose text elements say `lines`; a deleted one says "Forgotten". */
-const drawingSaying = (...lines: string[]) =>
-  JSON.stringify({
-    type: "excalidraw",
-    version: 2,
-    elements: [
-      ...lines.map((text, i) => ({ id: `t${i}`, type: "text", x: 0, y: i * 30, width: 100, height: 25, text, originalText: text })),
-      { id: "gone", type: "text", x: 0, y: 0, width: 10, height: 10, text: "Forgotten", isDeleted: true },
-      { id: "box", type: "rectangle", x: 0, y: 0, width: 10, height: 10 },
-    ],
-    appState: {},
-    files: {},
-  });
 
 test("a drawing is found by the words inside it, with its folder and the line that matched", async ({ app }) => {
   await app.write("Work/Pipeline.excalidraw", drawingSaying("Producers", "Events go through Kafka to the café"));

@@ -35,6 +35,7 @@ export function App() {
           viewOnly={viewOnly}
           shown={sidebarShown}
           onHide={() => setSidebarShown(false)}
+          onSearch={() => setSwitcherShown(true)}
         />
       </div>
       <main>
