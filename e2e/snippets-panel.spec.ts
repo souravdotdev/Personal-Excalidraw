@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { openApp, saveStatus } from "./editor";
 import { expect, test } from "./fixtures";
-import { codeBox, snippetDialog, snippets } from "./snippets";
+import { codeBox, insertNote, notes, snippetDialog, snippets } from "./snippets";
 
 /** Where saved snippets live: one file each in the app's hidden folder. */
 const savedDir = (dir: string) => join(dir, ".excalidraw-app", "snippets");
@@ -55,5 +55,23 @@ test("a code snippet written in the panel is kept as a plain file, shown with it
   await expect(saveStatus(page)).toHaveText("Saved");
   const [inserted] = await snippets(app);
   expect(inserted.customData.snippet).toMatchObject({ kind: "code", language: "typescript", source: 'const greeting = "hello";' });
+});
+
+test("a note in the drawing is saved to the panel from the button above it, and inserted again from there", async ({ page, app }) => {
+  await openApp(page, app);
+  await insertNote(page, { source: "# Idempotent\n\nSame result however often it runs." });
+  await expect.poll(async () => (await notes(app)).length).toBe(1);
+
+  await page.getByRole("button", { name: "Save to Snippets" }).click();
+
+  await expect.poll(async () => (await savedFiles(app.dir)).length).toBe(1);
+  const [file] = await savedFiles(app.dir);
+  expect(file).toMatchObject({ kind: "note", name: "Idempotent", source: "# Idempotent\n\nSame result however often it runs." });
+  await openPanel(page);
+  await expect(insertButton(page, "Idempotent")).toBeVisible();
+
+  await insertButton(page, "Idempotent").click();
+  await expect.poll(async () => (await notes(app)).length).toBe(2);
+  expect((await notes(app))[1].customData.snippet).toMatchObject({ kind: "note", source: file.source });
 });
 
