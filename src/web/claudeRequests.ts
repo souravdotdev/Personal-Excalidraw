@@ -1,9 +1,10 @@
 // What the tab does when Claude asks for a drawing to be made, looked at or
 // (soon) changed. Each request runs in its turn, like the user's own actions.
-import { CaptureUpdateAction, convertToExcalidrawElements, exportToBlob, loadFromBlob, serializeAsJSON } from "@excalidraw/excalidraw";
+import { CaptureUpdateAction, convertToExcalidrawElements, exportToBlob, getCommonBounds, loadFromBlob, serializeAsJSON } from "@excalidraw/excalidraw";
 import type { ExcalidrawElementSkeleton } from "@excalidraw/excalidraw/data/transform";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
-import type { BinaryFiles } from "@excalidraw/excalidraw/types";
+import type { BinaryFileData, BinaryFiles } from "@excalidraw/excalidraw/types";
+import { loadIconAssets, type IconAsset } from "./iconAssets";
 import type { ElementSpec } from "../shared/protocol";
 import { ApiError, copyBeforeEdit, createDrawing, ensureFolder, readDrawing } from "./api";
 import type { TabHandlers } from "./bridgeClient";
@@ -60,7 +61,8 @@ function checkIds(specs: ElementSpec[], existing: ReadonlySet<string>) {
   }
 }
 
-function toSkeleton({ label, text, type, ...rest }: ElementSpec): ExcalidrawElementSkeleton {
+function toSkeleton({ label, text, type, icon, ...rest }: ElementSpec): ExcalidrawElementSkeleton {
+  if (icon !== undefined) throw new Error('Only an element of type "icon" has `icon`.');
   const skeleton: Record<string, unknown> = { ...rest, type, x: rest.x ?? 0, y: rest.y ?? 0 };
   if (type === "text") {
     if (text === undefined) throw new Error("A `text` element needs its `text`.");
@@ -102,8 +104,38 @@ export function edgePoint(box: Box, towards: [number, number]): [number, number]
  * shapes it names but doesn't put its ends there, so that is done here, from
  * the shapes as the editor sized them.
  */
-export function toElements(specs: ElementSpec[]) {
-  return toElementsAmong(specs, []).created;
+export function toElements(specs: ElementSpec[], assets?: ReadonlyMap<ElementSpec, IconAsset>) {
+  return toElementsAmong(specs, [], assets);
+}
+
+/** Marks the text under an icon, so that it can be told apart from what Claude added itself. */
+export const LABEL_OF = "labelFor";
+const labelFor = (element: object) => (element as { customData?: Record<string, string> }).customData?.[LABEL_OF];
+/** Whether the element only belongs to another: the words in a shape or under an icon. */
+export const isLabel = (element: object) => !!((element as { containerId?: string | null }).containerId || labelFor(element));
+
+type Picture = Extract<IconAsset, { kind: "image" }>;
+
+/** An icon's width and height: both as given, or the other in proportion, or its natural size. */
+function pictureSize({ width, height }: ElementSpec, asset: Picture) {
+  const ratio = asset.height / asset.width;
+  if (width !== undefined && height !== undefined) return { width, height };
+  if (width !== undefined) return { width, height: width * ratio };
+  if (height !== undefined) return { width: height / ratio, height };
+  return { width: asset.width, height: asset.height };
+}
+
+/** The words under an icon, centred, linked to it by `customData`. */
+function iconLabel(spec: ElementSpec, id: string, box: { x: number; y: number; width: number; height: number }) {
+  const [text] = convertToExcalidrawElements(
+    [{
+      type: "text", id: `${id}-label`, text: spec.label!, x: 0, y: 0,
+      ...(spec.fontSize !== undefined && { fontSize: spec.fontSize }),
+      ...(spec.strokeColor !== undefined && { strokeColor: spec.strokeColor }),
+    } as unknown as ExcalidrawElementSkeleton],
+    { regenerateIds: false },
+  );
+  return { ...text, x: box.x + box.width / 2 - text.width / 2, y: box.y + box.height + GAP, customData: { [LABEL_OF]: id } };
 }
 
 /**
@@ -113,9 +145,43 @@ export function toElements(specs: ElementSpec[]) {
  * passed as a stand-in; `attached` then holds, for each of them, what the new
  * arrows added to its `boundElements`, to be put on the real element.
  */
-export function toElementsAmong(specs: ElementSpec[], existing: readonly ExcalidrawElement[]) {
+export function toElementsAmong(
+  allSpecs: ElementSpec[],
+  existing: readonly ExcalidrawElement[],
+  assets: ReadonlyMap<ElementSpec, IconAsset> = new Map(),
+) {
   const known = new Map(existing.map((element) => [element.id, element]));
+  // Icons get an id here, so that the picture can take the place of its stand-in.
+  const specs = allSpecs.map((spec) => (spec.type === "icon" && spec.id === undefined ? { ...spec, id: crypto.randomUUID() } : spec));
   checkIds(specs, new Set(known.keys()));
+  const icons = specs.flatMap((spec, index) => {
+    if (spec.type !== "icon") return [];
+    const asset = assets.get(allSpecs[index]);
+    if (!asset) throw new Error(`The icon "${spec.icon}" wasn't loaded.`);
+    if (spec.text !== undefined || spec.start || spec.end || spec.points) {
+      throw new Error(`An icon only has \`icon\`, a position, a size and a \`label\` ("${spec.id}").`);
+    }
+    if (asset.kind === "elements" && (spec.width !== undefined || spec.height !== undefined)) {
+      throw new Error(`"${spec.icon}" is a set of shapes, placed at its natural size: leave out \`width\` and \`height\`.`);
+    }
+    return [{ spec, asset }];
+  });
+  for (const { start, end } of specs) {
+    for (const ref of [start, end]) {
+      if (ref && icons.some(({ spec, asset }) => spec.id === ref.id && asset.kind === "elements")) {
+        throw new Error(`An arrow can't attach to "${ref.id}": it is a set of hand-drawn shapes. Use an icon whose kind is "image".`);
+      }
+    }
+  }
+  // Pictures are rectangles for now: the editor can't bind arrows to images.
+  const pictures = new Map<string, { spec: ElementSpec; asset: Picture }>();
+  for (const { spec, asset } of icons) if (asset.kind === "image") pictures.set(spec.id!, { spec, asset });
+  const ordinary = specs.filter((spec) => !(spec.type === "icon" && !pictures.has(spec.id!)));
+  const skeletonOf = (spec: ElementSpec) => {
+    const picture = spec.type === "icon" ? pictures.get(spec.id!) : undefined;
+    if (!picture) return toSkeleton(spec);
+    return { type: "rectangle", id: spec.id, x: spec.x ?? 0, y: spec.y ?? 0, ...pictureSize(spec, picture.asset) } as unknown as ExcalidrawElementSkeleton;
+  };
   const named = new Set(specs.flatMap(({ start, end }) => [start?.id, end?.id]).filter((id) => id && known.has(id)));
   const standIns = [...named].map((id) => {
     const { type, x, y, width, height, angle, boundElements } = known.get(id!)!;
@@ -126,7 +192,7 @@ export function toElementsAmong(specs: ElementSpec[], existing: readonly Excalid
     const kind = type === "ellipse" || type === "diamond" ? type : "rectangle";
     return { id, type: kind, x, y, width, height, angle, boundElements } as unknown as ExcalidrawElementSkeleton;
   });
-  const skeletons = [...standIns, ...specs.map(toSkeleton)];
+  const skeletons = [...standIns, ...ordinary.map(skeletonOf)];
   const sized = new Map(
     convertToExcalidrawElements(skeletons, { regenerateIds: false }).map((element) => [element.id, element]),
   );
@@ -138,7 +204,7 @@ export function toElementsAmong(specs: ElementSpec[], existing: readonly Excalid
     return found;
   };
 
-  const placed = specs.map((spec, index) => {
+  const placed = ordinary.map((spec, index) => {
     const skeleton = skeletons[standIns.length + index] as unknown as Record<string, unknown>;
     if (spec.type !== "arrow" || spec.points || !(spec.start || spec.end)) return skeletons[standIns.length + index];
     const from = shape(spec.start);
@@ -166,12 +232,47 @@ export function toElementsAmong(specs: ElementSpec[], existing: readonly Excalid
   });
   const converted = convertToExcalidrawElements([...standIns, ...placed], { regenerateIds: false });
   const attached = new Map<string, ExcalidrawElement["boundElements"]>();
-  const created = converted.filter((element) => {
+  const made = converted.filter((element) => {
     if (!named.has(element.id)) return true;
     attached.set(element.id, element.boundElements);
     return false;
   });
-  return { created, attached };
+
+  // Now the pictures take their stand-ins' places, and the labels go under them.
+  const files = new Map<string, BinaryFileData>();
+  const created: ExcalidrawElement[] = [];
+  for (const element of made) {
+    const picture = pictures.get(element.id);
+    if (!picture) {
+      created.push(element);
+      continue;
+    }
+    const { spec, asset } = picture;
+    files.set(asset.file.id, asset.file);
+    const [image] = convertToExcalidrawElements(
+      [{
+        type: "image", id: element.id, fileId: asset.file.id, status: "saved",
+        x: element.x, y: element.y, width: element.width, height: element.height,
+        ...(spec.opacity !== undefined && { opacity: spec.opacity }),
+      } as unknown as ExcalidrawElementSkeleton],
+      { regenerateIds: false },
+    );
+    created.push({ ...image, boundElements: element.boundElements });
+    if (spec.label) created.push(iconLabel(spec, element.id, element) as ExcalidrawElement);
+  }
+  // Sets of shapes are added as they are, moved so that their top left corner is at x, y.
+  for (const { spec, asset } of icons) {
+    if (asset.kind !== "elements") continue;
+    const [left, top, right, bottom] = getCommonBounds(asset.elements);
+    const x = spec.x ?? 0;
+    const y = spec.y ?? 0;
+    const moved = asset.elements.map((element) => ({ ...element, x: element.x + x - left, y: element.y + y - top }));
+    created.push(...moved);
+    if (spec.label) {
+      created.push(iconLabel(spec, spec.id!, { x, y, width: right - left, height: bottom - top }) as ExcalidrawElement);
+    }
+  }
+  return { created, attached, files: [...files.values()] };
 }
 
 /** Claude gets pictures no larger than this, in pixels along the longer side. */
@@ -254,8 +355,8 @@ export function createClaudeRequests(workspace: ClaudeWorkspace): ClaudeHandlers
     create_drawing: ({ path, elements }) => workspace.inTurn(async () => {
       assertNotBusy(workspace);
       await loadFonts();
-      const converted = toElements(elements);
-      const content = serializeAsJSON(converted, {}, {}, "local");
+      const { created: converted, files } = toElements(elements, await loadIconAssets(elements));
+      const content = serializeAsJSON(converted, {}, Object.fromEntries(files.map((file) => [file.id, file])), "local");
 
       // Fails if the path is taken. Folders are only made once that is known.
       try {
@@ -266,13 +367,14 @@ export function createClaudeRequests(workspace: ClaudeWorkspace): ClaudeHandlers
         await createDrawing(path, content);
       }
       await workspace.open(path);
-      const isLabel = (element: object) => (element as { containerId?: string | null }).containerId;
       return { path, ids: converted.filter((element) => !isLabel(element)).map((element) => element.id) };
     }),
 
     edit_drawing: ({ path, ...edit }) => workspace.inTurn(async () => {
       // Before anything is changed, opening the drawing included.
       assertNotBusy(workspace);
+      // Icons first: an unknown one fails the edit before the drawing is opened.
+      const assets = await loadIconAssets(edit.add ?? []);
       // A new editor takes the old one's place if the drawing has to be opened.
       const replacing = workspace.openPath() === path ? null : workspace.editor();
       await workspace.open(path);
@@ -285,7 +387,7 @@ export function createClaudeRequests(workspace: ClaudeWorkspace): ClaudeHandlers
       await editor.flush().catch(() => {
         throw new Error("Couldn't save the open drawing, so it was not edited. Nothing was changed.");
       });
-      const plan = planEdit(api.getSceneElementsIncludingDeleted(), edit);
+      const plan = planEdit(api.getSceneElementsIncludingDeleted(), edit, assets);
       try {
         await copyBeforeEdit(path);
       } catch (error) {
@@ -294,12 +396,14 @@ export function createClaudeRequests(workspace: ClaudeWorkspace): ClaudeHandlers
       }
       // One call, so that one Cmd+Z undoes all of it.
       api.updateScene({ elements: plan.elements, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
+      // After the elements: the other way round shows a grey placeholder for a moment.
+      if (plan.files.length > 0) api.addFiles(plan.files);
       // The editor reports a change a moment later, and a save only starts after that.
       await until(() => editor.hasUnsaved(), 1000);
       await editor.flush().catch(() => {
         throw new Error("The edit was made, but the drawing couldn't be saved. The user sees it in the open tab.");
       });
-      const { elements: _, ...summary } = plan;
+      const { elements: _, files: __, ...summary } = plan;
       return { path, ...summary };
     }),
 
