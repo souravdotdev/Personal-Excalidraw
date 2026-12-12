@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { FROM_APP } from "./api";
 import { openApp, saveStatus } from "./editor";
 import { expect, test, type App } from "./fixtures";
-import { markdownBox, newNote, noteDialog, notes, paste } from "./snippets";
+import { insertWritten as insert, markdownBox, noteDialog, notes, paste, sourceOf, writeNote as write } from "./snippets";
 
 /** Puts a note with exactly this Markdown in the drawing, by way of the Snippets panel, and opens it. */
 async function editKept(page: Page, app: App, source: string) {
@@ -19,9 +19,6 @@ async function editKept(page: Page, app: App, source: string) {
   await page.getByRole("button", { name: "Edit snippet" }).click();
   await expect(noteDialog(page)).toBeVisible();
 }
-
-/** The Markdown kept in the only note of the drawing. */
-const sourceOf = async (app: App): Promise<string> => (await notes(app))[0]?.customData.snippet.source;
 
 /** Applies the dialog, and waits for the drawing's file to hold the new picture. */
 async function apply(page: Page, app: App) {
@@ -137,21 +134,6 @@ test("editing a note loses none of its table, lists, links, pictures or HTML", a
   expect(dialogs).toEqual([]);
 });
 
-/** Opens a new note and returns the box it is written in, once it has the cursor. */
-async function write(page: Page, app: App) {
-  await openApp(page, app);
-  await newNote(page);
-  await expect(markdownBox(page)).toBeFocused();
-  return markdownBox(page);
-}
-
-async function insert(page: Page, app: App) {
-  await noteDialog(page).getByRole("button", { name: "Insert" }).click();
-  await expect(noteDialog(page)).toBeHidden();
-  await expect.poll(async () => (await notes(app)).length).toBe(1);
-  return sourceOf(app);
-}
-
 test("Markdown shortcuts and the usual keys format as they are typed", async ({ page, app }) => {
   const box = await write(page, app);
   const type = (text: string) => page.keyboard.type(text);
@@ -189,6 +171,20 @@ test("Markdown shortcuts and the usual keys format as they are typed", async ({ 
     // The bullets and the task are one list in Markdown.
     ["# Title", "**bold** *slanted* plain", "- first\n  - nested\n- second\n- [x] ship it"].join("\n\n"),
   );
+});
+
+test("a numbered item keeps the heading, quote or checkbox it starts with", async ({ page, app }) => {
+  const box = await write(page, app);
+  await paste(box, "1. # Head\n2. > quoted\n3. [x] ticked");
+
+  await expect(box.getByRole("listitem").getByRole("heading", { level: 1, name: "Head" })).toBeVisible();
+  await expect(box.locator("li blockquote")).toHaveText("quoted");
+  // A numbered item has no checkbox to tick: the card shows it as typed.
+  await expect(box.getByRole("listitem").last()).toHaveText("[x] ticked");
+  await box.getByText("quoted").click();
+  await page.keyboard.press("End");
+  await page.keyboard.type("!");
+  expect(await insert(page, app)).toBe("1. # Head\n2. > quoted!\n3. \\[x\\] ticked");
 });
 
 test("pasted Markdown turns into formatted text", async ({ page, app }) => {

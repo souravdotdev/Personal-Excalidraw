@@ -170,6 +170,15 @@ that looks like the card. Markdown typing shortcuts work (`# `, `- `, `1. `,
 `[ ] `, `> `), as do Cmd+B and Cmd+I, and Tab and Shift+Tab nest list items.
 Pasted Markdown turns into formatted text.
 
+A toolbar above the text does the same without any Markdown: headings (1 to 3),
+bold, italic, strikethrough, inline code, bulleted, numbered and task lists,
+quote, code block, table and divider. It shows which of them apply where the
+cursor is, and greys out what can't be used there. In a table it also adds a row
+below or a column to the right, and deletes a row, a column or the table. The
+header row stays, as a Markdown table needs one, and a cell holds one line. From
+the keyboard, Alt+F10 goes from the text to the toolbar, and the arrow keys move
+along it.
+
 A note is kept as Markdown, in the drawing. Applying one you didn't change leaves
 it exactly as it was; after an edit its Markdown may be laid out differently (a
 table padded, `*` bullets written as `-`), but says the same. Raw HTML is shown as

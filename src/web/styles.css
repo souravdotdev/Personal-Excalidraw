@@ -1200,13 +1200,38 @@ main:has(.excalidraw.theme--dark) .sidebar-show {
   pointer-events: none;
 }
 
+/* The Note's formatting buttons, in the dialog's dark look. */
+.note-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 12px;
+  margin-bottom: 8px;
+}
+
+.note-toolbar [role="group"] {
+  display: flex;
+  gap: 2px;
+}
+
+.app-dialog .note-toolbar button {
+  min-width: 30px;
+  padding: 4px 6px;
+}
+
+.app-dialog .note-toolbar button[aria-pressed="true"] {
+  border-color: var(--sb-accent);
+  background: var(--sb-active);
+  color: var(--sb-accent);
+}
+
 /* A note is written on its card: the colours, type and reading width come from
    the card's drawing, as variables. Long notes scroll. */
 .note-editor {
   box-sizing: border-box;
   width: fit-content;
   max-width: 100%;
-  height: min(440px, calc(100vh - 300px));
+  height: min(440px, calc(100vh - 340px));
   min-height: 200px;
   margin: 0 auto;
   overflow: auto;
