@@ -74,6 +74,15 @@ export function createTrash(dir: string) {
         .sort((a, b) => b.trashedAt.localeCompare(a.trashedAt));
     },
 
+    /** Removes everything in the trash directory, entries with no metadata included. */
+    async clear(): Promise<void> {
+      const names = await readdir(dir).catch((error: NodeJS.ErrnoException) => {
+        if (error.code === "ENOENT") return [];
+        throw error;
+      });
+      for (const name of names) await rm(join(dir, name), { recursive: true, force: true });
+    },
+
     /** Removes an entry and whatever it still holds, for good. */
     async remove(id: string): Promise<void> {
       // Without its metadata it is no longer listed, even if the rest of the

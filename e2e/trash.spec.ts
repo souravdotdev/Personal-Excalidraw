@@ -180,6 +180,19 @@ test("the trash can be emptied", async ({ app }) => {
   expect(await list(app)).toEqual(["kept.excalidraw"]);
 });
 
+test("emptying the trash also clears unfinished entries and leftover staging files", async ({ app }) => {
+  await app.write("a.excalidraw", drawingWith("a"));
+  await trashed(app, "a.excalidraw");
+  // What an interrupted change leaves behind: no metadata, or a half-written file.
+  await app.write(".excalidraw-app/trash/unfinished/payload/b.excalidraw", drawingWith("b"));
+  await app.write(".excalidraw-app/tmp/0f1e2d3c", "half a drawing");
+
+  expect((await emptyTrash(app)).status).toBe(200);
+
+  expect(await readdir(join(app.dir, ".excalidraw-app/trash"))).toEqual([]);
+  expect(await readdir(join(app.dir, ".excalidraw-app/tmp"))).toEqual([]);
+});
+
 test("an empty trash can be emptied", async ({ app }) => {
   expect((await emptyTrash(app)).status).toBe(200);
 });

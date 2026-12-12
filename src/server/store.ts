@@ -523,10 +523,16 @@ export function createStore(root: string) {
       });
     },
 
-    /** Removes everything listed in the trash for good. */
+    /**
+     * Removes everything in the trash for good, entries an interrupted change
+     * left without metadata included, and any staging files left behind. Runs
+     * with no other change in progress, so none of them is in use.
+     */
     async emptyTrash(): Promise<void> {
       return serialised(async () => {
-        for (const { id } of await trash.list()) await trash.remove(id);
+        await trash.clear();
+        const staging = join(root, APP_DIR, "tmp");
+        for (const name of await readdir(staging).catch(() => [])) await rm(join(staging, name), { recursive: true, force: true });
       });
     },
 
