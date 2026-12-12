@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { openApp } from "./editor";
 import { expect, test } from "./fixtures";
 import { insertButton, openIcons, searchBox } from "./icons";
@@ -31,4 +31,36 @@ test("tiles follow the editor's theme, showing each icon as the canvas draws it"
 
   await switchTheme(page);
   await expectTile(page, "github (SVG Logos)", LIGHT);
+});
+
+/** WCAG contrast of the element's text against the background of its tile. */
+const licenceContrast = (tile: Locator) =>
+  tile.evaluate((element) => {
+    const luminance = (colour: string) => {
+      const [r, g, b] = colour.match(/[\d.]+/g)!.map((v) => {
+        const c = Number(v) / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const text = luminance(getComputedStyle(element.querySelector("span")!).color);
+    const back = luminance(getComputedStyle(element).backgroundColor);
+    return (Math.max(text, back) + 0.05) / (Math.min(text, back) + 0.05);
+  });
+
+test("shape thumbnails and Iconify results get the same tiles, with a readable licence", async ({ page, app }) => {
+  await openApp(page, app);
+  await openIcons(page);
+  const shape = "load balancer (System design)";
+  const fetched = "narwhal (Material Design Icons, from Iconify, Apache 2.0)";
+
+  for (const look of [LIGHT, DARK]) {
+    if (look === DARK) await switchTheme(page);
+    await searchBox(page).fill("load balancer");
+    await expectTile(page, shape, look);
+    await searchBox(page).fill("narwhal");
+    await expectTile(page, fetched, look);
+    // The least that WCAG asks of small text.
+    expect(await licenceContrast(insertButton(page, fetched))).toBeGreaterThanOrEqual(4.5);
+  }
 });
