@@ -75,6 +75,16 @@ notices drawings added or changed outside the app, and follows a switch of
 folder. Cmd+P never prints the page, and typing in the switcher never changes the
 drawing. It works in a view-only tab too, since that can open drawings.
 
+## Moving drawings and folders
+
+Drag a drawing or a folder onto a folder in the sidebar to move it there, or onto
+an empty part of the tree to move it to the top level. The folder it would
+go into is highlighted while you drag. A folder can't go into itself or into a
+folder inside it, and a move never overwrites a drawing of the same name: it
+fails, says why and changes nothing. You can drag the drawing you have open; it
+stays open in its new place. **Move**, in the "…" menu, does the same without
+dragging. Dragging is off in a view-only tab.
+
 ## Duplicating a drawing
 
 **Duplicate**, in a drawing's menu in the sidebar (the "…" button), makes a full
