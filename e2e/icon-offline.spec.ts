@@ -18,6 +18,7 @@ test("the app finds and serves icons in a container with no network", async () =
       ["gcs", "gcp:cloud-storage"],
       ["aws lambda", "aws:aws-lambda"],
       ["key vaults", "azure:key-vaults"],
+      ["webhook", "tabler:webhook"],
     ]) {
       expect(JSON.parse(await get(`/api/icons/search?q=${query}`)).icons.map((i: { id: string }) => i.id)).toContain(id);
       expect(await get(`/api/icons/svg?id=${id}`)).toMatch(/^<svg /);

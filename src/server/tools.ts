@@ -4,7 +4,7 @@ import { McpServer, type CallToolResult, type ToolAnnotations } from "@modelcont
 import { z } from "zod";
 import type { ElementChange, ElementSpec, TreeNode } from "../shared/protocol";
 import type { Bridge } from "./bridge";
-import type { Icons } from "./icons";
+import { CATEGORIES, type Icons } from "./icons";
 import { StoreError, type Store } from "./store";
 import { summarise } from "./summary";
 
@@ -137,6 +137,7 @@ const TOOLS: Record<string, Tool> = {
     description:
       "Search the icons and shapes the app offers, the same search as the app's Icons panel: logos of " +
       "technologies (SVG Logos, Devicon, Simple Icons, Google Cloud, AWS and Azure when installed), " +
+      "outline symbols for things that aren't a brand, such as an API, a user or a function (Tabler), " +
       "hand-drawn system design and wireframe shapes, and, if nothing built in matches, Iconify. " +
       "Best match first. Each result has an `id` such as \"logos:kubernetes\"; place it with an " +
       "element `{ type: \"icon\", icon: <id>, x, y, width?, height?, label? }` in create_drawing or " +
@@ -144,7 +145,7 @@ const TOOLS: Record<string, Tool> = {
       "`label` says otherwise (`label: \"\"` for no name), that arrows can attach to; \"elements\" is a " +
       "set of editable shapes, placed at its natural size, that arrows can't attach to. Try the " +
       "product's own name (\"postgres\", \"s3\"). Leave `query` out to list a category. " +
-      "Categories: tech, gcp, aws, azure, system-design, wireframe.",
+      `Categories: ${CATEGORIES.map(({ id }) => id).join(", ")}.`,
     input: z.object({
       query: z.string().default("").describe('What to look for, such as "kubernetes" or "load balancer"'),
       category: z.string().optional().describe("Only icons in this category"),

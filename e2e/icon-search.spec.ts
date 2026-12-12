@@ -1,7 +1,5 @@
-import { searchIcons } from "./icons";
+import { ids, searchIcons } from "./icons";
 import { expect, test } from "./fixtures";
-
-const ids = (result: { icons: { id: string }[] }) => result.icons.map((icon) => icon.id);
 
 test("one search covers tech logos and Google Cloud icons", async ({ app }) => {
   expect(ids(await searchIcons(app, { q: "kubernetes" }))).toEqual(
@@ -28,6 +26,7 @@ test("icons can be browsed by category, a page at a time", async ({ app }) => {
   const response = await fetch(`${app.url}/api/icons/categories`);
   expect(await response.json()).toEqual([
     { id: "tech", label: "Tech logos" },
+    { id: "symbols", label: "Symbols" },
     { id: "gcp", label: "Google Cloud" },
     { id: "aws", label: "AWS" },
     { id: "azure", label: "Azure" },

@@ -3,7 +3,9 @@ import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { expect, test } from "@playwright/test";
+import { COMMON_ICONS } from "../src/server/common-icons";
 import { docker, RUN_LABEL } from "./docker";
+import { isOptional } from "./icons";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
@@ -36,8 +38,14 @@ test("when the cloud icons can't be downloaded, the app still builds and runs wi
       );
     await expect.poll(() => get("/api/health").catch(() => null), { timeout: 20_000 }).toEqual({ status: "ok" });
 
-    expect((await get("/api/icons/categories")).map((c: { id: string }) => c.id)).toEqual(["tech", "gcp", "system-design", "wireframe"]);
+    expect((await get("/api/icons/categories")).map((c: { id: string }) => c.id)).toEqual(["tech", "symbols", "gcp", "system-design", "wireframe"]);
     expect((await get("/api/icons/search?q=kubernetes")).icons.map((i: { id: string }) => i.id)).toContain("logos:kubernetes");
+
+    // The common icons from the missing sets are skipped, leaving no gaps.
+    const common = COMMON_ICONS.filter((id) => !isOptional(id));
+    expect(common.length).toBeLessThan(COMMON_ICONS.length);
+    const opening: { id: string }[] = (await get("/api/icons/search?limit=200")).icons;
+    expect(opening.map((icon) => icon.id).slice(0, common.length)).toEqual(common);
   } finally {
     await docker("rm", "-f", name).catch(() => {});
     await docker("image", "rm", "-f", name).catch(() => {});

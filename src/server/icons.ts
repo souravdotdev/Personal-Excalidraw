@@ -4,14 +4,16 @@ import { join } from "node:path";
 import type { IconifyJSON } from "@iconify/types";
 import { getIconData, iconToHTML, iconToSVG } from "@iconify/utils";
 import type { Icon, IconCategory, IconSearchResult, IconShape } from "../shared/protocol";
+import { COMMON_ICONS } from "./common-icons";
 import { NICKNAMES } from "./icon-nicknames";
 import { IconifyUnreachable, type Iconify } from "./iconify";
 import { sanitiseSvg } from "./sanitise-svg";
 import type { Store } from "./store";
 
-/** In the order they are offered for browsing. */
-const CATEGORIES: IconCategory[] = [
-  { id: "tech", label: "Tech logos" },
+/** In the order they are offered for browsing. Some lead with their common icons. */
+export const CATEGORIES: (IconCategory & { ledByCommon?: boolean })[] = [
+  { id: "tech", label: "Tech logos", ledByCommon: true },
+  { id: "symbols", label: "Symbols", ledByCommon: true },
   { id: "gcp", label: "Google Cloud" },
   { id: "aws", label: "AWS" },
   { id: "azure", label: "Azure" },
@@ -31,6 +33,8 @@ const SETS: { prefix: string; label: string; category: string; optional?: boolea
   { prefix: "gcp", label: "Google Cloud", category: "gcp" },
   { prefix: "aws", label: "AWS", category: "aws", optional: true },
   { prefix: "azure", label: "Azure", category: "azure", optional: true },
+  // Last, so that a brand's logo beats a symbol that matches equally well.
+  { prefix: "tabler", label: "Tabler", category: "symbols" },
 ];
 
 interface Entry {
@@ -56,9 +60,9 @@ const wordsOf = (text: string) => text.toLowerCase().split(/[^a-z0-9]+/).filter(
 function rankName(words: string[], query: string[]): number | null {
   const name = words.join("");
   const typed = query.join("");
-  // "x-icon" is the symbol of x without its wordmark, which suits a diagram best.
-  const isSymbol = words.at(-1) === "icon";
-  if (isSymbol && words.slice(0, -1).join("") === typed) return 0;
+  // "x-icon" is x's mark without its wordmark, which suits a diagram best.
+  const isMark = words.at(-1) === "icon";
+  if (isMark && words.slice(0, -1).join("") === typed) return 0;
   if (name === typed) return 1;
   if (name.startsWith(typed)) return 2;
   if (words.some((_, i) => words.slice(i).join("").startsWith(typed))) return 3;
@@ -100,7 +104,7 @@ function bestFirst(entries: Entry[], typed: string[]): Entry[] {
     })
     .sort(
       (a, b) =>
-        // The symbol and the plain name count as equally close, so sets stay in order.
+        // The mark and the plain name count as equally close, so sets stay in order.
         Math.max(a.score, 1) - Math.max(b.score, 1) ||
         a.entry.setOrder - b.entry.setOrder ||
         a.score - b.score ||
@@ -108,6 +112,18 @@ function bestFirst(entries: Entry[], typed: string[]): Entry[] {
         a.entry.icon.name.localeCompare(b.entry.icon.name),
     )
     .map(({ entry }) => entry);
+}
+
+const COMMON_PLACES = new Map(COMMON_ICONS.map((id, place) => [id, place]));
+
+/** Whether browsing opens on the common icons: "All" does, and the categories marked so. */
+const leadsWithCommon = (category: string) =>
+  !category || CATEGORIES.some(({ id, ledByCommon }) => id === category && ledByCommon);
+
+/** The listed common icons first, in list order; the rest stay as they were. */
+function commonFirst(entries: Entry[]): Entry[] {
+  const place = ({ icon }: Entry) => COMMON_PLACES.get(icon.id) ?? COMMON_ICONS.length;
+  return entries.toSorted((a, b) => place(a) - place(b));
 }
 
 export interface IconQuery {
@@ -230,7 +246,8 @@ export function createIcons(dir: string, iconify: Iconify, store: Store) {
     /** Categories that have icons: a downloaded set may be missing. */
     async categories(): Promise<IconCategory[]> {
       const { entries } = await catalogue();
-      return CATEGORIES.filter(({ id }) => entries.some((entry) => entry.icon.category === id));
+      const found = CATEGORIES.filter(({ id }) => entries.some((entry) => entry.icon.category === id));
+      return found.map(({ id, label }) => ({ id, label }));
     },
 
     /** Without a query, lists everything, so a category can be browsed. */
@@ -238,7 +255,8 @@ export function createIcons(dir: string, iconify: Iconify, store: Store) {
       const entries = [...(await catalogue()).entries, ...(await keptEntries())];
       const inCategory = category ? entries.filter((entry) => entry.icon.category === category) : entries;
       const typed = wordsOf(query);
-      const found = typed.length ? bestFirst(inCategory, typed) : inCategory;
+      const browsed = leadsWithCommon(category) ? commonFirst(inCategory) : inCategory;
+      const found = typed.length ? bestFirst(inCategory, typed) : browsed;
       const local = found.map(({ icon }) => icon);
       const page = (matches: Icon[]) => ({ icons: matches.slice(offset, offset + limit), total: matches.length });
 

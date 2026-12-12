@@ -17,6 +17,22 @@ export async function searchIcons(
   return response.json();
 }
 
+export const ids = (result: { icons: { id: string }[] }) => result.icons.map((icon) => icon.id);
+
+/** The AWS and Azure sets are downloaded while building, so their icons may be missing. */
+export const isOptional = (id: string) => /^(aws|azure):/.test(id);
+
+/** Everything in a category, a page at a time. */
+export async function browseAll(app: App, category: string) {
+  const all: IconResults["icons"] = [];
+  for (let offset = 0, total = 1; offset < total; offset += 200) {
+    const page = await searchIcons(app, { category, offset, limit: 200 });
+    total = page.total;
+    all.push(...page.icons);
+  }
+  return all;
+}
+
 export const searchBox = (page: Page) => page.getByRole("searchbox", { name: "Search icons" });
 export const insertButton = (page: Page, name: string) =>
   page.getByRole("button", { name: `Insert ${name}`, exact: true });
