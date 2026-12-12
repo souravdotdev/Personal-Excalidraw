@@ -28,6 +28,7 @@ test("icons can be browsed by category, a page at a time", async ({ app }) => {
   const response = await fetch(`${app.url}/api/icons/categories`);
   expect(await response.json()).toEqual([
     { id: "tech", label: "Tech logos" },
+    { id: "symbols", label: "Symbols" },
     { id: "gcp", label: "Google Cloud" },
     { id: "aws", label: "AWS" },
     { id: "azure", label: "Azure" },
