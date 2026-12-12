@@ -173,6 +173,8 @@ export interface EditResult {
   added: string[];
   updated: string[];
   removed: string[];
+  /** Hash of the file as the tab saved it after the edit. For the server; not shown to Claude. */
+  saved: string;
 }
 
 /**

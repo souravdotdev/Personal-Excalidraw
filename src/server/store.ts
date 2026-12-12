@@ -476,12 +476,9 @@ export function createStore(root: string) {
       });
     },
 
-    /** Remembers the drawing as Claude's edit left it. */
-    async noteClaudeEdit(path: string): Promise<void> {
-      const file = await resolveDrawing(path);
-      await serialised(async () => {
-        claudeEdits.set(path, { hash: hashOf(await readBytes(file, path)), at: Date.now() });
-      });
+    /** Remembers the drawing as Claude's edit left it: `hash` is of the content the tab saved. */
+    noteClaudeEdit(path: string, hash: string): void {
+      claudeEdits.set(path, { hash, at: Date.now() });
     },
 
     listTrash: () => trash.list(),

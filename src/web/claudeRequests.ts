@@ -408,7 +408,7 @@ export function createClaudeRequests(workspace: ClaudeWorkspace): ClaudeHandlers
         throw new Error("The edit was made, but the drawing couldn't be saved. The user sees it in the open tab.");
       });
       const { elements: _, files: __, ...summary } = plan;
-      return { path, ...summary };
+      return { path, ...summary, saved: editor.hash() };
     }),
 
     screenshot_drawing: ({ path, elementIds }) => workspace.inTurn(async () => {

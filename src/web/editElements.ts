@@ -160,7 +160,7 @@ export function planEdit(
   scene: readonly ExcalidrawElement[],
   edit: DrawingEdit,
   assets?: ReadonlyMap<ElementSpec, IconAsset>,
-): { elements: El[]; files: BinaryFileData[] } & Omit<EditResult, "path"> {
+): { elements: El[]; files: BinaryFileData[] } & Omit<EditResult, "path" | "saved"> {
   const { add = [], update = [], remove = [] } = edit;
   const byId = new Map((scene as readonly El[]).map((element) => [element.id, element]));
   check(byId, edit);
