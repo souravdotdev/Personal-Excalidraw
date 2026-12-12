@@ -165,7 +165,8 @@ test("a slow history never holds up saving, and a rename still finishes", async 
   expect(Date.now() - started).toBeLessThan(4000);
 
   expect((await moved).ok).toBe(true);
-  expect(Date.now() - started).toBeLessThan(15_000);
+  // A few seconds for the version before it and for the one after, at most.
+  expect(Date.now() - started).toBeLessThan(20_000);
   expect(await app.drawing("c.excalidraw")).not.toBeNull();
 });
 

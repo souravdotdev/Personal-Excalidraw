@@ -112,8 +112,8 @@ export interface HistoryEvents {
   record(message: string, waitMs?: number): Promise<void>;
 }
 
-/** The longest a rename, move, trash or restore waits for the version kept before it. */
-const BEFORE_CHANGE_WAIT_MS = 5000;
+/** The longest a rename, move, trash or restore waits for the version kept before it, and for the one after. */
+const VERSION_WAIT_MS = 5000;
 
 export function createStore(root: string, history?: HistoryEvents) {
   const trash = createTrash(join(root, APP_DIR, "trash"));
@@ -134,13 +134,14 @@ export function createStore(root: string, history?: HistoryEvents) {
   /**
    * Runs a change to the drawings folder with a version kept just before it and
    * just after. Git never runs inside the store's queue, so a save never waits
-   * on it: the change waits a little for the version before it, and the version
-   * after it is kept in the background, in the history's own queue.
+   * on it. The change itself waits a little for each version, and goes on
+   * without it when git is slow: the version is then kept later, in the
+   * history's own queue.
    */
   async function recorded<T>(message: string, change: () => Promise<T>): Promise<T> {
-    await history?.record("Edited", BEFORE_CHANGE_WAIT_MS);
+    await history?.record("Edited", VERSION_WAIT_MS);
     const result = await serialised(change);
-    void history?.record(message);
+    await history?.record(message, VERSION_WAIT_MS);
     return result;
   }
 
