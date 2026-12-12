@@ -12,6 +12,7 @@ import type {
   IconSearchResult,
   IconShape,
   MoveRequest,
+  SearchResult,
   TrashEntry,
   TreeNode,
   WriteResult,
@@ -182,6 +183,12 @@ export async function createDrawing(path: string, content: string): Promise<Writ
 /** Puts a copy of the drawing as saved in the trash, before Claude changes it. Throws if that fails. */
 export async function copyBeforeEdit(path: string): Promise<void> {
   await request(`/api/drawing/pre-edit-copy?path=${encodeURIComponent(path)}`, { method: "POST" });
+}
+
+/** Drawings whose name or text matches every word of `query`, names first. */
+export async function searchDrawings(query: string, signal?: AbortSignal): Promise<SearchResult[]> {
+  const response = await request(`/api/search?q=${encodeURIComponent(query)}`, { cache: "no-store", signal });
+  return (await response.json()).results;
 }
 
 /** The folder drawings are kept in now. */

@@ -133,7 +133,13 @@ export function createStore(root: string) {
    * The folders and drawings in a folder, folders first. `ancestors` are the
    * real paths down to it, so that a symlink can't make the tree endless.
    */
-  async function listFolder(dir: string, prefix: string, ancestors: string[]): Promise<TreeNode[]> {
+  async function listFolder(
+    dir: string,
+    prefix: string,
+    ancestors: string[],
+    /** Gets the real file of each drawing found, by its path. */
+    files?: Map<string, string>,
+  ): Promise<TreeNode[]> {
     const nodes: TreeNode[] = [];
     for (const entry of await readdir(dir, { withFileTypes: true })) {
       if (entry.name.startsWith(".")) continue;
@@ -150,10 +156,11 @@ export function createStore(root: string) {
       }
       if (info.isDirectory()) {
         if (ancestors.includes(real)) continue;
-        const children = await listFolder(real, `${path}/`, [...ancestors, real]);
+        const children = await listFolder(real, `${path}/`, [...ancestors, real], files);
         nodes.push({ type: "folder", name: entry.name, path, children });
       } else if (info.isFile() && entry.name.endsWith(DRAWING_EXTENSION)) {
         nodes.push({ type: "drawing", name: entry.name.slice(0, -DRAWING_EXTENSION.length), path });
+        files?.set(path, real);
       }
     }
     const rank = (node: TreeNode) => (node.type === "folder" ? 0 : 1);
@@ -401,6 +408,25 @@ export function createStore(root: string) {
     async tree(): Promise<TreeNode[]> {
       const realRoot = await realpath(root);
       return listFolder(realRoot, "", [realRoot]);
+    },
+
+    /**
+     * Every drawing the user can see, with a stamp that changes whenever its
+     * file is written: its modification time and size. One that vanishes
+     * meanwhile is left out.
+     */
+    async drawingStamps(): Promise<{ path: string; name: string; stamp: string }[]> {
+      const realRoot = await realpath(root);
+      const files = new Map<string, string>();
+      await listFolder(realRoot, "", [realRoot], files);
+      const stamped = await Promise.all(
+        [...files].map(async ([path, file]) => {
+          const info = await stat(file).catch(() => null);
+          if (!info) return null;
+          return { path, name: basename(path, DRAWING_EXTENSION), stamp: `${info.mtimeMs}:${info.size}` };
+        }),
+      );
+      return stamped.filter((drawing) => drawing !== null);
     },
 
     async read(path: string): Promise<{ content: string; hash: string }> {
