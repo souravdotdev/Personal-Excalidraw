@@ -5,7 +5,7 @@ import type { BinaryFileData, BinaryFiles, ExcalidrawImperativeAPI } from "@exca
 import { snippetOf, type CodeSource, type NoteSource, type Snippet } from "../shared/snippet";
 import { renderCode } from "./api";
 import { renderNote } from "./note";
-import { OWN_COLOURS, svgPicture } from "./picture";
+import { OWN_COLOURS, repainted, svgPicture } from "./picture";
 import { freeSpot } from "./placement";
 
 /** A drawn snippet, ready to go into the drawing. */
@@ -31,7 +31,8 @@ export async function drawNote(note: NoteSource): Promise<SnippetPicture> {
 
 /**
  * The files of a drawing being shown, with the pictures of Snippets made before
- * they were filed to keep their colours now filed so. Opening a drawing doesn't
+ * they were filed to keep their colours now filed so, and old dark cards painted
+ * as they are now. Opening a drawing doesn't
  * write it; the next save does.
  */
 export function keepColours(elements: readonly Partial<ExcalidrawElement>[], files: BinaryFiles): BinaryFiles {
@@ -39,7 +40,7 @@ export function keepColours(elements: readonly Partial<ExcalidrawElement>[], fil
   for (const element of elements) {
     if (element.type !== "image" || !element.fileId || !snippetOf(element as ExcalidrawImageElement)) continue;
     const file = kept[element.fileId];
-    if (file) kept[element.fileId] = { ...file, mimeType: OWN_COLOURS };
+    if (file) kept[element.fileId] = { ...file, mimeType: OWN_COLOURS, dataURL: repainted(file.dataURL) };
   }
   return kept;
 }

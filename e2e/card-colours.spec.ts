@@ -3,11 +3,14 @@ import { openApp, saveStatus } from "./editor";
 import { DEFAULT_DRAWING, expect, test, type App } from "./fixtures";
 import { insertNote, insertSnippet, screenMapping, snippets } from "./snippets";
 
-/** How bright the screen is just inside a card's corner, from 0 (black) to 255. */
-async function brightness(page: Page, app: App) {
+/**
+ * How bright the screen is just inside a card's corner, or `outside` it on the
+ * bare canvas, from 0 (black) to 255.
+ */
+async function brightness(page: Page, app: App, { outside = false } = {}) {
   const [card] = await snippets(app);
   const toScreen = await screenMapping(page, card);
-  const [x, y] = toScreen(card.x + 8, card.y + 14);
+  const [x, y] = toScreen(outside ? card.x - 30 : card.x + 8, card.y + 14);
   const shot = (await page.screenshot({ clip: { x, y, width: 1, height: 1 } })).toString("base64");
   return page.evaluate(async (data) => {
     const image = new Image();
@@ -39,6 +42,8 @@ for (const kind of ["note", "code"] as const) {
       await toggleCanvasTheme(page);
       await expect(page.locator(".excalidraw.theme--dark")).toBeVisible();
       await expectColour(page, app, theme);
+      // A dark card sits on the dark canvas as the same colour.
+      if (theme === "Dark") expect(await brightness(page, app)).toBe(await brightness(page, app, { outside: true }));
     });
   }
 }
@@ -52,11 +57,15 @@ test("a card saved before this fix shows its own colours on a dark canvas, and o
   const drawing = (await app.drawing())!;
   const [{ fileId }] = await snippets(app);
   drawing.files[fileId].mimeType = "image/svg+xml";
+  const [header, data] = drawing.files[fileId].dataURL.split(",");
+  const svg = Buffer.from(data, "base64").toString("utf8").replace('rx="12" fill="#000000"/>', 'rx="12" fill="#232329"/>');
+  drawing.files[fileId].dataURL = `${header},${Buffer.from(svg).toString("base64")}`;
   await page.goto("about:blank");
   await app.write(DEFAULT_DRAWING, JSON.stringify(drawing));
   await openApp(page, app);
   await toggleCanvasTheme(page);
 
   await expectColour(page, app, "Dark");
+  expect(await brightness(page, app)).toBe(await brightness(page, app, { outside: true }));
   expect((await app.drawing())!.files[fileId].mimeType).toBe("image/svg+xml");
 });

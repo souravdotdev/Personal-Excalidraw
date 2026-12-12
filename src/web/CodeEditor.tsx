@@ -12,7 +12,7 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { useEffect, useState, type CSSProperties } from "react";
 import type { Highlighter } from "../shared/highlighter";
-import { MAX_CHARACTERS, MAX_LINES, type Language, type SnippetTheme } from "../shared/snippet";
+import { DARK_CARD, MAX_CHARACTERS, MAX_LINES, type Language, type SnippetTheme } from "../shared/snippet";
 import { leaveEscape, textBox, useCardFonts } from "./writing";
 
 /** The coloured pieces of a piece of code. */
@@ -135,7 +135,7 @@ export function CodeEditor({ source, language, theme, autoFocus, onChange }: Pro
       className="code-editor"
       data-theme={theme}
       data-empty={source === ""}
-      style={colours && ({ "--code-card": colours.bg, "--code-text": colours.fg } as CSSProperties)}
+      style={colours && ({ "--code-card": theme === "dark" ? DARK_CARD.seen : colours.bg, "--code-text": colours.fg } as CSSProperties)}
       onKeyDownCapture={leaveEscape}
     >
       <EditorContent editor={editor} />

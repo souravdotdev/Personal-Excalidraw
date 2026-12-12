@@ -6,7 +6,7 @@
  * it is, and links and pictures as their words.
  */
 import { Lexer, type Token, type Tokens } from "marked";
-import { MAX_CHARACTERS, MAX_LINES, type NoteSource, type SnippetTheme } from "../shared/snippet";
+import { DARK_CARD, MAX_CHARACTERS, MAX_LINES, type NoteSource, type SnippetTheme } from "../shared/snippet";
 
 type Face = "regular" | "bold" | "italic" | "boldItalic" | "mono";
 
@@ -50,7 +50,7 @@ const COLOURS: Record<SnippetTheme, Record<"card" | "border" | "text" | "muted" 
     link: "#4a47b1",
   },
   dark: {
-    card: "#232329",
+    card: DARK_CARD.picture,
     border: "#3a3a44",
     text: "#e3e3e8",
     muted: "#a1a1ad",
@@ -100,6 +100,7 @@ export function cardVariables(theme: SnippetTheme): Record<`--note-${string}`, s
         [`--note-h${index + 1}-line`, px(line)],
       ]),
     ),
+    ...(theme === "dark" ? { "--note-card": DARK_CARD.seen } : {}),
     "--note-body-font": `"${FACES.regular.family}", sans-serif`,
     "--note-mono-font": `"${FACES.mono.family}", monospace`,
     "--note-size": px(BODY.size),

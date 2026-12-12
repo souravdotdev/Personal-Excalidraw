@@ -43,6 +43,15 @@ export type SnippetTheme = (typeof SNIPPET_THEMES)[number];
 
 export const isSnippetTheme = (value: unknown): value is SnippetTheme => SNIPPET_THEMES.includes(value as SnippetTheme);
 
+/**
+ * A dark card is meant to be the colour of the dark canvas. The editor shows
+ * the dark canvas by inverting everything, and a card, having had its colours
+ * put back first, comes out a little lighter than it was drawn: black comes out
+ * as exactly the canvas's colour. So pictures are filled with `picture`, and the
+ * dialog's writing surface, which nothing inverts, with `seen`.
+ */
+export const DARK_CARD = { picture: "#000000", seen: "#121212" } as const;
+
 /** What a code snippet is drawn from. */
 export interface CodeSource {
   source: string;

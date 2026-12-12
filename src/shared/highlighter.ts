@@ -5,7 +5,7 @@
  */
 import { createHighlighterCore, type ThemedToken } from "shiki/core";
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
-import type { Language, SnippetTheme } from "./snippet";
+import { DARK_CARD, type Language, type SnippetTheme } from "./snippet";
 
 const THEMES: Record<SnippetTheme, string> = { dark: "github-dark-default", light: "github-light-default" };
 
@@ -48,7 +48,7 @@ async function create() {
   /** The card's background, and the colour of text no grammar picks out. */
   const colours = (theme: SnippetTheme) => {
     const { bg, fg } = shiki.getTheme(THEMES[theme]);
-    return { bg, fg };
+    return { bg: theme === "dark" ? DARK_CARD.picture : bg, fg };
   };
 
   return {

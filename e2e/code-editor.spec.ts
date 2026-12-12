@@ -50,7 +50,7 @@ test("the highlighting and the writing surface follow the language and the theme
   const box = codeBox(page);
   await paste(box, "def greet():\n    pass");
   await choose(page, "Plain text");
-  await expect.poll(() => surfaceOf(box)).toBe("rgb(13, 17, 23)");
+  await expect.poll(() => surfaceOf(box)).toBe("rgb(18, 18, 18)");
   // Nothing is picked out in plain text, so the code is one piece.
   await expect(box.locator("span")).toHaveCount(2);
   const plain = await colourOf(box, "def greet():");
