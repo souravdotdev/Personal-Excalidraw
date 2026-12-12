@@ -112,7 +112,10 @@ The history is a private git repository in `.excalidraw-app/history.git`, inside
 your drawings folder. It holds only drawings (no exports, other files or app
 data), and if your drawings folder is inside a git repository of your own, that
 repository gets no commits and ignores the app's hidden folder. If the history
-can't be kept, a notice says so and your drawings are still saved. See
+can't be kept, a notice says so and your drawings are still saved. The app packs
+the history tightly every hundred versions or so; if it still grows past about
+half a gigabyte, a notice offers **Tidy history**, which makes it as small as it
+can be and keeps every version. See
 [docs/adr/0005-history-is-a-private-git-repository.md](docs/adr/0005-history-is-a-private-git-repository.md).
 
 ## Exporting to SVG or PNG

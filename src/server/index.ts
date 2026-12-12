@@ -175,6 +175,8 @@ app.post("/api/history/keep", async (c) => {
   return c.body(null, 204);
 });
 
+app.post("/api/history/tidy", async (c) => c.json(await history.tidy()));
+
 app.get("/api/history", async (c) => c.json({ versions: await history.versions(pathOf(c)) }));
 
 app.get("/api/history/version", async (c) =>
