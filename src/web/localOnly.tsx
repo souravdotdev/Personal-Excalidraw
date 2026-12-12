@@ -13,10 +13,29 @@ export const localOnlyProps = {
   validateEmbeddable: false,
 } satisfies ExcalidrawProps;
 
-/** The editor's default menu, without its social links. */
-export function LocalMainMenu() {
+/** A code card, for the menu item that adds a code snippet. */
+const CodeGlyph = (
+  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="2.5" y="3.5" width="15" height="13" rx="2.5" />
+    <path d="m8 8-2 2 2 2m4-4 2 2-2 2" />
+  </svg>
+);
+
+/**
+ * The editor's default menu, without its social links, plus "Code snippet"
+ * when the drawing may be changed.
+ */
+export function LocalMainMenu({ onNewSnippet }: { onNewSnippet?: () => void }) {
   return (
     <MainMenu>
+      {onNewSnippet && (
+        <>
+          <MainMenu.Item icon={CodeGlyph} onSelect={onNewSnippet}>
+            Code snippet
+          </MainMenu.Item>
+          <MainMenu.Separator />
+        </>
+      )}
       <MainMenu.DefaultItems.SaveToActiveFile />
       <MainMenu.DefaultItems.Export />
       <MainMenu.DefaultItems.SaveAsImage />

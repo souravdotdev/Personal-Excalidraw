@@ -1,4 +1,5 @@
 import { APP_HEADER } from "../shared/protocol";
+import type { RenderCodeRequest } from "../shared/snippet";
 import type {
   ErrorBody,
   DrawingsFolder,
@@ -202,4 +203,15 @@ export async function createBrowsedFolder(parent: string, name: string): Promise
     body: JSON.stringify({ parent, name }),
   });
   return (await response.json()).path;
+}
+
+/** A code snippet's picture, as SVG source. */
+export async function renderCode(code: RenderCodeRequest, signal?: AbortSignal): Promise<string> {
+  const response = await request("/api/snippets/code", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(code),
+    signal,
+  });
+  return response.text();
 }

@@ -1,7 +1,8 @@
 import { Excalidraw, serializeAsJSON, useHandleLibrary } from "@excalidraw/excalidraw";
 import type { ImportedDataState } from "@excalidraw/excalidraw/data/types";
 import type { ExcalidrawImperativeAPI, ExcalidrawProps } from "@excalidraw/excalidraw/types";
-import { useEffect, useImperativeHandle, useState, type Ref } from "react";
+import { useCallback, useEffect, useImperativeHandle, useState, type Ref } from "react";
+import type { CodeSnippet } from "../shared/snippet";
 import { ApiError, createDrawing, ensureFolder, saveDrawing } from "./api";
 import { createAutosave } from "./autosave";
 import { IconSidebar, IconSidebarTrigger } from "./IconSidebar";
@@ -10,6 +11,8 @@ import { LocalMainMenu, localOnlyProps } from "./localOnly";
 import { drawingName, parentOf } from "./paths";
 import { RemovedNotice } from "./RemovedNotice";
 import { SaveIndicator, type SaveState } from "./SaveIndicator";
+import { SnippetDialog } from "./SnippetDialog";
+import { insertSnippet, replaceSnippet } from "./snippets";
 import { UnsavedActions } from "./UnsavedActions";
 
 export interface OpenDrawing {
@@ -189,6 +192,9 @@ export function Editor({ drawing, onSaveAgain, onConflict, onDiscard, viewOnly, 
   const [removed, setRemoved] = useState(false);
   const [session] = useState(() => createSession(drawing, setSaveState, setRemoved, onConflict, mayEdit));
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null);
+  /** The snippet dialog, when shown: for the element `id`, or for a new snippet. */
+  const [snippetTarget, setSnippetTarget] = useState<{ id?: string; snippet?: CodeSnippet }>();
+  const editSnippet = useCallback((id: string, snippet: CodeSnippet) => setSnippetTarget({ id, snippet }), []);
   const name = drawingName(drawing.path);
 
   useImperativeHandle(ref, () => session, [session]);
@@ -222,9 +228,22 @@ export function Editor({ drawing, onSaveAgain, onConflict, onDiscard, viewOnly, 
         viewModeEnabled={viewOnly ? true : undefined}
         renderTopRightUI={() => (viewOnly ? null : <IconSidebarTrigger />)}
       >
-        <LocalMainMenu />
+        <LocalMainMenu onNewSnippet={viewOnly ? undefined : () => setSnippetTarget({})} />
         {!viewOnly && <IconSidebar api={api} />}
       </Excalidraw>
+      {snippetTarget && api && (
+        <SnippetDialog
+          initial={snippetTarget.snippet}
+          onApply={(picture) =>
+            snippetTarget.id ? replaceSnippet(api, snippetTarget.id, picture) : insertSnippet(api, picture)
+          }
+          onClose={() => {
+            setSnippetTarget(undefined);
+            // The editor only hears shortcuts, such as undo, while it has the focus.
+            document.querySelector<HTMLElement>(".excalidraw-container")?.focus();
+          }}
+        />
+      )}
       {removed ? (
         // A view-only tab with nothing to lose has no reason to write the file.
         (!viewOnly || session.hasUnsaved()) && (
