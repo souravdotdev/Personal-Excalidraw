@@ -45,4 +45,9 @@ export const NICKNAMES: Record<string, string[]> = {
   alb: ["application load balancer"],
   nlb: ["network load balancer"],
   aks: ["kubernetes services"],
+  // Concepts, for which the symbols and shapes have the plain words.
+  llm: ["brain", "robot"],
+  genai: ["sparkles", "brain"],
+  fn: ["function"],
+  db: ["database"],
 };

@@ -134,3 +134,17 @@ test("an inserted symbol can be seen on a light and on a dark canvas", async ({ 
     expect(background > 128, `${theme} canvas`).toBe(theme === "light");
   }
 });
+
+test("shorthand for a concept finds a symbol that fits it", async ({ app }) => {
+  // What someone types, and the symbol they expect near the top.
+  const expected = {
+    llm: "tabler:brain",
+    genai: "tabler:sparkles",
+    fn: "tabler:function",
+    db: "tabler:database",
+  };
+  for (const [shorthand, id] of Object.entries(expected)) {
+    const found = ids(await searchIcons(app, { q: shorthand, limit: 10 }));
+    expect.soft(found, `searching "${shorthand}"`).toContain(id);
+  }
+});
