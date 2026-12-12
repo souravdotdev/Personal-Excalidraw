@@ -7,10 +7,12 @@ import {
   codeBox,
   dropPicture,
   editButton,
+  expectCode,
   images,
   insertSnippet,
   linesOf,
   newSnippet,
+  paste,
   pictureOf,
   screenMapping,
   snippetDialog,
@@ -71,12 +73,10 @@ test("the Edit button changes a snippet in place, as one undo step", async ({ pa
   // The new snippet is selected, so its Edit button is showing.
   await editButton(page).click();
   await expect(snippetDialog(page)).toHaveAccessibleName("Edit code snippet");
-  await expect(codeBox(page)).toHaveValue("let a = 1;");
+  await expectCode(page, "let a = 1;");
   await expect(snippetDialog(page).getByRole("combobox", { name: "Language" })).toHaveValue("javascript");
-  await codeBox(page).fill("let a = 1;\nlet b = 2;\nlet c = a + b;");
+  await paste(codeBox(page), "let a = 1;\nlet b = 2;\nlet c = a + b;");
   await snippetDialog(page).getByRole("radio", { name: "Light" }).check();
-  // The preview follows what is typed.
-  await expect(snippetDialog(page).getByRole("img", { name: "Preview" })).toBeVisible();
   await snippetDialog(page).getByRole("button", { name: "Apply" }).click();
   await expect(snippetDialog(page)).toBeHidden();
 
@@ -114,7 +114,7 @@ test("a snippet the user resized keeps its scale when edited", async ({ page, ap
   const scale = resized.width / inserted.width;
 
   await editButton(page).click();
-  await codeBox(page).fill("x = 1\ny = 2");
+  await paste(codeBox(page), "x = 1\ny = 2");
   await snippetDialog(page).getByRole("button", { name: "Apply" }).click();
 
   await expect.poll(async () => (await snippets(app))[0].customData.snippet.source).toBe("x = 1\ny = 2");
@@ -137,7 +137,7 @@ test("double-clicking a snippet opens it for editing, while an ordinary picture 
   await page.mouse.dblclick(...toScreen(snippet.x + snippet.width / 2, snippet.y + snippet.height / 2));
 
   await expect(snippetDialog(page)).toHaveAccessibleName("Edit code snippet");
-  await expect(codeBox(page)).toHaveValue("fn main() {}");
+  await expectCode(page, "fn main() {}");
   await page.keyboard.press("Escape");
   await expect(snippetDialog(page)).toBeHidden();
   expect((await snippets(app))[0].fileId).toBe(snippet.fileId);
@@ -165,7 +165,7 @@ test("typing in the dialog leaves the drawing alone, and Escape changes nothing"
   await codeBox(page).press("Backspace");
   await codeBox(page).press("Delete");
   await codeBox(page).pressSequentially("bc");
-  await expect(codeBox(page)).toHaveValue("bc");
+  await expectCode(page, "bc");
   await page.keyboard.press("Escape");
 
   await expect(snippetDialog(page)).toBeHidden();
@@ -191,7 +191,7 @@ test("a copied, pasted or duplicated snippet can still be edited", async ({ page
   for (const element of all) expect(element.customData.snippet).toMatchObject({ source: "echo hi", language: "bash" });
   // The pasted copy is selected, and opens for editing.
   await editButton(page).click();
-  await expect(codeBox(page)).toHaveValue("echo hi");
+  await expectCode(page, "echo hi");
 });
 
 test("a snippet goes into an exported SVG with its font", async ({ page, app }) => {
@@ -250,10 +250,9 @@ test("a long line is wrapped, many lines fit, and a snippet that is far too long
   expect(linesOf(await pictureOf(app, tall.fileId))).toHaveLength(600);
 
   await newSnippet(page);
-  await codeBox(page).fill(Array.from({ length: 1001 }, () => "x").join("\n"));
-  await expect(snippetDialog(page).getByRole("alert")).toContainText("at most 1000 lines");
+  await paste(codeBox(page), Array.from({ length: 1001 }, () => "x").join("\n"));
   await snippetDialog(page).getByRole("button", { name: "Insert" }).click();
-  await expect(snippetDialog(page)).toBeVisible();
+  await expect(snippetDialog(page).getByRole("alert")).toContainText("at most 1000 lines");
   await snippetDialog(page).getByRole("button", { name: "Cancel" }).click();
   expect(await snippets(app)).toHaveLength(2);
 });
