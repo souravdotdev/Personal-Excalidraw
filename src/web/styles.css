@@ -1842,6 +1842,10 @@ body {
   text-overflow: ellipsis;
 }
 
+.theme--dark .icons-licence {
+  color: #aaa;
+}
+
 .icons-note {
   font-size: 0.75rem;
 }
