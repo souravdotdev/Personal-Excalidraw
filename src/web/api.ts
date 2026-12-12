@@ -69,6 +69,12 @@ export async function move(from: string, to: string): Promise<void> {
   });
 }
 
+/** Copies a drawing next to the original under a free name, and returns where the copy is. */
+export async function duplicateDrawing(path: string): Promise<string> {
+  const response = await request(`/api/duplicate?path=${encodeURIComponent(path)}`, { method: "POST" });
+  return (await response.json()).path;
+}
+
 export async function moveToTrash(path: string): Promise<void> {
   await request(`/api/trash?path=${encodeURIComponent(path)}`, { method: "POST" });
 }

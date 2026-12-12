@@ -59,6 +59,13 @@ sees only that folder. The folder you start with has to be inside it. See
 Choosing your home folder itself makes the app list everything in it, which is
 slow if it holds a lot.
 
+## Duplicating a drawing
+
+**Duplicate**, in a drawing's menu in the sidebar (the "…" button), makes a full
+copy next to it, images included, called "Name copy" ("Name copy 2" and so on if
+that name is taken; nothing is ever overwritten). If it's the drawing you have
+open, it is saved first, so the copy has what you see. Folders can't be duplicated.
+
 ## Not losing work
 
 Only one tab edits at a time: the one you opened last. The others are view-only
