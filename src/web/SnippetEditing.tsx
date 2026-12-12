@@ -5,6 +5,7 @@ import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { useEffect, useState } from "react";
 import { snippetOf, type Snippet } from "../shared/snippet";
+import { saveFromDrawing } from "./savedSnippets";
 
 /** The snippet to offer editing for: the only thing selected, and left alone for now. */
 function selectedSnippet(elements: readonly ExcalidrawElement[], appState: AppState) {
@@ -79,17 +80,32 @@ export function SnippetEditTriggers({ api, onEdit }: Props) {
   }, [api, onEdit]);
 
   if (!button) return null;
+  const selected = () => selectedSnippet(api.getSceneElements(), api.getAppState());
   return (
-    <button
-      className="snippet-edit"
-      style={{ left: button.left, top: button.top }}
-      aria-label="Edit snippet"
-      onClick={() => {
-        const found = selectedSnippet(api.getSceneElements(), api.getAppState());
-        if (found) onEdit(found.element.id, found.snippet);
-      }}
-    >
-      Edit
-    </button>
+    <div className="snippet-tools" style={{ left: button.left, top: button.top }}>
+      <button
+        className="snippet-edit"
+        aria-label="Edit snippet"
+        onClick={() => {
+          const found = selected();
+          if (found) onEdit(found.element.id, found.snippet);
+        }}
+      >
+        Edit
+      </button>
+      <button
+        className="snippet-edit"
+        onClick={() => {
+          const found = selected();
+          if (!found) return;
+          saveFromDrawing(found.snippet).then(
+            (saved) => api.setToast({ message: `Saved “${saved.name}” to Snippets.`, duration: 2500 }),
+            (error: Error) => api.setToast({ message: `Couldn't save it to Snippets. ${error.message}` }),
+          );
+        }}
+      >
+        Save to Snippets
+      </button>
+    </div>
   );
 }
