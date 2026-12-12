@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { insertWritten, linesOf, noteDialog, notes, paste, pictureOf, writeNote } from "./snippets";
+import { insertWritten, linesOf, noteDialog, notes, paste, pictureOf, sourceOf, writeNote } from "./snippets";
 
 const toolbar = (page: Page) => noteDialog(page).getByRole("toolbar", { name: "Formatting" });
 const button = (page: Page, name: string) => toolbar(page).getByRole("button", { name, exact: true });
@@ -170,4 +170,25 @@ test("in a table, whose cells are each one line, the block formats are unavailab
   await press(page, "Table");
   for (const name of blocks) await expect(button(page, name)).toBeDisabled();
   await expect(button(page, "Bold")).toBeEnabled();
+});
+
+test("a heading in a list and an empty quote come back as they were written", async ({ page, app }) => {
+  const box = await writeNote(page, app);
+  await press(page, "Bulleted list");
+  await press(page, "Heading 2");
+  await page.keyboard.type("Listed");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await press(page, "Quote");
+  const source = await insertWritten(page, app);
+
+  await page.getByRole("button", { name: "Edit snippet" }).click();
+  await expect(box.getByRole("listitem").getByRole("heading", { level: 2, name: "Listed" })).toBeVisible();
+  // The quote has a line to write in.
+  await box.locator("blockquote p").click();
+  await page.keyboard.type("said");
+  await noteDialog(page).getByRole("button", { name: "Apply" }).click();
+  await expect(noteDialog(page)).toBeHidden();
+  expect(source).toContain("- ## Listed");
+  await expect.poll(() => sourceOf(app)).toBe("- ## Listed\n\n> said");
 });

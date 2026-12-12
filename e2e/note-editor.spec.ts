@@ -173,6 +173,20 @@ test("Markdown shortcuts and the usual keys format as they are typed", async ({ 
   );
 });
 
+test("a numbered item keeps the heading, quote or checkbox it starts with", async ({ page, app }) => {
+  const box = await write(page, app);
+  await paste(box, "1. # Head\n2. > quoted\n3. [x] ticked");
+
+  await expect(box.getByRole("listitem").getByRole("heading", { level: 1, name: "Head" })).toBeVisible();
+  await expect(box.locator("li blockquote")).toHaveText("quoted");
+  // A numbered item has no checkbox to tick: the card shows it as typed.
+  await expect(box.getByRole("listitem").last()).toHaveText("[x] ticked");
+  await box.getByText("quoted").click();
+  await page.keyboard.press("End");
+  await page.keyboard.type("!");
+  expect(await insert(page, app)).toBe("1. # Head\n2. > quoted!\n3. \\[x\\] ticked");
+});
+
 test("pasted Markdown turns into formatted text", async ({ page, app }) => {
   const box = await write(page, app);
   const markdown = [

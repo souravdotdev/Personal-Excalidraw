@@ -8,7 +8,7 @@ import { Code } from "@tiptap/extension-code";
 import { CodeBlock } from "@tiptap/extension-code-block";
 import { Document } from "@tiptap/extension-document";
 import { Link } from "@tiptap/extension-link";
-import { ListItem, TaskItem, TaskList } from "@tiptap/extension-list";
+import { ListItem, OrderedList, TaskItem, TaskList } from "@tiptap/extension-list";
 import { Paragraph } from "@tiptap/extension-paragraph";
 import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
 import { MarkdownManager } from "@tiptap/markdown";
@@ -142,10 +142,32 @@ function listItem(node: JSONContent, helpers: MarkdownRendererHelpers, marker: s
 
 const NoteListItem = ListItem.extend({
   content: "block+",
+  parseMarkdown(token, helpers) {
+    const [first, second, ...rest] = token.tokens ?? [];
+    // A numbered item has no checkbox to tick: the box is text, as on the card.
+    if (first?.type === "checkbox") {
+      const text = { type: "text", raw: second?.raw, tokens: [first, ...(second?.tokens ?? [])] };
+      return { type: "listItem", content: helpers.parseBlockChildren!([text, ...rest]) };
+    }
+    // Tiptap reads a heading that starts an item as a paragraph; the card draws it as a heading.
+    if (first?.type !== "heading") return this.parent!(token, helpers);
+    return { type: "listItem", content: helpers.parseBlockChildren!(token.tokens!) };
+  },
   renderMarkdown(node, helpers, context) {
     const start: number = context.meta?.parentAttrs?.start ?? 1;
     const marker = context.parentType === "orderedList" ? `${start + context.index!}. ` : "- ";
     return listItem(node, helpers, marker, marker.length);
+  },
+});
+
+const NoteOrderedList = OrderedList.extend({
+  // Tiptap's own tokenizer takes an item's first line for plain text, whatever it starts
+  // with. Without it, numbered items are read as bulleted ones are, and as the card reads them.
+  markdownTokenizer: null as unknown as undefined,
+  parseMarkdown(token, helpers) {
+    if (token.type !== "list" || !token.ordered) return [];
+    const start: number = token.start || 1;
+    return { type: "orderedList", attrs: { start }, content: helpers.parseChildren(token.items ?? []) };
   },
 });
 
@@ -168,12 +190,14 @@ export const noteExtensions: Extensions = [
     document: false,
     link: false,
     listItem: false,
+    orderedList: false,
     paragraph: false,
   }),
   NoteDocument,
   NoteParagraph,
   NoteCodeBlock,
   NoteListItem,
+  NoteOrderedList,
   // Inside any other mark, and combined with it: **`code`**.
   Code.extend({ excludes: "", priority: 50 }),
   NoteLink.configure({ openOnClick: false }),
@@ -231,6 +255,8 @@ function markdownManager(): MarkdownManager {
       const inline = token.tokens?.length ? token.tokens : internals.tokenizeInline(token.text ?? "");
       return { type: "paragraph", content: internals.parseInlineTokens(inline) };
     }
+    // An empty quote still has a line, for the cursor to be in.
+    if (token.type === "blockquote" && !token.tokens?.length) return { type: "blockquote", content: [{ type: "paragraph" }] };
     if (token.type !== "def" && !(token.type === "html" && token.block)) return parseToken(token, implicit);
     const text = token.raw!.replace(/\n+$/, "");
     return { type: "literal", content: [{ type: "text", text }] };
@@ -239,8 +265,11 @@ function markdownManager(): MarkdownManager {
   internals.parseInlineTokens = (tokens) =>
     parseInlineTokens(
       tokens.map((token) =>
-        // Escaped, so that decoding gives back exactly what was typed.
-        token.type === "html" ? { type: "text", raw: token.raw, text: token.raw!.replaceAll("&", "&amp;") } : token,
+        // Escaped, so that decoding gives back exactly what was typed. A box that isn't
+        // ticked here is text too.
+        token.type === "html" || token.type === "checkbox"
+          ? { type: "text", raw: token.raw, text: token.raw!.replaceAll("&", "&amp;") }
+          : token,
       ),
     );
   return manager;
