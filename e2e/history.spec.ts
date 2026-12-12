@@ -3,7 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import {
-  createDrawing,
+  create,
   createFolder,
   drawingWith,
   etagOf,
@@ -41,7 +41,7 @@ test.describe("after a quiet moment", () => {
   test.use({ appEnv: { HISTORY_QUIET_MS: "1000" } });
 
   test("an edited drawing gets a version, which holds what was saved", async ({ app }) => {
-    await createDrawing(app, drawingWith("first"));
+    await create(app, drawingWith("first"));
     await expect.poll(() => versionCount(app)).toBe(1);
 
     await edit(app, drawingWith("second"));
@@ -54,7 +54,7 @@ test.describe("after a quiet moment", () => {
   });
 
   test("no version is kept when the drawing ends up as it was", async ({ app }) => {
-    await createDrawing(app, drawingWith("first"));
+    await create(app, drawingWith("first"));
     await expect.poll(() => versionCount(app)).toBe(1);
 
     await edit(app, drawingWith("second"));
@@ -66,7 +66,7 @@ test.describe("after a quiet moment", () => {
 });
 
 test("a rename or move keeps a version at once, and the history follows the drawing", async ({ app }) => {
-  await createDrawing(app, drawingWith("first"), "a.excalidraw");
+  await create(app, drawingWith("first"), "a.excalidraw");
   await edit(app, drawingWith("second"), "a.excalidraw");
   expect(await versionCount(app, "a.excalidraw")).toBe(0);
 
@@ -81,7 +81,7 @@ test("a rename or move keeps a version at once, and the history follows the draw
 });
 
 test("sending to the trash and restoring keep a version at once", async ({ app }) => {
-  await createDrawing(app, drawingWith("first"), "a.excalidraw");
+  await create(app, drawingWith("first"), "a.excalidraw");
 
   const id = await trashed(app, "a.excalidraw");
   // Kept as it was, then gone.
@@ -92,7 +92,7 @@ test("sending to the trash and restoring keep a version at once", async ({ app }
 });
 
 test("changes waiting to be kept are kept when the app stops, and the history survives a restart", async ({ app }) => {
-  await createDrawing(app, drawingWith("first"));
+  await create(app, drawingWith("first"));
 
   await app.restart();
   expect(await versionCount(app)).toBe(1);
@@ -105,11 +105,11 @@ test("changes waiting to be kept are kept when the app stops, and the history su
 test("each drawings folder has its own history, and switching keeps what was waiting", async ({ app }) => {
   const other = join(app.home, "Other");
   await mkdir(other);
-  await createDrawing(app, drawingWith("first"), "a.excalidraw");
+  await create(app, drawingWith("first"), "a.excalidraw");
 
   expect((await setDrawingsFolder(app, other)).ok).toBe(true);
   expect(await commits(app)).toBe(1);
-  await createDrawing(app, drawingWith("other"), "a.excalidraw");
+  await create(app, drawingWith("other"), "a.excalidraw");
   await move(app, "a.excalidraw", "b.excalidraw");
 
   expect(await versionCount(app, "b.excalidraw")).toBe(2);
@@ -124,7 +124,7 @@ test("the history is private: a repository of the user's gets no commits and no 
   await app.write("notes.md", "mine");
   await git(app.home, "add", "--all");
   await git(app.home, "-c", "user.name=Sam", "-c", "user.email=sam@example.com", "commit", "--quiet", "-m", "Mine");
-  await createDrawing(app, drawingWith("first"), "a.excalidraw");
+  await create(app, drawingWith("first"), "a.excalidraw");
   await app.write("a.excalidraw.svg", "<svg/>");
   await app.write("a.excalidraw.png", "png");
   await trashed(app, "a.excalidraw");
@@ -138,7 +138,7 @@ test("the history is private: a repository of the user's gets no commits and no 
 });
 
 test("a lock file left behind by a crash doesn't stop versions being kept", async ({ app }) => {
-  await createDrawing(app, drawingWith("first"), "a.excalidraw");
+  await create(app, drawingWith("first"), "a.excalidraw");
   await move(app, "a.excalidraw", "b.excalidraw");
   const before = await commits(app);
   // As git leaves it when the app is killed in the middle of keeping a version.
@@ -167,7 +167,7 @@ test.describe("without git", () => {
 });
 
 test("only the app itself may read the history", async ({ app }) => {
-  await createDrawing(app, drawingWith("first"), "a.excalidraw");
+  await create(app, drawingWith("first"), "a.excalidraw");
   await move(app, "a.excalidraw", "b.excalidraw");
   const [version] = await getVersions(app, "b.excalidraw");
 
@@ -181,7 +181,7 @@ test.describe("while editing goes on", () => {
   test.use({ appEnv: { HISTORY_QUIET_MS: "60000", HISTORY_MAX_MS: "1500" } });
 
   test("versions are still kept every so often", async ({ app }) => {
-    await createDrawing(app, drawingWith("start"));
+    await create(app, drawingWith("start"));
     const until = Date.now() + 5000;
     for (let n = 0; Date.now() < until; n++) {
       await edit(app, drawingWith(`edit ${n}`));

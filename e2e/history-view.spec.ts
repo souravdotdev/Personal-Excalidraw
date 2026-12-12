@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { createDrawing, etagOf, getVersions, move, saveDrawing } from "./api";
+import { create, etagOf, getVersions, move, saveDrawing } from "./api";
 import { openApp } from "./editor";
 import { DEFAULT_DRAWING, expect, test, type App } from "./fixtures";
 
@@ -34,7 +34,7 @@ const preview = (page: Page) => historyView(page).getByRole("img", { name: /^Pre
 
 /** A drawing with two kept versions, "first" and then "second". Renames keep a version at once. */
 async function withTwoVersions(app: App) {
-  await createDrawing(app, drawingSaying("first"), "a.excalidraw");
+  await create(app, drawingSaying("first"), "a.excalidraw");
   await move(app, "a.excalidraw", "b.excalidraw");
   await saveDrawing(app, drawingSaying("second"), await etagOf(app, "b.excalidraw"), "b.excalidraw");
   await move(app, "b.excalidraw", DEFAULT_DRAWING);
