@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test";
 import { FROM_APP, setDrawingsFolder } from "./api";
 import { openApp, saveStatus, sidebar } from "./editor";
 import { expect, test, type App } from "./fixtures";
-import { codeBox, insertNote, notes, snippetDialog, snippets } from "./snippets";
+import { codeBox, expectCode, insertNote, notes, paste, snippetDialog, snippets } from "./snippets";
 
 /** Where saved snippets live: one file each in the app's hidden folder. */
 const savedDir = (dir: string) => join(dir, ".excalidraw-app", "snippets");
@@ -40,7 +40,7 @@ async function createCode(page: Page, name: string, source: string, language = "
   await panel(page).getByRole("button", { name: "New code snippet" }).click();
   await expect(snippetDialog(page)).toBeVisible();
   await snippetDialog(page).getByRole("textbox", { name: "Name" }).fill(name);
-  await codeBox(page).fill(source);
+  await paste(codeBox(page), source);
   await snippetDialog(page).getByRole("combobox", { name: "Language" }).selectOption({ label: language });
   await snippetDialog(page).getByRole("button", { name: "Save" }).click();
   await expect(snippetDialog(page)).toBeHidden();
@@ -141,8 +141,8 @@ test("a saved snippet is renamed, edited and, after asking, deleted, and the dra
   await chooseAction(page, "Greeting", "Edit");
   await expect(snippetDialog(page)).toHaveAccessibleName("Edit code snippet");
   await expect(snippetDialog(page).getByRole("textbox", { name: "Name" })).toHaveValue("Greeting");
-  await expect(codeBox(page)).toHaveValue('print("hello")');
-  await codeBox(page).fill('print("hello, world")');
+  await expectCode(page, 'print("hello")');
+  await paste(codeBox(page), 'print("hello, world")');
   await snippetDialog(page).getByRole("button", { name: "Save" }).click();
   await expect(snippetDialog(page)).toBeHidden();
   await expect.poll(async () => (await savedFiles(app.dir))[0]?.source).toBe('print("hello, world")');

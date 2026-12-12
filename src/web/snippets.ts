@@ -15,8 +15,8 @@ export interface SnippetPicture {
 }
 
 /** Has the server draw the code, and gets the picture ready. */
-export async function drawCode(code: CodeSource, signal?: AbortSignal): Promise<SnippetPicture> {
-  const { file, width, height } = await svgPicture(await renderCode(code, signal));
+export async function drawCode(code: CodeSource): Promise<SnippetPicture> {
+  const { file, width, height } = await svgPicture(await renderCode(code));
   return { file, snippet: { kind: "code", version: 1, ...code, width, height } };
 }
 

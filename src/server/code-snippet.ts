@@ -5,8 +5,8 @@
  * would strip the embedded font.
  */
 import { readFile } from "node:fs/promises";
-import { createHighlighterCore, type HighlighterCore, type ThemedToken } from "shiki/core";
-import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
+import type { ThemedToken } from "shiki/core";
+import { loadHighlighter } from "../shared/highlighter";
 import {
   isSnippetTheme,
   LANGUAGES,
@@ -14,11 +14,8 @@ import {
   MAX_LINES,
   type CodeSource,
   type Language,
-  type SnippetTheme,
 } from "../shared/snippet";
 import { StoreError } from "./store";
-
-const THEMES: Record<SnippetTheme, string> = { dark: "github-dark-default", light: "github-light-default" };
 
 const FONT_SIZE = 14;
 const LINE_HEIGHT = 21;
@@ -40,46 +37,9 @@ interface Font {
 }
 
 let font: Promise<Font> | undefined;
-let highlighter: Promise<HighlighterCore> | undefined;
 
 /** The font made by scripts/build-fonts.mjs. */
 const loadFont = () => (font ??= readFile("./dist/fonts/snippet-mono.json", "utf8").then(JSON.parse));
-
-const loadHighlighter = () =>
-  (highlighter ??= createHighlighterCore({
-    themes: [import("@shikijs/themes/github-dark-default"), import("@shikijs/themes/github-light-default")],
-    langs: [
-      import("@shikijs/langs/shellscript"),
-      import("@shikijs/langs/c"),
-      import("@shikijs/langs/cpp"),
-      import("@shikijs/langs/csharp"),
-      import("@shikijs/langs/css"),
-      import("@shikijs/langs/diff"),
-      import("@shikijs/langs/dockerfile"),
-      import("@shikijs/langs/go"),
-      import("@shikijs/langs/graphql"),
-      import("@shikijs/langs/html"),
-      import("@shikijs/langs/java"),
-      import("@shikijs/langs/javascript"),
-      import("@shikijs/langs/json"),
-      import("@shikijs/langs/jsx"),
-      import("@shikijs/langs/kotlin"),
-      import("@shikijs/langs/markdown"),
-      import("@shikijs/langs/php"),
-      import("@shikijs/langs/python"),
-      import("@shikijs/langs/ruby"),
-      import("@shikijs/langs/rust"),
-      import("@shikijs/langs/sql"),
-      import("@shikijs/langs/swift"),
-      import("@shikijs/langs/toml"),
-      import("@shikijs/langs/tsx"),
-      import("@shikijs/langs/typescript"),
-      import("@shikijs/langs/xml"),
-      import("@shikijs/langs/yaml"),
-    ],
-    // Pure JavaScript, so the server bundle needs no WebAssembly file.
-    engine: createJavaScriptRegexEngine({ forgiving: true }),
-  }));
 
 /** Loads the highlighter ahead of the first snippet, which would otherwise wait a second or two for it. */
 export function warmUp() {
@@ -146,13 +106,9 @@ const continuation = (y: number, colour: string) =>
 
 /** The snippet's picture, and its size. */
 export async function renderCode({ source, language, theme }: CodeSource) {
-  const [{ family, advance, woff2 }, shiki] = await Promise.all([loadFont(), loadHighlighter()]);
-  const themeName = THEMES[theme];
-  const { bg, fg } = shiki.getTheme(themeName);
-  const lines =
-    language === "plaintext"
-      ? tidy(source).split("\n").map((content) => [{ content, offset: 0, color: fg }])
-      : shiki.codeToTokensBase(tidy(source), { lang: language === "bash" ? "shellscript" : language, theme: themeName });
+  const [{ family, advance, woff2 }, highlighter] = await Promise.all([loadFont(), loadHighlighter()]);
+  const { bg, fg } = highlighter.colours(theme);
+  const lines = highlighter.lines(tidy(source), language, theme);
 
   const rows = lines.flatMap((tokens) => wrap(tokens).map((row, index) => ({ row, continued: index > 0 })));
   const columns = Math.max(MIN_COLUMNS, ...rows.map(({ row }) => row.reduce((sum, t) => sum + t.content.length, 0)));
