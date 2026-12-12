@@ -10,6 +10,7 @@ import { createIconify, IconifyUnreachable } from "./iconify";
 import { createIcons } from "./icons";
 import { guardUpgrades, securityGuard } from "./security";
 import { createFolders } from "./folders";
+import { createSearch } from "./search";
 import { StoreError } from "./store";
 import { createMcpServer, runTool } from "./tools";
 
@@ -154,6 +155,18 @@ app.post("/api/browse/folder", async (c) => {
 });
 
 app.get("/api/drawings-folder", (c) => c.json(folders.describe()));
+
+/** The search index of the folder in use. A new folder starts a new index. */
+let search = { folder: folders.describe().path, index: createSearch(store) };
+function currentSearch() {
+  const folder = folders.describe().path;
+  if (search.folder !== folder) search = { folder, index: createSearch(store) };
+  return search.index;
+}
+
+app.use("/api/search", appOnly);
+
+app.get("/api/search", async (c) => c.json({ results: await currentSearch().search(c.req.query("q") ?? "") }));
 
 app.put("/api/drawings-folder", async (c) => {
   const body = await c.req.json<{ path?: unknown } | null>().catch(() => null);

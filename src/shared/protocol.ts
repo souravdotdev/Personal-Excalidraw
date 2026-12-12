@@ -31,6 +31,9 @@
  * GET  /api/drawings-folder  DrawingsFolder, the folder in use
  * PUT  /api/drawings-folder  { path }: use another folder, live; remembered across restarts
  *      The four above need the X-Excalidraw-App header, and take absolute paths.
+ * GET  /api/search?q=…       { results: SearchResult[] }, drawings in the folder in use
+ *      whose name or text matches every word, names first; at most 50. Needs the
+ *      X-Excalidraw-App header.
  * WS   /ws                     the tab bridge: ServerMessage and TabMessage, as JSON
  *
  * Paths are relative to the drawings folder and use "/".
@@ -70,6 +73,18 @@ export type TreeNode =
   | { type: "folder"; name: string; path: string; children: TreeNode[] }
   /** `name` is the file name without the extension. */
   | { type: "drawing"; name: string; path: string };
+
+/** A drawing the quick switcher found. */
+export interface SearchResult {
+  path: string;
+  name: string;
+  /** The folder it is in; "" for the top of the drawings folder. */
+  folder: string;
+  /** Names that match come first. */
+  match: "name" | "content";
+  /** For a content match: the line of text that matched, shortened around the first hit. */
+  excerpt?: string;
+}
 
 /** Something waiting in the trash. */
 export interface TrashEntry {

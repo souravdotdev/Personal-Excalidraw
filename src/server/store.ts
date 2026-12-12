@@ -396,6 +396,15 @@ export function createStore(root: string) {
       return listFolder(realRoot, "", [realRoot]);
     },
 
+    /** Changes whenever the drawing's file is written: its modification time and size. */
+    async stamp(path: string): Promise<string> {
+      const info = await stat(await resolveDrawing(path)).catch((error) => {
+        if (isErrno(error, "ENOENT")) throw new StoreError("not-found", `No drawing at ${path}`);
+        throw error;
+      });
+      return `${info.mtimeMs}:${info.size}`;
+    },
+
     async read(path: string): Promise<{ content: string; hash: string }> {
       const bytes = await readBytes(await resolveDrawing(path), path);
       const content = bytes.toString("utf8");
