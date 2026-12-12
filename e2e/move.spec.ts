@@ -1,6 +1,6 @@
 import { mkdir, readdir, symlink } from "node:fs/promises";
 import { join } from "node:path";
-import { drawingWith, etagOf, getTree, move, saveDrawing } from "./api";
+import { createDrawing, drawingWith, etagOf, getTree, move, saveDrawing } from "./api";
 import { expect, test, type App } from "./fixtures";
 
 const list = async (app: App, path = "") =>
@@ -125,4 +125,24 @@ test("a save racing a move never brings the old file back", async ({ app }) => {
   expect([200, 404]).toContain(saved.status);
   expect(await getTree(app)).toMatchObject([{ path: "b.excalidraw" }]);
   expect((await app.drawing("b.excalidraw"))!.elements[0].id).toBe(saved.status === 200 ? "v1" : "v0");
+});
+
+test.describe("on a drawings folder that can't make hard links", () => {
+  // Stands in for a disk such as exFAT, where link() fails.
+  test.use({ appEnv: { SIMULATE_NO_HARD_LINKS: "1" } });
+
+  test("drawings are still created and moved, and still never overwritten", async ({ app }) => {
+    expect((await createDrawing(app, drawingWith("a"), "a.excalidraw")).status).toBe(201);
+    expect((await createDrawing(app, drawingWith("other"), "a.excalidraw")).status).toBe(409);
+    expect(await app.read("a.excalidraw")).toBe(drawingWith("a"));
+    await app.write("b.excalidraw", drawingWith("b"));
+
+    expect((await move(app, "a.excalidraw", "b.excalidraw")).status).toBe(409);
+    expect((await move(app, "a.excalidraw", "c.excalidraw")).status).toBe(200);
+
+    expect(await list(app)).toEqual(["b.excalidraw", "c.excalidraw"]);
+    expect(await app.read("c.excalidraw")).toBe(drawingWith("a"));
+    expect(await app.read("b.excalidraw")).toBe(drawingWith("b"));
+    expect(await readdir(join(app.dir, ".excalidraw-app/tmp"))).toEqual([]);
+  });
 });

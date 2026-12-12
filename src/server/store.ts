@@ -1,6 +1,8 @@
 // The only code that touches the drawings folder.
 import { createHash, randomUUID } from "node:crypto";
 import {
+  constants,
+  copyFile,
   link,
   lstat,
   mkdir,
@@ -34,6 +36,12 @@ export class StoreError extends Error {
 
 /** How long after Claude's last edit a drawing nobody has touched needs no new pre-edit copy. */
 const EDIT_COPY_WINDOW_MS = Number(process.env.EDIT_COPY_WINDOW_MS ?? 10 * 60_000);
+
+/** Set by tests, to behave as on a disk that can't make hard links. */
+const SIMULATE_NO_HARD_LINKS = process.env.SIMULATE_NO_HARD_LINKS === "1";
+
+/** What link() fails with on a disk without hard links (FAT, exFAT, some network shares). */
+const NO_HARD_LINKS = new Set(["EPERM", "ENOTSUP", "EOPNOTSUPP", "ENOSYS", "EXDEV", "EACCES"]);
 
 const hashOf = (content: string | Buffer) => createHash("sha256").update(content).digest("hex");
 
@@ -197,6 +205,33 @@ export function createStore(root: string) {
     return !(await readdir(dirname(target))).includes(basename(target));
   }
 
+  /**
+   * Makes `target` a copy of the file `source`, failing with EEXIST if `target`
+   * exists, whatever it is. A hard link does it in one step; where the disk has
+   * none, a copy that must create the file is the same guarantee.
+   */
+  async function addWithoutOverwriting(source: string, target: string) {
+    try {
+      if (SIMULATE_NO_HARD_LINKS) throw Object.assign(new Error("link not permitted"), { code: "EPERM" });
+      return await link(source, target);
+    } catch (error) {
+      if (!NO_HARD_LINKS.has((error as NodeJS.ErrnoException).code ?? "")) throw error;
+    }
+    try {
+      await copyFile(source, target, constants.COPYFILE_EXCL);
+      const handle = await open(target, "r+");
+      try {
+        await handle.sync();
+      } finally {
+        await handle.close();
+      }
+    } catch (error) {
+      // EEXIST means the target isn't ours; anything else may have left half a file.
+      if (!isErrno(error, "EEXIST")) await rm(target, { force: true });
+      throw error;
+    }
+  }
+
   /** Moves a file or folder to a path where there is nothing yet. */
   async function moveWithoutOverwriting(source: string, target: string, isDirectory: boolean) {
     if (await isRecasing(source, target)) {
@@ -207,8 +242,7 @@ export function createStore(root: string) {
       return rename(between, target);
     }
     if (!isDirectory) {
-      // Unlike rename, link fails if the target already exists.
-      await link(source, target);
+      await addWithoutOverwriting(source, target);
       return unlink(source);
     }
     // rename would replace an empty folder, so claim the name first: mkdir
@@ -543,8 +577,7 @@ export function createStore(root: string) {
       return serialised(async () => {
         const staged = await stage(content);
         try {
-          // Unlike rename, link fails if the target already exists.
-          await link(staged, file);
+          await addWithoutOverwriting(staged, file);
         } catch (error) {
           if (isErrno(error, "EEXIST")) throw new StoreError("exists", `${path} already exists`);
           if (isErrno(error, "ENOENT")) throw new StoreError("not-found", `No folder for ${path}`);
