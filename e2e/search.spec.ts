@@ -1,6 +1,9 @@
 // Finding drawings by name and by the words inside them: the search the quick switcher uses.
-import { drawingWith, FROM_APP } from "./api";
+import { mkdir, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { drawingWith, FROM_APP, setDrawingsFolder, trashed } from "./api";
 import { expect, test, type App } from "./fixtures";
+import { rawStatus } from "./http";
 
 /** What the quick switcher finds for `query`, best first. */
 async function search(app: App, query: string, headers: Record<string, string> = FROM_APP) {
@@ -61,6 +64,49 @@ test("every word typed has to match, so more words narrow the results", async ({
   expect((await found(app, "kafka")).sort()).toEqual(["Queues.excalidraw", "Streams.excalidraw"]);
   expect(await found(app, "kafka rabbit")).toEqual(["Queues.excalidraw"]);
   expect(await found(app, "kafka rabbit zebra")).toEqual([]);
+});
+
+test("the app's own data, the trash and exports are never found", async ({ app }) => {
+  await app.write("Kafka.excalidraw", drawingSaying("Kafka"));
+  await trashed(app, "Kafka.excalidraw");
+  await app.write(".excalidraw-app/tmp/Kafka.excalidraw", drawingSaying("Kafka"));
+  await app.write(".hidden/Kafka.excalidraw", drawingSaying("Kafka"));
+  await app.write("Kafka.excalidraw.svg", "<svg>Kafka</svg>");
+  await app.write("Kafka.excalidraw.png", "Kafka");
+  await app.write("Real.excalidraw", drawingSaying("Kafka"));
+
+  expect(await found(app, "kafka")).toEqual(["Real.excalidraw"]);
+});
+
+test("drawings added, changed or removed outside the app are found as they are now", async ({ app }) => {
+  await app.write("Pipeline.excalidraw", drawingSaying("Kafka"));
+  expect(await found(app, "kafka")).toEqual(["Pipeline.excalidraw"]);
+
+  await app.write("Pipeline.excalidraw", drawingSaying("Pulsar"));
+  await app.write("Added.excalidraw", drawingSaying("Kafka too"));
+  expect(await found(app, "kafka")).toEqual(["Added.excalidraw"]);
+  expect(await found(app, "pulsar")).toEqual(["Pipeline.excalidraw"]);
+
+  await rm(join(app.dir, "Added.excalidraw"));
+  expect(await found(app, "kafka")).toEqual([]);
+});
+
+test("search follows a switch of the drawings folder", async ({ app }) => {
+  await app.write("Mine.excalidraw", drawingSaying("Kafka"));
+  await mkdir(join(app.home, "Other"));
+  await app.write("../Other/Theirs.excalidraw", drawingSaying("Kafka"));
+  expect(await found(app, "kafka")).toEqual(["Mine.excalidraw"]);
+
+  await setDrawingsFolder(app, join(app.home, "Other"));
+
+  expect(await found(app, "kafka")).toEqual(["Theirs.excalidraw"]);
+});
+
+test("search answers only the app's own page, and keeps the Host guard", async ({ app }) => {
+  await app.write("Kafka.excalidraw", drawingWith("a"));
+
+  expect((await search(app, "kafka", {})).status).toBe(403);
+  expect(await rawStatus(`${app.url}/api/search?q=kafka`, { ...FROM_APP, Host: "evil.example" })).toBe(403);
 });
 
 test("a long line is shortened around the word that matched", async ({ app }) => {
