@@ -172,3 +172,22 @@ test("a note survives a reload, copy, duplicate and export", async ({ page, app,
   const exported = await readFile(await (await download).path(), "utf8");
   expect(exported).toContain((await app.drawing())!.files[note.fileId].dataURL);
 });
+
+test("a view-only tab offers no way to add a note", async ({ page, app }) => {
+  await openApp(page, app);
+  const second = await page.context().newPage();
+  await openApp(second, app);
+  await expect(page.getByText("this one is view-only")).toBeVisible();
+
+  await page.getByTestId("main-menu-trigger").click();
+  await expect(page.getByRole("button", { name: "Export image..." })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Note", exact: true })).toHaveCount(0);
+});
+
+test("the licences of the fonts inside notes are served beside them", async ({ app }) => {
+  for (const font of ["Excalifont", "Nunito", "JetBrainsMono"]) {
+    const response = await fetch(`${app.url}/fonts/note/${font}-OFL.txt`);
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain("SIL OPEN FONT LICENSE Version 1.1");
+  }
+});
