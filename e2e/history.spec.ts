@@ -117,6 +117,25 @@ test("each drawings folder has its own history, and switching keeps what was wai
   expect(await versionCount(app, "b.excalidraw")).toBe(0);
 });
 
+test("the history is private: a repository of the user's gets no commits and no app files", async ({ app }) => {
+  // The user keeps the folder their drawings are in under git.
+  await git(app.home, "init", "--quiet");
+  await app.write("notes.md", "mine");
+  await git(app.home, "add", "--all");
+  await git(app.home, "-c", "user.name=Sam", "-c", "user.email=sam@example.com", "commit", "--quiet", "-m", "Mine");
+  await createDrawing(app, drawingWith("first"), "a.excalidraw");
+  await app.write("a.excalidraw.svg", "<svg/>");
+  await app.write("a.excalidraw.png", "png");
+  await trashed(app, "a.excalidraw");
+
+  expect(await git(app.home, "rev-list", "--count", "HEAD")).toBe("1");
+  const untracked = await git(app.home, "status", "--porcelain", "--untracked-files=all");
+  expect(untracked).not.toContain(".excalidraw-app");
+  // Only drawings go into the app's own history: no exports, other files or app data.
+  const kept = await git(app.dir, "--git-dir", join(app.dir, ".excalidraw-app/history.git"), "log", "--all", "--name-only", "--format=");
+  expect(kept.split("\n").filter(Boolean)).toEqual(["a.excalidraw", "a.excalidraw"]);
+});
+
 test.describe("while editing goes on", () => {
   test.use({ appEnv: { HISTORY_QUIET_MS: "60000", HISTORY_MAX_MS: "1500" } });
 

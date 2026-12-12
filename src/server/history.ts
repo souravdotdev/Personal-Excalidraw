@@ -18,8 +18,11 @@ const QUIET_MS = Number(process.env.HISTORY_QUIET_MS ?? 2 * 60_000);
 /** The longest a change waits to be kept while editing goes on. */
 const LONGEST_MS = Number(process.env.HISTORY_MAX_MS ?? 10 * 60_000);
 
-/** Left out of the history, in gitignore syntax. */
-const EXCLUDED = [`/${APP_DIR}/`, "*.excalidraw.svg", "*.excalidraw.png"];
+/**
+ * What the history leaves out, in gitignore syntax: everything but drawings
+ * (so no exports and no other files), and the app's own data.
+ */
+const EXCLUDED = ["*", "!*/", `!*${DRAWING_EXTENSION}`, "*.excalidraw.svg", "*.excalidraw.png", `/${APP_DIR}/`];
 
 /** Git commands that don't come back in this time count as failed. */
 const COMMAND_TIMEOUT_MS = 60_000;
