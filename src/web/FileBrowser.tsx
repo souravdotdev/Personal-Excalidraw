@@ -19,6 +19,8 @@ interface Props {
   /** Whether the sidebar is showing; when not, nothing in it can be reached. */
   shown: boolean;
   onHide: () => void;
+  /** Opens the export dialog for a drawing. */
+  onExport: (path: string) => void;
 }
 
 /** What is showing under an entry, or under the toolbar when `path` is "". */
@@ -35,7 +37,7 @@ const MENU: { label: string; mode: Panel["mode"]; foldersOnly?: boolean }[] = [
 ];
 
 /** The sidebar: the drawings folder as a tree. */
-export function FileBrowser({ tree, folder, openPath, actions, viewOnly, shown, onHide }: Props) {
+export function FileBrowser({ tree, folder, openPath, actions, viewOnly, shown, onHide, onExport }: Props) {
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const [panel, setPanel] = useState<Panel>();
   const [error, setError] = useState<string>();
@@ -110,6 +112,17 @@ export function FileBrowser({ tree, folder, openPath, actions, viewOnly, shown, 
               {item.label}
             </button>
           ))}
+          {node.type === "drawing" && (
+            <button
+              role="menuitem"
+              onClick={() => {
+                dismiss();
+                onExport(node.path);
+              }}
+            >
+              Export to folder
+            </button>
+          )}
           <button className="danger" role="menuitem" onClick={() => submit(() => actions.moveToTrash(node.path))}>
             Move to trash
           </button>

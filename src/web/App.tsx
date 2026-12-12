@@ -34,6 +34,7 @@ export function App() {
           viewOnly={viewOnly}
           shown={sidebarShown}
           onHide={() => setSidebarShown(false)}
+          onExport={setExporting}
         />
       </div>
       <main>

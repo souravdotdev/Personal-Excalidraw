@@ -3,8 +3,8 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { drawingWith } from "./api";
-import { drawRectangle, expectOpen, openApp, openDrawing } from "./editor";
-import { expect, test, type App } from "./fixtures";
+import { chooseAction, drawRectangle, entry, expectOpen, openApp, openDrawing } from "./editor";
+import { DEFAULT_DRAWING, expect, test, type App } from "./fixtures";
 
 const exportDialog = (page: Page) => page.getByRole("dialog", { name: "Export to folder" });
 
@@ -46,4 +46,22 @@ test("Export writes the chosen formats beside the drawing, and nothing is writte
   expect(isPng(await readFile(join(app.dir, "Work/Plan.excalidraw.png")))).toBe(true);
   // The tree shows only drawings.
   await expectOpen(page, "Work/Plan.excalidraw");
+});
+
+test("a drawing that isn't open can be exported from its menu in the sidebar, in one format", async ({ page, app }) => {
+  await app.write("Work/Plan.excalidraw", drawingWith("box"));
+  await app.write(DEFAULT_DRAWING, drawingWith("other"));
+  await openApp(page, app);
+  await expectOpen(page, DEFAULT_DRAWING);
+
+  await chooseAction(page, "Work/Plan.excalidraw", "Export to folder");
+  const dialog = exportDialog(page);
+  await dialog.getByRole("checkbox", { name: "PNG" }).uncheck();
+  await dialog.getByRole("button", { name: "Export", exact: true }).click();
+
+  await expect(dialog.getByRole("status")).toContainText("Plan.excalidraw.svg");
+  expect(await filesIn(app, "Work")).toEqual(["Plan.excalidraw", "Plan.excalidraw.svg"]);
+  await expect(entry(page, "Work/Plan.excalidraw.svg")).toBeHidden();
+  await expectOpen(page, DEFAULT_DRAWING);
+  expect(await filesIn(app)).toEqual([DEFAULT_DRAWING, "Work"]);
 });

@@ -29,7 +29,7 @@ export async function openDrawing(page: Page, path: string) {
 export async function chooseAction(
   page: Page,
   path: string,
-  action: "New drawing" | "New folder" | "Rename" | "Move" | "Move to trash",
+  action: "New drawing" | "New folder" | "Rename" | "Move" | "Export to folder" | "Move to trash",
 ) {
   const name = path.split("/").pop()!.replace(/\.excalidraw$/, "");
   await sidebar(page)
