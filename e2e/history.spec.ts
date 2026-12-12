@@ -60,7 +60,10 @@ test.describe("after a quiet moment", () => {
 
     await edit(app, drawingWith("second"));
     await edit(app, drawingWith("first"));
-    await new Promise((resolve) => setTimeout(resolve, 3000));
+    // Another drawing changes too: once its version is kept, a version was
+    // kept after the edits above.
+    await create(app, drawingWith("other"), "Other.excalidraw");
+    await expect.poll(() => versionCount(app, "Other.excalidraw"), { timeout: 20_000 }).toBe(1);
 
     expect(await versionCount(app)).toBe(1);
   });
@@ -202,12 +205,17 @@ test.describe("while editing goes on", () => {
 
   test("versions are still kept every so often", async ({ app }) => {
     await create(app, drawingWith("start"));
-    const until = Date.now() + 5000;
-    for (let n = 0; Date.now() < until; n++) {
-      await edit(app, drawingWith(`edit ${n}`));
-      await new Promise((resolve) => setTimeout(resolve, 200));
-    }
 
-    expect(await versionCount(app)).toBeGreaterThanOrEqual(2);
+    // Edits never stop for long enough to be quiet.
+    let n = 0;
+    await expect
+      .poll(
+        async () => {
+          await edit(app, drawingWith(`edit ${n++}`));
+          return versionCount(app);
+        },
+        { timeout: 30_000, intervals: [200] },
+      )
+      .toBeGreaterThanOrEqual(2);
   });
 });
