@@ -88,6 +88,17 @@ test("sending to the trash and restoring keep a version at once", async ({ app }
   expect(await versionCount(app, "a.excalidraw")).toBe(3);
 });
 
+test("changes waiting to be kept are kept when the app stops, and the history survives a restart", async ({ app }) => {
+  await createDrawing(app, drawingWith("first"));
+
+  await app.restart();
+  expect(await versionCount(app)).toBe(1);
+
+  // Nothing changed this time.
+  await app.restart();
+  expect(await versionCount(app)).toBe(1);
+});
+
 test.describe("while editing goes on", () => {
   test.use({ appEnv: { HISTORY_QUIET_MS: "60000", HISTORY_MAX_MS: "1500" } });
 

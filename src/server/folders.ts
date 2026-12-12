@@ -131,6 +131,8 @@ export async function createFolders({ root: rootOption, initial, settingsDir, on
   /** The store and the history of a folder, which hears about the store's changes. */
   function openFolder(at: string) {
     const history = createHistory(at);
+    // Whatever changed while the app wasn't looking.
+    void history.record("Found when the folder was opened");
     return { store: createStore(at, history), history };
   }
 
@@ -191,6 +193,8 @@ export async function createFolders({ root: rootOption, initial, settingsDir, on
     async choose(requested: unknown): Promise<DrawingsFolder> {
       const found = await existingFolder(requested);
       await remember(found.path);
+      // Nothing is left waiting in a timer for the folder being left.
+      await current.history.record("Kept before switching folders");
       path = found.path;
       current = openFolder(path);
       notice = undefined;

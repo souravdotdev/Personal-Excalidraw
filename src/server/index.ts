@@ -231,12 +231,19 @@ const server = serve({ fetch: app.fetch, port }, () => console.log(`Listening on
 guardUpgrades(server as Server);
 const bridge = createBridge(server as Server);
 
+let stopping = false;
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
-  process.on(signal, () => {
+  process.on(signal, async () => {
+    if (stopping) return;
+    stopping = true;
     // Open WebSockets would keep the server from closing.
     bridge.close();
-    // Let requests in flight finish, so a save isn't cut off.
-    server.close(() => process.exit(0));
+    // Changes waiting for a quiet moment are kept first, before the time
+    // allowed to close runs out. It never fails.
+    await history.record("Kept when the app stopped");
+    // Let requests in flight finish, so a save isn't cut off, and keep what
+    // they saved too.
+    server.close(() => void history.record("Kept when the app stopped").then(() => process.exit(0)));
     setTimeout(() => process.exit(0), 3000).unref();
   });
 }
