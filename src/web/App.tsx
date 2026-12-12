@@ -6,6 +6,7 @@ import { useFileDrop } from "./fileDrop";
 import { SidebarGlyph } from "./glyphs";
 import { fileName } from "./paths";
 import { useSidebar } from "./useSidebar";
+import { QuickSwitcher, useSwitcherShortcut } from "./QuickSwitcher";
 import { pathOf, useWorkspace } from "./workspace";
 
 export function App() {
@@ -13,6 +14,9 @@ export function App() {
   const { tree, folder, view, editor, actions, conflict, dismissConflict, onConflict, viewOnly } = workspace;
   const [error, setError] = useState<string>();
   const [sidebarShown, setSidebarShown] = useSidebar();
+  const [switcherShown, setSwitcherShown] = useState(false);
+
+  useSwitcherShortcut(() => setSwitcherShown(true));
 
   useFileDrop((files) => {
     if (viewOnly) return;
@@ -91,6 +95,7 @@ export function App() {
           />
         )}
       </main>
+      {switcherShown && <QuickSwitcher onOpen={actions.open} onClose={() => setSwitcherShown(false)} />}
     </div>
   );
 }
