@@ -36,7 +36,7 @@ test("when the cloud icons can't be downloaded, the app still builds and runs wi
       );
     await expect.poll(() => get("/api/health").catch(() => null), { timeout: 20_000 }).toEqual({ status: "ok" });
 
-    expect((await get("/api/icons/categories")).map((c: { id: string }) => c.id)).toEqual(["tech", "gcp", "system-design", "wireframe"]);
+    expect((await get("/api/icons/categories")).map((c: { id: string }) => c.id)).toEqual(["tech", "symbols", "gcp", "system-design", "wireframe"]);
     expect((await get("/api/icons/search?q=kubernetes")).icons.map((i: { id: string }) => i.id)).toContain("logos:kubernetes");
   } finally {
     await docker("rm", "-f", name).catch(() => {});

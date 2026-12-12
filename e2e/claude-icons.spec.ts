@@ -31,6 +31,17 @@ test("search_icons returns what the app's search returns", async ({ app }) => {
   expect(shapes).toEqual(await searchIcons(app, { q: "kubernetes", category: "system-design", limit: 20 }));
 });
 
+test("Claude is told of the symbols and can search them", async ({ app }) => {
+  const claude = await connectOverHttp(app);
+
+  const { description } = (await claude.listTools()).tools.find((tool) => tool.name === "search_icons")!;
+  expect(description).toContain("Tabler");
+  expect(description).toMatch(/Categories: tech, symbols,/);
+
+  const found = await resultOf(claude, "search_icons", { query: "webhook", category: "symbols" });
+  expect(found.icons[0]).toMatchObject({ id: "tabler:webhook", set: "Tabler", category: "symbols" });
+});
+
 test("Claude places an icon by id, with position, size and a label; one Cmd+Z takes it back", async ({ page, app }) => {
   await openArch(page, app);
   const claude = await connectOverHttp(app);

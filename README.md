@@ -202,11 +202,21 @@ libraries. Their authors and the licence are listed in
 Your own Excalidraw library is saved in your drawings folder, as
 `.excalidraw-app/library.excalidrawlib`.
 
+## Symbols
+
+For the parts of a diagram that aren't a brand, such as an API, a user, a
+webhook, a function or an AI model, the Icons panel has a **Symbols** category:
+the outline icons of [Tabler Icons](https://tabler.io/icons) (MIT). They are built
+into the app, so they work offline. Tabler's filled variants and brand logos are
+left out; brands are under **Tech logos**. Symbols turn up in ordinary searches
+too, after a logo or shape that matches as well, and a few shorthands such as
+"llm", "fn" and "db" find one.
+
 ## Icon names
 
-A logo or cloud icon from the Icons panel is added with its name under it ("PostgreSQL",
+A logo, symbol or cloud icon from the Icons panel is added with its name under it ("PostgreSQL",
 "AWS"), in Excalidraw's hand-drawn font. The two are grouped, so they move together;
-ungroup them to keep only the logo.
+ungroup them to keep only the picture.
 
 ## Icons from Iconify
 
@@ -273,7 +283,7 @@ auth flow diagram" or "Draw the login flow as a new drawing in Work".
 Claude uses the same icons you do, so its architecture diagrams carry the same
 logos. It has a `search_icons` tool, which gives exactly what the Icons panel
 gives for the same words (built-in logos and shapes first, then Iconify; add a
-`category` such as `tech`, `gcp`, `aws`, `azure`, `system-design` or `wireframe` to
+`category` such as `tech`, `symbols`, `gcp`, `aws`, `azure`, `system-design` or `wireframe` to
 narrow it, `offset` for more). Each result has an `id`, for example
 `logos:kubernetes`. Claude places one with an element in `create_drawing` or
 `edit_drawing`:
@@ -284,7 +294,7 @@ narrow it, `offset` for more). Each result has an `id`, for example
 
 - `x` and `y` are the top left corner. Give `width`, `height`, both or neither;
   one alone keeps the icon's proportions, neither gives about 80 px high.
-- Logos and cloud icons are written with their name under them, in Excalidraw's
+- Logos, symbols and cloud icons are written with their name under them, in Excalidraw's
   hand-drawn font ("PostgreSQL", "AWS"), like the ones you insert yourself. `label`
   gives other words, and `"label": ""` leaves the name out. The name is a separate
   text element, grouped with the icon, that moves and is removed with it when

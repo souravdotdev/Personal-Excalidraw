@@ -57,7 +57,10 @@ const capitalised = (word: string) => word.charAt(0).toUpperCase() + word.slice(
 export function displayName(id: string): string {
   const slug = id.slice(id.indexOf(":") + 1).toLowerCase();
   let words = slug.split(/[-_\s.]+/).filter(Boolean);
-  while (words.length > 1 && VARIANTS.has(words[words.length - 1])) words = words.slice(0, -1);
+  // Not for symbols: "file-text" is a file with text in it, not a version of "file".
+  while (!id.startsWith("tabler:") && words.length > 1 && VARIANTS.has(words[words.length - 1])) {
+    words = words.slice(0, -1);
+  }
 
   const whole = BRANDS[words.join("")];
   if (whole) return whole;
