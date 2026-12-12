@@ -141,3 +141,48 @@ export const DividerGlyph = () => (
     <path d="M2 8h12M5 3.5h6M5 12.5h6" />
   </Glyph>
 );
+
+export const TableGlyph = () => (
+  <Glyph>
+    <rect x="2" y="3" width="12" height="10" rx="1.5" />
+    <path d="M2 6.5h12M6 3v10M10 3v10" />
+  </Glyph>
+);
+
+/** A row, and a plus under it. */
+export const AddRowGlyph = () => (
+  <Glyph>
+    <rect x="2" y="2.5" width="12" height="5" rx="1" />
+    <path d="M8 9.5v5M5.5 12h5" />
+  </Glyph>
+);
+
+/** A column, and a plus to its right. */
+export const AddColumnGlyph = () => (
+  <Glyph>
+    <rect x="2.5" y="2" width="5" height="12" rx="1" />
+    <path d="M12 5.5v5M9.5 8h5" />
+  </Glyph>
+);
+
+/** A row, and a cross under it. */
+export const DeleteRowGlyph = () => (
+  <Glyph>
+    <rect x="2" y="2.5" width="12" height="5" rx="1" />
+    <path d="m6 10 4 4M10 10l-4 4" />
+  </Glyph>
+);
+
+/** A column, and a cross to its right. */
+export const DeleteColumnGlyph = () => (
+  <Glyph>
+    <rect x="2.5" y="2" width="5" height="12" rx="1" />
+    <path d="m10 6 4 4M14 6l-4 4" />
+  </Glyph>
+);
+
+export const DeleteTableGlyph = () => (
+  <Glyph>
+    <path d="M13.5 7V4.5a1.5 1.5 0 0 0-1.5-1.5H4a1.5 1.5 0 0 0-1.5 1.5v7A1.5 1.5 0 0 0 4 13h3M2.5 6.5h11M7 6.5V13M10 10l4 4M14 10l-4 4" />
+  </Glyph>
+);

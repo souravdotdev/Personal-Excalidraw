@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { insertWritten, linesOf, noteDialog, notes, pictureOf, writeNote } from "./snippets";
+import { insertWritten, linesOf, noteDialog, notes, paste, pictureOf, writeNote } from "./snippets";
 
 const toolbar = (page: Page) => noteDialog(page).getByRole("toolbar", { name: "Formatting" });
 const button = (page: Page, name: string) => toolbar(page).getByRole("button", { name, exact: true });
@@ -78,4 +78,96 @@ test("the toolbar's lists, quote, code block and divider apply and come off agai
   expect(await insertWritten(page, app)).toBe(
     ["start", "1. point", "- dot", "> said", "```\na < b;\n```", "---", "end"].join("\n\n"),
   );
+});
+
+const TABLE_CONTROLS = ["Add row below", "Add column to the right", "Delete row", "Delete column", "Delete table"];
+
+/** The text of each row of the table being written, its cells apart by "|". */
+const rows = (page: Page) =>
+  noteDialog(page)
+    .getByRole("row")
+    .evaluateAll((rows) => rows.map((row) => [...row.children].map((cell) => cell.textContent).join("|")));
+
+test("a table is inserted, and its rows and columns added and deleted", async ({ page, app }) => {
+  const box = await writeNote(page, app);
+  const type = (text: string) => page.keyboard.type(text);
+  const tab = () => page.keyboard.press("Tab");
+  for (const name of TABLE_CONTROLS) await expect(button(page, name)).toHaveCount(0);
+
+  await type("Prices");
+  await press(page, "Table");
+  for (const name of TABLE_CONTROLS) await expect(button(page, name)).toBeVisible();
+  // The cursor starts in the header row, which a Markdown table can't be without.
+  await expect(button(page, "Delete row")).toBeDisabled();
+  for (const cell of ["a", "b", "c"]) {
+    await type(cell);
+    await tab();
+  }
+  await type("1");
+  await tab();
+  await type("2");
+  await tab();
+  await type("3");
+  expect(await rows(page)).toEqual(["a|b|c", "1|2|3", "||"]);
+
+  await press(page, "Delete column");
+  expect(await rows(page)).toEqual(["a|b", "1|2", "|"]);
+  await box.getByRole("cell", { name: "2" }).click();
+  await press(page, "Add column to the right");
+  await box.getByRole("cell", { name: "1" }).click();
+  await press(page, "Add row below");
+  expect(await rows(page)).toEqual(["a|b|", "1|2|", "||", "||"]);
+  // The row that goes is the one the cursor is in.
+  await box.getByRole("cell", { name: "2" }).click();
+  await press(page, "Delete row");
+  expect(await rows(page)).toEqual(["a|b|", "||", "||"]);
+  // A row added under the header is not a second header.
+  await box.getByRole("columnheader", { name: "a" }).click();
+  await press(page, "Add row below");
+  await expect(box.getByRole("columnheader")).toHaveCount(3);
+  await expect(box.getByRole("row")).toHaveCount(4);
+  await box.getByRole("cell").first().click();
+  await type("new");
+  await box.getByRole("columnheader", { name: "a" }).click();
+  await press(page, "Add column to the right");
+
+  const source = await insertWritten(page, app);
+  expect(source.split("\n").map((line) => line.replace(/ +/g, " ").replace(/-+/g, "-"))).toEqual([
+    "Prices",
+    "",
+    "| a | | b | |",
+    "| - | - | - | - |",
+    "| new | | | |",
+    "| | | | |",
+    "| | | | |",
+  ]);
+  const card = linesOf(await pictureOf(app, (await notes(app))[0].fileId)).join("\n");
+  expect(card).not.toContain("|");
+});
+
+test("a table can be taken out again, and a column keeps its alignment as the table is shaped", async ({ page, app }) => {
+  const box = await writeNote(page, app);
+  await paste(box, "| a | b |\n| :-: | --: |\n| 1 | 2 |");
+  await box.getByRole("cell", { name: "1" }).click();
+  await press(page, "Add row below");
+  await press(page, "Add column to the right");
+  await box.getByRole("cell", { name: "2" }).click();
+  await press(page, "Delete column");
+  await expect(box.getByRole("columnheader")).toHaveCount(2);
+
+  await press(page, "Delete table");
+  await expect(box.getByRole("table")).toHaveCount(0);
+  await expect(button(page, "Delete table")).toHaveCount(0);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(box.getByRole("table")).toBeVisible();
+
+  expect(await insertWritten(page, app)).toMatch(/^\| a +\|.*\n\| :-+: \| -+ \|/);
+});
+
+test("in a table, whose cells are each one line, the block formats are unavailable", async ({ page, app }) => {
+  await writeNote(page, app);
+  const blocks = ["Heading 1", "Bulleted list", "Numbered list", "Task list", "Quote", "Code block", "Table", "Divider"];
+  await press(page, "Table");
+  for (const name of blocks) await expect(button(page, name)).toBeDisabled();
+  await expect(button(page, "Bold")).toBeEnabled();
 });
