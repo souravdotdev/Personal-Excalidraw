@@ -2,8 +2,9 @@
 import { readFileSync } from "node:fs";
 import type { IconifyJSON } from "@iconify/types";
 import { COMMON_ICONS } from "../src/server/common-icons";
+import { openApp } from "./editor";
 import { expect, test, type App } from "./fixtures";
-import { searchIcons } from "./icons";
+import { openIcons, searchIcons } from "./icons";
 
 const ids = (result: { icons: { id: string }[] }) => result.icons.map((icon) => icon.id);
 
@@ -73,4 +74,20 @@ test("other categories and typed searches are ordered as before", async ({ app }
   // JavaScript heads the list, and still comes after what was typed exactly.
   const found = ids(await searchIcons(app, { q: "java" }));
   expect(found.slice(0, 2)).toEqual(["logos:java", "devicon:java"]);
+});
+
+test("the Icons panel opens on the common icons, and Show more carries on from there", async ({ page, app }) => {
+  await openApp(page, app);
+  await openIcons(page);
+  const results = page.getByRole("button", { name: /^Insert / });
+  const shown = () => results.evaluateAll((tiles) => tiles.map((tile) => tile.getAttribute("aria-label")));
+
+  await expect(results).toHaveCount(60);
+  await expect(results.first()).toHaveAccessibleName("Insert javascript (SVG Logos)");
+  await page.getByRole("button", { name: "Show more" }).click();
+  await page.getByRole("button", { name: "Show more" }).click();
+
+  // Past the end of the list, so the rest has started.
+  await expect(results).toHaveCount(180);
+  expect(new Set(await shown()).size).toBe(180);
 });
