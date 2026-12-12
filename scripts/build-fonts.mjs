@@ -1,8 +1,9 @@
-// Subsets the monospace font that code snippets are drawn in, once, at build
-// time: the browser can't subset (see src/web/no-subset.js) and the server
-// shouldn't need to. Writes dist/fonts/snippet-mono.json, which the server
-// embeds in every code snippet's picture, and the font's licence beside it.
-import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
+// Subsets the fonts that snippets are drawn in, once, at build time: the
+// browser can't subset (see src/web/no-subset.js) and the server shouldn't need
+// to. Writes dist/fonts/snippet-mono.json, which the server embeds in every
+// code snippet's picture, and dist/web/fonts/note/fonts.json, which the page
+// measures notes with and embeds in their pictures; each with its licences.
+import { copyFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import subsetFont from "subset-font";
 
@@ -54,3 +55,39 @@ await writeFile(
 );
 await copyFile(new URL("../assets/fonts/JetBrainsMono-OFL.txt", import.meta.url), new URL("JetBrainsMono-OFL.txt", out));
 console.log(`Snippet font: ${original.length} → ${woff2.length} bytes, advance ${advanceOf(sfnt)} em`);
+
+// Notes: Excalifont for headings (OFL-1.1, no Reserved Font Name, so it may be
+// subset), Nunito for the text (OFL-1.1), and the code font for inline code.
+const subset = async (font) => (await subsetFont(font, CHARACTERS, { targetFormat: "woff2" })).toString("base64");
+
+/** The editor splits Excalifont by script; the Latin part is the one that keeps the most of these characters. */
+async function excalifont() {
+  const dir = fileURLToPath(new URL("../node_modules/@excalidraw/excalidraw/dist/prod/fonts/Excalifont/", import.meta.url));
+  const chunks = await Promise.all(
+    (await readdir(dir)).filter((name) => name.endsWith(".woff2")).map(async (name) => subset(await readFile(dir + name))),
+  );
+  return chunks.sort((a, b) => b.length - a.length)[0];
+}
+
+const nunito = async (face) =>
+  subset(await readFile(fileURLToPath(import.meta.resolve(`@fontsource/nunito/files/nunito-latin-${face}.woff2`))));
+
+const noteFonts = {
+  heading: await excalifont(),
+  regular: await nunito("400-normal"),
+  bold: await nunito("700-normal"),
+  italic: await nunito("400-italic"),
+  boldItalic: await nunito("700-italic"),
+  mono: woff2.toString("base64"),
+};
+const noteOut = new URL("../dist/web/fonts/note/", import.meta.url);
+await mkdir(noteOut, { recursive: true });
+await writeFile(new URL("fonts.json", noteOut), JSON.stringify(noteFonts));
+for (const licence of ["Excalifont-OFL.txt", "Nunito-OFL.txt", "JetBrainsMono-OFL.txt"]) {
+  await copyFile(new URL(`../assets/fonts/${licence}`, import.meta.url), new URL(licence, noteOut));
+}
+console.log(
+  `Note fonts: ${Object.entries(noteFonts)
+    .map(([name, data]) => `${name} ${Math.round((data.length * 3) / 4 / 1024)} KB`)
+    .join(", ")}`,
+);

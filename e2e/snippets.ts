@@ -49,6 +49,29 @@ export async function insertSnippet(
   await expect(snippetDialog(page)).toBeHidden();
 }
 
+/** The live image elements that are notes. */
+export const notes = async (app: App, path?: string) =>
+  (await images(app, path)).filter((e) => e.customData?.snippet?.kind === "note");
+
+export const noteDialog = (page: Page) => page.getByRole("dialog", { name: /note$/i });
+export const markdownBox = (page: Page) => noteDialog(page).getByRole("textbox", { name: "Markdown" });
+
+/** Opens the dialog for a new note from the editor's menu. */
+export async function newNote(page: Page) {
+  await page.getByTestId("main-menu-trigger").click();
+  await page.getByRole("button", { name: "Note", exact: true }).click();
+  await expect(noteDialog(page)).toBeVisible();
+}
+
+/** Writes a note in the dialog and inserts it. */
+export async function insertNote(page: Page, { source, theme }: { source: string; theme?: "Dark" | "Light" }) {
+  await newNote(page);
+  await markdownBox(page).fill(source);
+  if (theme) await noteDialog(page).getByRole("radio", { name: theme }).check();
+  await noteDialog(page).getByRole("button", { name: "Insert" }).click();
+  await expect(noteDialog(page)).toBeHidden();
+}
+
 /** The middle of the canvas on screen, where inserted pictures go. */
 export async function canvasCentre(page: Page) {
   const canvas = (await page.locator("canvas.excalidraw__canvas.interactive").boundingBox())!;

@@ -123,6 +123,22 @@ export, and a failed export leaves existing files alone. After that, exports are
 ordinary files: renaming, moving or deleting the drawing leaves them where they
 are.
 
+## Notes
+
+**Note**, in the editor's menu, adds a short Markdown note as a clean card:
+headings (in Excalidraw's hand-drawn font), bold, italic, bullet and numbered
+lists, inline code, block quotes and tables, wrapped at a reading width. The
+preview follows what you type. Select a note and press **Edit**, or double-click
+it, to change it; applying is one undo step. Raw HTML is shown as the text you
+typed and does nothing. A note is a picture with its fonts inside it, so it
+looks the same on every machine and in exports, and its Markdown is kept in the
+drawing.
+
+The fonts are Excalifont (headings), Nunito (text) and JetBrains Mono (code),
+all under the SIL Open Font License 1.1. Their licences are in
+[assets/fonts](assets/fonts) and are served beside the fonts at
+`/fonts/note/`.
+
 ## Shapes and your library
 
 The system design and wireframe shapes come from MIT-licensed community

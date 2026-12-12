@@ -34,6 +34,13 @@ _Avoid_: Command palette, search dialog
 **Export**:
 An SVG or PNG file of a **Drawing**, written beside it ("Name.excalidraw.svg") only when the user asks. The app never changes it afterwards.
 
+**Snippet**:
+A piece of highlighted code, or a **Note**, shown in a **Drawing** as a picture that keeps what it was made from, so it can be edited again.
+
+**Note**:
+A **Snippet** of short Markdown text (a definition, a comparison), drawn as a card.
+_Avoid_: Card, sticky
+
 **Icon**:
 A ready-made logo or symbol the user inserts into a **Drawing**.
 

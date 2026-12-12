@@ -2,7 +2,7 @@ import { Excalidraw, serializeAsJSON, useHandleLibrary } from "@excalidraw/excal
 import type { ImportedDataState } from "@excalidraw/excalidraw/data/types";
 import type { ExcalidrawImperativeAPI, ExcalidrawProps } from "@excalidraw/excalidraw/types";
 import { useCallback, useEffect, useImperativeHandle, useState, type Ref } from "react";
-import type { CodeSnippet } from "../shared/snippet";
+import type { Snippet } from "../shared/snippet";
 import { ApiError, createDrawing, ensureFolder, saveDrawing } from "./api";
 import { createAutosave } from "./autosave";
 import { HistoryButton } from "./HistoryView";
@@ -196,9 +196,12 @@ export function Editor({ drawing, onSaveAgain, onConflict, onDiscard, viewOnly, 
   const [removed, setRemoved] = useState(false);
   const [session] = useState(() => createSession(drawing, setSaveState, setRemoved, onConflict, mayEdit));
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null);
-  /** The snippet dialog, when shown: for the element `id`, or for a new snippet. */
-  const [snippetTarget, setSnippetTarget] = useState<{ id?: string; snippet?: CodeSnippet }>();
-  const editSnippet = useCallback((id: string, snippet: CodeSnippet) => setSnippetTarget({ id, snippet }), []);
+  /** The snippet dialog, when shown: for the element `id`, or for a new snippet of `kind`. */
+  const [snippetTarget, setSnippetTarget] = useState<{ kind: Snippet["kind"]; id?: string; snippet?: Snippet }>();
+  const editSnippet = useCallback(
+    (id: string, snippet: Snippet) => setSnippetTarget({ kind: snippet.kind, id, snippet }),
+    [],
+  );
   const name = drawingName(drawing.path);
 
   useImperativeHandle(ref, () => session, [session]);
@@ -241,13 +244,15 @@ export function Editor({ drawing, onSaveAgain, onConflict, onDiscard, viewOnly, 
         {/* Exporting saves the drawing first, which a view-only tab doesn't do. */}
         <LocalMainMenu
           onExportToFolder={viewOnly ? undefined : onExportToFolder}
-          onNewSnippet={viewOnly ? undefined : () => setSnippetTarget({})}
+          onNewSnippet={viewOnly ? undefined : () => setSnippetTarget({ kind: "code" })}
+          onNewNote={viewOnly ? undefined : () => setSnippetTarget({ kind: "note" })}
         />
         {!viewOnly && <IconSidebar api={api} />}
       </Excalidraw>
       {!viewOnly && api && <SnippetEditTriggers api={api} onEdit={editSnippet} />}
       {snippetTarget && api && (
         <SnippetDialog
+          kind={snippetTarget.kind}
           initial={snippetTarget.snippet}
           onApply={(picture) =>
             snippetTarget.id ? replaceSnippet(api, snippetTarget.id, picture) : insertSnippet(api, picture)
