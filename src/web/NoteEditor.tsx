@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import type { SnippetTheme } from "../shared/snippet";
 import { cardVariables, loadFonts } from "./note";
 import { noteExtensions, readMarkdown, writeMarkdown } from "./noteMarkdown";
+import { NoteToolbar } from "./NoteToolbar";
 
 const written = (editor: Editor) => (editor.isEmpty ? "" : writeMarkdown(editor.getJSON()));
 
@@ -81,16 +82,19 @@ export function NoteEditor({ source, theme, autoFocus, onChange }: Props) {
   if (editor) unedited.current ??= written(editor);
 
   return (
-    <div
-      className="note-editor"
-      data-theme={theme}
-      style={cardVariables(theme)}
-      // Escape closes the dialog. The editor would take it to select the block around the cursor.
-      onKeyDownCapture={(event) => {
-        if (event.key === "Escape") event.stopPropagation();
-      }}
-    >
-      <EditorContent editor={editor} />
-    </div>
+    <>
+      {editor && <NoteToolbar editor={editor} />}
+      <div
+        className="note-editor"
+        data-theme={theme}
+        style={cardVariables(theme)}
+        // Escape closes the dialog. The editor would take it to select the block around the cursor.
+        onKeyDownCapture={(event) => {
+          if (event.key === "Escape") event.stopPropagation();
+        }}
+      >
+        <EditorContent editor={editor} />
+      </div>
+    </>
   );
 }
