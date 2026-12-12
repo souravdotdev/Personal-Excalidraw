@@ -19,6 +19,9 @@ export async function searchIcons(
 
 export const ids = (result: { icons: { id: string }[] }) => result.icons.map((icon) => icon.id);
 
+/** The AWS and Azure sets are downloaded while building, so their icons may be missing. */
+export const isOptional = (id: string) => /^(aws|azure):/.test(id);
+
 /** Everything in a category, a page at a time. */
 export async function browseAll(app: App, category: string) {
   const all: IconResults["icons"] = [];

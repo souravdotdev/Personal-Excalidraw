@@ -4,10 +4,7 @@ import type { IconifyJSON } from "@iconify/types";
 import { COMMON_ICONS } from "../src/server/common-icons";
 import { openApp } from "./editor";
 import { expect, test, type App } from "./fixtures";
-import { browseAll, ids, openIcons, searchIcons } from "./icons";
-
-/** The AWS and Azure sets are downloaded while building, so may be missing. */
-const isOptional = (id: string) => /^(aws|azure):/.test(id);
+import { browseAll, ids, isOptional, openIcons, searchIcons } from "./icons";
 
 /** The listed ids, in list order, leaving out optional ones that weren't found. */
 const present = (listed: string[], found: string[]) => listed.filter((id) => !isOptional(id) || found.includes(id));

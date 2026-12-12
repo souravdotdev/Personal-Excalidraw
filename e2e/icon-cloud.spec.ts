@@ -1,7 +1,7 @@
 // These need the image build to have reached AWS's and Microsoft's download servers.
 import { COMMON_ICONS } from "../src/server/common-icons";
 import { openApp } from "./editor";
-import { ids, searchIcons } from "./icons";
+import { ids, isOptional, searchIcons } from "./icons";
 import { expect, test, type App } from "./fixtures";
 
 async function expectSvg(app: App, id: string) {
@@ -22,7 +22,7 @@ test("AWS services and resources are found by name and served as SVG", async ({ 
 });
 
 test("every common icon from AWS and Azure exists", async ({ app }) => {
-  const listed = COMMON_ICONS.filter((id) => /^(aws|azure):/.test(id));
+  const listed = COMMON_ICONS.filter(isOptional);
   expect(listed.length).toBeGreaterThan(0);
   for (const id of listed) await expectSvg(app, id);
 });

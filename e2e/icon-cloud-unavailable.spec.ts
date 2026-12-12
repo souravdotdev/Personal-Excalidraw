@@ -5,6 +5,7 @@ import { promisify } from "node:util";
 import { expect, test } from "@playwright/test";
 import { COMMON_ICONS } from "../src/server/common-icons";
 import { docker, RUN_LABEL } from "./docker";
+import { isOptional } from "./icons";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
@@ -41,7 +42,7 @@ test("when the cloud icons can't be downloaded, the app still builds and runs wi
     expect((await get("/api/icons/search?q=kubernetes")).icons.map((i: { id: string }) => i.id)).toContain("logos:kubernetes");
 
     // The common icons from the missing sets are skipped, leaving no gaps.
-    const common = COMMON_ICONS.filter((id) => !/^(aws|azure):/.test(id));
+    const common = COMMON_ICONS.filter((id) => !isOptional(id));
     expect(common.length).toBeLessThan(COMMON_ICONS.length);
     const opening: { id: string }[] = (await get("/api/icons/search?limit=200")).icons;
     expect(opening.map((icon) => icon.id).slice(0, common.length)).toEqual(common);
