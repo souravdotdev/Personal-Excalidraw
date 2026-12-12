@@ -1028,6 +1028,7 @@ body {
   border-radius: 4px;
   font: inherit;
   text-align: center;
+}
 
 /* Code snippets: the dialog that writes them (in the shared dialog look) and
    the Edit button above a selected one. */
