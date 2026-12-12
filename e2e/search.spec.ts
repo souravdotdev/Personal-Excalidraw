@@ -103,10 +103,20 @@ test("search stays quick with hundreds of drawings", async ({ app }) => {
   // The first search reads every drawing; later ones only look at what changed.
   expect(await found(app, "kafka")).toEqual(["Folder 3/Drawing 123.excalidraw"]);
 
-  const start = Date.now();
-  for (const query of ["kafka", "drawing 12", "services queues", "pulsar line 39"]) await found(app, query);
+  // Measured against listing the folder, which every search has to do anyway,
+  // so that a busy machine slows both alike. Reading every drawing again would not keep up.
+  const timed = async (request: () => Promise<unknown>) => {
+    const start = performance.now();
+    for (let i = 0; i < 4; i++) await request();
+    return (performance.now() - start) / 4;
+  };
+  const listing = await timed(() => fetch(`${app.url}/api/tree`).then((r) => r.json()));
+  const queries = ["kafka", "drawing 12", "services queues", "pulsar line 39"];
+  let next = 0;
+  const searching = await timed(() => found(app, queries[next++]));
 
-  expect((Date.now() - start) / 4).toBeLessThan(300);
+  expect(searching).toBeLessThan(listing * 2 + 100);
+  expect(searching).toBeLessThan(1000);
 });
 
 test("a long line is shortened around the word that matched", async ({ app }) => {
