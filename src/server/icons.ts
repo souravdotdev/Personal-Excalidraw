@@ -254,3 +254,6 @@ export function createIcons(dir: string, iconify: Iconify, store: Store) {
     },
   };
 }
+
+/** What `createIcons` makes. */
+export type Icons = ReturnType<typeof createIcons>;
