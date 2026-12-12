@@ -1,7 +1,7 @@
 // The generic outline symbols (Tabler) for the parts of a diagram that aren't a brand.
 import { openApp } from "./editor";
 import { expect, test, type App } from "./fixtures";
-import { openIcons, searchIcons } from "./icons";
+import { insertButton, openIcons, searchBox, searchIcons } from "./icons";
 
 /** Everything in a category, a page at a time. */
 async function browseAll(app: App, category: string) {
@@ -62,4 +62,24 @@ test("a brand logo or a hand-drawn shape comes before a symbol that matches as w
   const found = ids(await searchIcons(app, { q: "snowflake" }));
   expect(found.slice(0, 2)).toEqual(["logos:snowflake-icon", "logos:snowflake"]);
   expect(found.indexOf("simple-icons:snowflake")).toBeLessThan(found.indexOf("tabler:snowflake"));
+});
+
+const live = async (app: App) => ((await app.drawing())?.elements ?? []).filter((e) => !e.isDeleted);
+
+test("an inserted symbol has its whole name written under it, grouped with it", async ({ page, app }) => {
+  await openApp(page, app);
+  await openIcons(page);
+  await searchBox(page).fill("file text");
+
+  await insertButton(page, "file text (Tabler)").click();
+
+  await expect.poll(async () => (await live(app)).length).toBe(2);
+  const elements = await live(app);
+  const image = elements.find((e) => e.type === "image");
+  const label = elements.find((e) => e.type === "text");
+  // "text" says what the symbol is of; in a logo's name it would only say which version.
+  expect(label.text).toBe("File Text");
+  expect(label.y).toBeGreaterThan(image.y + image.height);
+  expect(image.groupIds).toHaveLength(1);
+  expect(label.groupIds).toEqual(image.groupIds);
 });
