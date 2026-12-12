@@ -1,0 +1,96 @@
+import { useState } from "react";
+import { ConflictNotice } from "./ConflictNotice";
+import { Editor } from "./Editor";
+import { FileBrowser } from "./FileBrowser";
+import { useFileDrop } from "./fileDrop";
+import { SidebarGlyph } from "./glyphs";
+import { fileName } from "./paths";
+import { useSidebar } from "./useSidebar";
+import { pathOf, useWorkspace } from "./workspace";
+
+export function App() {
+  const workspace = useWorkspace();
+  const { tree, folder, view, editor, actions, conflict, dismissConflict, onConflict, viewOnly } = workspace;
+  const [error, setError] = useState<string>();
+  const [sidebarShown, setSidebarShown] = useSidebar();
+
+  useFileDrop((files) => {
+    if (viewOnly) return;
+    setError(undefined);
+    actions.importFiles(files).catch((error: Error) => setError(error.message));
+  });
+
+  return (
+    <div className="layout">
+      <div className="sidebar-slot" data-shown={sidebarShown}>
+        <FileBrowser
+          tree={tree}
+          folder={folder}
+          openPath={pathOf(view)}
+          actions={actions}
+          viewOnly={viewOnly}
+          shown={sidebarShown}
+          onHide={() => setSidebarShown(false)}
+        />
+      </div>
+      <main>
+        {!sidebarShown && (
+          <button className="sidebar-show" aria-label="Show sidebar" title="Show sidebar" onClick={() => setSidebarShown(true)}>
+            <SidebarGlyph />
+          </button>
+        )}
+        <div className="notices-top">
+          {viewOnly && (
+            <div className="notice">
+              <span>You're editing in another tab, so this one is view-only.</span>
+              <button onClick={workspace.useHere}>Use here</button>
+            </div>
+          )}
+          {folder?.notice && (
+            <div className="notice" role="status">
+              <span>{folder.notice}</span>
+              <button onClick={workspace.dismissFolderNotice}>Dismiss</button>
+            </div>
+          )}
+          {conflict && (
+            <ConflictNotice
+              conflict={conflict}
+              onOpenCopy={() => {
+                dismissConflict();
+                actions.open(conflict.copy).catch((error: Error) => setError(error.message));
+              }}
+              onDismiss={dismissConflict}
+            />
+          )}
+          {error && (
+            <div className="notice" role="alert">
+              <span>{error}</span>
+              <button onClick={() => setError(undefined)}>Dismiss</button>
+            </div>
+          )}
+        </div>
+        {view.status === "loading" && <div className="message">Opening…</div>}
+        {/* Without an editor there is nothing to autosave, so the file stays as it is. */}
+        {view.status === "error" && (
+          <div className="message" role="alert">
+            <h1>Couldn't open {view.path ? fileName(view.path) : "your drawings"}</h1>
+            <p>{view.message}</p>
+            <p>The file has not been changed.</p>
+          </div>
+        )}
+        {view.status === "open" && (
+          <Editor
+            key={view.key}
+            ref={editor}
+            drawing={view.drawing}
+            viewOnly={viewOnly}
+            mayEdit={workspace.mayEdit}
+            onSaveAgain={actions.saveAgain}
+            onConflict={onConflict}
+            onDiscard={() => actions.discardChanges().catch((error: Error) => setError(error.message))}
+          />
+        )}
+      </main>
+    </div>
+  );
+}

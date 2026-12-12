@@ -1,0 +1,30 @@
+name: personal-excalidraw
+
+services:
+  app:
+    build: .
+    image: personal-excalidraw
+    container_name: personal-excalidraw
+    ports:
+      - "127.0.0.1:${APP_PORT:-3777}:3777"
+    environment:
+      # The folder to start with. The folder chosen in the app is remembered in
+      # the settings volume and wins over this one.
+      DRAWINGS_DIR: ${DRAWINGS_DIR:?Set DRAWINGS_DIR to your drawings folder}
+      # The app can browse only inside this folder.
+      BROWSE_ROOT: ${HOME_DIR:-${HOME}}
+    volumes:
+      # Your home folder (or HOME_DIR in .env), at the same path as on your Mac,
+      # so that the app shows and uses real paths.
+      - type: bind
+        source: ${HOME_DIR:-${HOME}}
+        target: ${HOME_DIR:-${HOME}}
+        bind:
+          create_host_path: false
+      - type: volume
+        source: settings
+        target: /settings
+    restart: unless-stopped
+
+volumes:
+  settings:

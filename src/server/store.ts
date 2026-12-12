@@ -1,0 +1,596 @@
+// The only code that touches the drawings folder.
+import { createHash, randomUUID } from "node:crypto";
+import {
+  constants,
+  copyFile,
+  link,
+  lstat,
+  mkdir,
+  open,
+  readdir,
+  readFile,
+  realpath,
+  rename,
+  rm,
+  rmdir,
+  stat,
+  unlink,
+} from "node:fs/promises";
+import { basename, dirname, join, relative, sep } from "node:path";
+import { isPlainName } from "../shared/names";
+import { DRAWING_EXTENSION, type ErrorCode, type TrashEntry, type TreeNode } from "../shared/protocol";
+import { createTrash } from "./trash";
+
+/** The app's own hidden directory inside the drawings folder. */
+const APP_DIR = ".excalidraw-app";
+/** The user's own saved shapes, inside it. */
+const LIBRARY_FILE = "library.excalidrawlib";
+
+export class StoreError extends Error {
+  constructor(
+    readonly code: ErrorCode,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+/** How long after Claude's last edit a drawing nobody has touched needs no new pre-edit copy. */
+const EDIT_COPY_WINDOW_MS = Number(process.env.EDIT_COPY_WINDOW_MS ?? 10 * 60_000);
+
+/** Set by tests, to behave as on a disk that can't make hard links. */
+const SIMULATE_NO_HARD_LINKS = process.env.SIMULATE_NO_HARD_LINKS === "1";
+
+/** What link() fails with on a disk without hard links (FAT, exFAT, some network shares). */
+const NO_HARD_LINKS = new Set(["EPERM", "ENOTSUP", "EOPNOTSUPP", "ENOSYS", "EXDEV", "EACCES"]);
+
+const hashOf = (content: string | Buffer) => createHash("sha256").update(content).digest("hex");
+
+const isErrno = (error: unknown, code: string) => (error as NodeJS.ErrnoException).code === code;
+
+const byName = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
+
+/**
+ * Strict about what the editor would otherwise drop silently: opening such a
+ * file and saving it would lose data.
+ */
+function isDrawing(content: string): boolean {
+  try {
+    const data = JSON.parse(content);
+    return (
+      data?.type === "excalidraw" &&
+      Array.isArray(data.elements) &&
+      data.elements.every(
+        (element: { id?: unknown; type?: unknown } | null) =>
+          typeof element?.id === "string" && typeof element.type === "string",
+      )
+    );
+  } catch {
+    return false;
+  }
+}
+
+function isLibrary(content: string): boolean {
+  try {
+    const data = JSON.parse(content);
+    return (
+      data?.type === "excalidrawlib" &&
+      Array.isArray(data.libraryItems) &&
+      data.libraryItems.every(
+        (item: { id?: unknown; elements?: unknown } | null) =>
+          typeof item?.id === "string" && Array.isArray(item.elements),
+      )
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function createStore(root: string) {
+  const trash = createTrash(join(root, APP_DIR, "trash"));
+
+  /**
+   * Turns a path relative to the drawings folder into an absolute one. Rejects
+   * absolute paths, parent traversal, hidden segments and symlinks that leave
+   * the folder.
+   */
+  async function resolvePath(path: string): Promise<string> {
+    const invalid = () => new StoreError("invalid-path", `Not a path in the drawings folder: ${path}`);
+    const segments = path.split("/");
+    // An empty segment means an absolute path or a doubled slash; a leading dot
+    // covers ".", ".." and hidden names.
+    if (!segments.every(isPlainName)) throw invalid();
+
+    const realRoot = await realpath(root);
+    let current = realRoot;
+    for (const [index, segment] of segments.entries()) {
+      const next = join(current, segment);
+      try {
+        const info = await lstat(next);
+        current = info.isSymbolicLink() ? await realpath(next) : next;
+      } catch (error) {
+        if (!isErrno(error, "ENOENT")) throw invalid();
+        // Nothing further exists, so nothing further can be a symlink. A
+        // dangling symlink also lands here.
+        if (await lstat(next).catch(() => null)) throw invalid();
+        return join(current, ...segments.slice(index));
+      }
+      if (!current.startsWith(realRoot + sep)) throw invalid();
+      // A symlink must not be a way into a hidden folder either.
+      if (relative(realRoot, current).split(sep).some((s) => !isPlainName(s))) throw invalid();
+    }
+    return current;
+  }
+
+  /**
+   * The folders and drawings in a folder, folders first. `ancestors` are the
+   * real paths down to it, so that a symlink can't make the tree endless.
+   */
+  async function listFolder(dir: string, prefix: string, ancestors: string[]): Promise<TreeNode[]> {
+    const nodes: TreeNode[] = [];
+    for (const entry of await readdir(dir, { withFileTypes: true })) {
+      if (entry.name.startsWith(".")) continue;
+      const path = prefix + entry.name;
+      let real = join(dir, entry.name);
+      let info: { isDirectory(): boolean; isFile(): boolean } = entry;
+      if (entry.isSymbolicLink()) {
+        try {
+          real = await resolvePath(path);
+          info = await stat(real);
+        } catch {
+          continue; // dangling, or leads somewhere off limits
+        }
+      }
+      if (info.isDirectory()) {
+        if (ancestors.includes(real)) continue;
+        const children = await listFolder(real, `${path}/`, [...ancestors, real]);
+        nodes.push({ type: "folder", name: entry.name, path, children });
+      } else if (info.isFile() && entry.name.endsWith(DRAWING_EXTENSION)) {
+        nodes.push({ type: "drawing", name: entry.name.slice(0, -DRAWING_EXTENSION.length), path });
+      }
+    }
+    const rank = (node: TreeNode) => (node.type === "folder" ? 0 : 1);
+    return nodes.sort((a, b) => rank(a) - rank(b) || byName.compare(a.name, b.name));
+  }
+
+  async function resolveDrawing(path: string): Promise<string> {
+    if (!path.endsWith(DRAWING_EXTENSION)) {
+      throw new StoreError("invalid-path", `A drawing's name ends in ${DRAWING_EXTENSION}`);
+    }
+    return resolvePath(path);
+  }
+
+  async function readBytes(file: string, path: string): Promise<Buffer> {
+    try {
+      return await readFile(file);
+    } catch (error) {
+      if (isErrno(error, "ENOENT")) throw new StoreError("not-found", `No drawing at ${path}`);
+      throw error;
+    }
+  }
+
+  /** What each drawing looked like after Claude's last edit of it, and when. */
+  const claudeEdits = new Map<string, { hash: string; at: number }>();
+
+  /** Settles when the last change queued so far is done. */
+  let queue: Promise<unknown> = Promise.resolve();
+
+  /**
+   * Runs changes to the drawings folder one at a time, so that a save can't
+   * interleave with a move of the same file or of a folder above it.
+   */
+  function serialised<T>(change: () => Promise<T>): Promise<T> {
+    const result = queue.then(change);
+    queue = result.catch(() => {});
+    return result;
+  }
+
+  /**
+   * Like `resolvePath`, but if the last segment is a symlink, gives the link
+   * itself: moving it must not move what it points to.
+   */
+  async function resolveEntry(path: string): Promise<string> {
+    await resolvePath(path);
+    const slash = path.lastIndexOf("/");
+    const parent = slash < 0 ? await realpath(root) : await resolvePath(path.slice(0, slash));
+    return join(parent, path.slice(slash + 1));
+  }
+
+  /**
+   * Whether the two names differ in capitals only and name at most one entry,
+   * as on a Mac's disk, where the target then seems to exist already.
+   */
+  async function isRecasing(source: string, target: string): Promise<boolean> {
+    if (dirname(source) !== dirname(target)) return false;
+    if (basename(source).toLowerCase() !== basename(target).toLowerCase()) return false;
+    return !(await readdir(dirname(target))).includes(basename(target));
+  }
+
+  /**
+   * Makes `target` a copy of the file `source`, failing with EEXIST if `target`
+   * exists, whatever it is. A hard link does it in one step; where the disk has
+   * none, a copy that must create the file is the same guarantee.
+   */
+  async function addWithoutOverwriting(source: string, target: string) {
+    try {
+      if (SIMULATE_NO_HARD_LINKS) throw Object.assign(new Error("link not permitted"), { code: "EPERM" });
+      return await link(source, target);
+    } catch (error) {
+      if (!NO_HARD_LINKS.has((error as NodeJS.ErrnoException).code ?? "")) throw error;
+    }
+    try {
+      await copyFile(source, target, constants.COPYFILE_EXCL);
+      const handle = await open(target, "r+");
+      try {
+        await handle.sync();
+      } finally {
+        await handle.close();
+      }
+    } catch (error) {
+      // EEXIST means the target isn't ours; anything else may have left half a file.
+      if (!isErrno(error, "EEXIST")) await rm(target, { force: true });
+      throw error;
+    }
+  }
+
+  /** Moves a file or folder to a path where there is nothing yet. */
+  async function moveWithoutOverwriting(source: string, target: string, isDirectory: boolean) {
+    if (await isRecasing(source, target)) {
+      // Through Docker, renaming straight to the new capitals does nothing, so
+      // go by way of another name. A visible one, in case this is interrupted.
+      const between = join(dirname(source), `renaming-${randomUUID().slice(0, 8)}-${basename(target)}`);
+      await rename(source, between);
+      return rename(between, target);
+    }
+    if (!isDirectory) {
+      await addWithoutOverwriting(source, target);
+      return unlink(source);
+    }
+    // rename would replace an empty folder, so claim the name first: mkdir
+    // fails if anything is there.
+    await mkdir(target);
+    try {
+      await rename(source, target);
+    } catch (error) {
+      await rmdir(target);
+      throw error;
+    }
+  }
+
+  /** What is at a path returned by `resolveEntry`, which `path` names. */
+  async function inspect(entry: string, path: string) {
+    const info = await lstat(entry).catch((error) => {
+      if (isErrno(error, "ENOENT")) throw new StoreError("not-found", `Nothing at ${path}`);
+      throw error;
+    });
+    // A symlink counts as what it points to, but is moved as what it is.
+    const isFolder = info.isSymbolicLink() ? (await stat(entry)).isDirectory() : info.isDirectory();
+    return { isFolder, isDirectory: info.isDirectory() };
+  }
+
+  /**
+   * The folder an item from the trash goes back into, recreating whatever of it
+   * is missing. `parent` is relative to the drawings folder.
+   */
+  async function recreateFolder(parent: string): Promise<string> {
+    if (parent === "") return realpath(root);
+    try {
+      const folder = await resolvePath(parent);
+      await mkdir(folder, { recursive: true });
+      return folder;
+    } catch (error) {
+      // A file where a folder should be makes either step fail.
+      console.error(error);
+      throw new StoreError("exists", `Can't recreate the folder ${parent}: something else is in the way`);
+    }
+  }
+
+  async function findInTrash(id: string) {
+    const found = await trash.get(id);
+    if (!found) throw new StoreError("not-found", "That isn't in the trash any more");
+    return found;
+  }
+
+  /** Writes the content to a staging file and flushes it to disk. */
+  async function stage(content: string): Promise<string> {
+    const dir = join(root, APP_DIR, "tmp");
+    await mkdir(dir, { recursive: true });
+    const file = join(dir, randomUUID());
+    const handle = await open(file, "wx");
+    try {
+      await handle.writeFile(content);
+      await handle.sync();
+    } catch (error) {
+      await rm(file, { force: true });
+      throw error;
+    } finally {
+      await handle.close();
+    }
+    return file;
+  }
+
+  async function syncDirectory(dir: string) {
+    const handle = await open(dir, "r");
+    try {
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+  }
+
+  const iconDir = join(root, APP_DIR, "icons");
+  /** Encoded, so an id can't name a file anywhere else. */
+  const iconFile = (id: string) => join(iconDir, `${encodeURIComponent(id)}.json`);
+
+  function assertValid(content: string) {
+    if (!isDrawing(content)) throw new StoreError("invalid-content", "That isn't an Excalidraw drawing");
+  }
+
+  const libraryFile = () => join(root, APP_DIR, LIBRARY_FILE);
+
+  return {
+    /** Keeps a copy of an icon, replacing any earlier one. */
+    async saveIcon(id: string, content: string): Promise<void> {
+      return serialised(async () => {
+        await mkdir(iconDir, { recursive: true });
+        const staged = await stage(content);
+        try {
+          await rename(staged, iconFile(id));
+        } finally {
+          await rm(staged, { force: true });
+        }
+        await syncDirectory(iconDir);
+      });
+    },
+
+    /** The kept copy of an icon, or null if there is none. */
+    async readIcon(id: string): Promise<string | null> {
+      try {
+        return await readFile(iconFile(id), "utf8");
+      } catch (error) {
+        if (isErrno(error, "ENOENT") || isErrno(error, "ENAMETOOLONG")) return null;
+        throw error;
+      }
+    },
+
+    /** Every kept icon. */
+    async readIcons(): Promise<string[]> {
+      const names = await readdir(iconDir).catch((error) => {
+        if (isErrno(error, "ENOENT")) return [];
+        throw error;
+      });
+      const files = names.filter((name) => name.endsWith(".json")).sort();
+      return Promise.all(files.map((name) => readFile(join(iconDir, name), "utf8")));
+    },
+
+    /** The library file's content, or null if nothing was ever saved to it. */
+    async readLibrary(): Promise<string | null> {
+      let content: string;
+      try {
+        content = await readFile(libraryFile(), "utf8");
+      } catch (error) {
+        if (isErrno(error, "ENOENT")) return null;
+        throw error;
+      }
+      // Failing here keeps the app from replacing a file it couldn't read.
+      if (!isLibrary(content)) throw new StoreError("damaged", "The library file is damaged");
+      return content;
+    },
+
+    async saveLibrary(content: string): Promise<void> {
+      if (!isLibrary(content)) throw new StoreError("invalid-content", "That isn't an Excalidraw library");
+      return serialised(async () => {
+        const staged = await stage(content);
+        try {
+          await rename(staged, libraryFile());
+        } finally {
+          await rm(staged, { force: true });
+        }
+        await syncDirectory(dirname(libraryFile()));
+      });
+    },
+
+    /** Everything the user can see in the drawings folder. */
+    async tree(): Promise<TreeNode[]> {
+      const realRoot = await realpath(root);
+      return listFolder(realRoot, "", [realRoot]);
+    },
+
+    async read(path: string): Promise<{ content: string; hash: string }> {
+      const bytes = await readBytes(await resolveDrawing(path), path);
+      const content = bytes.toString("utf8");
+      // No hash is handed out for a damaged file, so it can't be saved over.
+      if (!isDrawing(content)) {
+        throw new StoreError("damaged", `${path} is damaged or isn't an Excalidraw drawing`);
+      }
+      return { content, hash: hashOf(bytes) };
+    },
+
+    /**
+     * Replaces an existing drawing in one step: readers see the old file or the
+     * new one. `baseHash` is the hash of the version the content was based on;
+     * if the file no longer has it, nothing is written.
+     */
+    async save(path: string, content: string, baseHash: string): Promise<{ hash: string }> {
+      assertValid(content);
+      const file = await resolveDrawing(path);
+      return serialised(async () => {
+        const hash = hashOf(content);
+        const current = hashOf(await readBytes(file, path));
+        // Already there: a retry of a save whose response never arrived.
+        if (current === hash) return { hash };
+        if (current !== baseHash) {
+          throw new StoreError("stale", `${path} changed since it was loaded`);
+        }
+        const staged = await stage(content);
+        try {
+          await rename(staged, file);
+        } finally {
+          await rm(staged, { force: true });
+        }
+        await syncDirectory(dirname(file));
+        return { hash };
+      });
+    },
+
+    /** Creates a folder inside an existing one. */
+    async createFolder(path: string): Promise<void> {
+      const folder = await resolvePath(path);
+      return serialised(async () => {
+        try {
+          await mkdir(folder);
+        } catch (error) {
+          if (isErrno(error, "EEXIST")) throw new StoreError("exists", `${path} already exists`);
+          if (isErrno(error, "ENOENT")) throw new StoreError("not-found", `No folder for ${path}`);
+          throw error;
+        }
+        await syncDirectory(dirname(folder));
+      });
+    },
+
+    /** Renames or moves a drawing or a folder. Never overwrites. */
+    async move(from: string, to: string): Promise<void> {
+      const source = await resolveEntry(from);
+      const target = await resolveEntry(to);
+      return serialised(async () => {
+        const { isFolder, isDirectory } = await inspect(source, from);
+        if (!isFolder && !(from.endsWith(DRAWING_EXTENSION) && to.endsWith(DRAWING_EXTENSION))) {
+          throw new StoreError("invalid-path", `A drawing's name ends in ${DRAWING_EXTENSION}`);
+        }
+        if (source === target) return;
+        if (target.startsWith(source + sep)) {
+          throw new StoreError("invalid-path", "A folder can't be moved into itself");
+        }
+        try {
+          await moveWithoutOverwriting(source, target, isDirectory);
+        } catch (error) {
+          if (isErrno(error, "EEXIST")) throw new StoreError("exists", `${to} already exists`);
+          if (isErrno(error, "ENOENT")) throw new StoreError("not-found", `No folder for ${to}`);
+          throw error;
+        }
+        await syncDirectory(dirname(target));
+        if (dirname(source) !== dirname(target)) await syncDirectory(dirname(source));
+      });
+    },
+
+    /** Moves a drawing or a folder, with everything in it, to the trash. */
+    async moveToTrash(path: string): Promise<TrashEntry> {
+      const source = await resolveEntry(path);
+      return serialised(async () => {
+        const { isFolder } = await inspect(source, path);
+        if (!isFolder && !path.endsWith(DRAWING_EXTENSION)) {
+          throw new StoreError("invalid-path", "Only drawings and folders go to the trash");
+        }
+        const kind = isFolder ? "folder" : "drawing";
+        const entry = await trash.add({ originalPath: path, kind, reason: "deleted" }, (payload) =>
+          rename(source, payload),
+        );
+        await syncDirectory(dirname(source));
+        return entry;
+      });
+    },
+
+    /**
+     * Puts a copy of the drawing, as it is on disk now, in the trash, so that
+     * Claude's edit can be gone back on. Throws if the copy can't be made. No
+     * copy is made if the drawing is as Claude's last edit left it and that was
+     * recently: a run of edits leaves one copy, from before the first.
+     */
+    async copyBeforeEdit(path: string): Promise<{ copied: boolean }> {
+      const file = await resolveDrawing(path);
+      return serialised(async () => {
+        const bytes = await readBytes(file, path);
+        const last = claudeEdits.get(path);
+        if (last && last.hash === hashOf(bytes) && Date.now() - last.at < EDIT_COPY_WINDOW_MS) {
+          return { copied: false };
+        }
+        await trash.add({ originalPath: path, kind: "drawing", reason: "before-ai-edit" }, async (payload) =>
+          rename(await stage(bytes.toString("utf8")), payload),
+        );
+        return { copied: true };
+      });
+    },
+
+    /** Remembers the drawing as Claude's edit left it: `hash` is of the content the tab saved. */
+    noteClaudeEdit(path: string, hash: string): void {
+      claudeEdits.set(path, { hash, at: Date.now() });
+    },
+
+    listTrash: () => trash.list(),
+
+    /**
+     * Puts an item from the trash back where it was. Never overwrites: if its
+     * name is taken it gets a new one. Returns where it ended up.
+     */
+    async restore(id: string): Promise<{ path: string }> {
+      return serialised(async () => {
+        const { entry, payload } = await findInTrash(id);
+
+        const slash = entry.originalPath.lastIndexOf("/");
+        const parent = entry.originalPath.slice(0, Math.max(slash, 0));
+        const name = entry.originalPath.slice(slash + 1);
+        const folder = await recreateFolder(parent);
+        const extension = entry.kind === "drawing" ? DRAWING_EXTENSION : "";
+        const stem = name.slice(0, name.length - extension.length);
+        const isDirectory = (await lstat(payload)).isDirectory();
+
+        for (let attempt = 0; ; attempt++) {
+          const suffix = attempt === 0 ? "" : attempt === 1 ? " (restored)" : ` (restored ${attempt})`;
+          const candidate = stem + suffix + extension;
+          try {
+            await moveWithoutOverwriting(payload, join(folder, candidate), isDirectory);
+          } catch (error) {
+            if (isErrno(error, "EEXIST")) continue;
+            throw error;
+          }
+          await syncDirectory(folder);
+          await trash.remove(id);
+          return { path: parent ? `${parent}/${candidate}` : candidate };
+        }
+      });
+    },
+
+    /** Removes one item in the trash for good. */
+    async deleteFromTrash(id: string): Promise<void> {
+      return serialised(async () => {
+        await findInTrash(id);
+        await trash.remove(id);
+      });
+    },
+
+    /**
+     * Removes everything in the trash for good, entries an interrupted change
+     * left without metadata included, and any staging files left behind. Runs
+     * with no other change in progress, so none of them is in use.
+     */
+    async emptyTrash(): Promise<void> {
+      return serialised(async () => {
+        await trash.clear();
+        const staging = join(root, APP_DIR, "tmp");
+        for (const name of await readdir(staging).catch(() => [])) await rm(join(staging, name), { recursive: true, force: true });
+      });
+    },
+
+    /** Creates a drawing. Never overwrites. */
+    async create(path: string, content: string): Promise<{ hash: string }> {
+      assertValid(content);
+      const file = await resolveDrawing(path);
+      return serialised(async () => {
+        const staged = await stage(content);
+        try {
+          await addWithoutOverwriting(staged, file);
+        } catch (error) {
+          if (isErrno(error, "EEXIST")) throw new StoreError("exists", `${path} already exists`);
+          if (isErrno(error, "ENOENT")) throw new StoreError("not-found", `No folder for ${path}`);
+          throw error;
+        } finally {
+          await rm(staged, { force: true });
+        }
+        await syncDirectory(dirname(file));
+        return { hash: hashOf(content) };
+      });
+    },
+  };
+}
+
+export type Store = ReturnType<typeof createStore>;

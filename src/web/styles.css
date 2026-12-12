@@ -1,0 +1,945 @@
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  font-family: system-ui, sans-serif;
+}
+
+.layout {
+  display: flex;
+  height: 100%;
+}
+
+.layout > main {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+:root {
+  /* Motion: strong ease-out for things that react, a drawer curve for the sidebar. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* The sidebar is always dark, whatever the editor's theme. */
+  --sidebar-width: 264px;
+  --sb-bg: #151517;
+  --sb-raised: #1f1f23;
+  --sb-raised-hover: #29292e;
+  --sb-input: #0f0f11;
+  --sb-hover: #ffffff0f;
+  --sb-pressed: #ffffff1a;
+  --sb-active: #a8a5ff29;
+  --sb-border: #ffffff14;
+  --sb-border-strong: #ffffff26;
+  --sb-text: #ececf1;
+  --sb-muted: #9a9aa6;
+  --sb-accent: #a8a5ff;
+  --sb-danger: #ff8a8a;
+}
+
+/* The slot is what takes up room. Its width changes at once, so the editor is
+   resized one time, not on every frame; the sidebar slides over the top. */
+.sidebar-slot {
+  position: relative;
+  z-index: 6;
+  flex: none;
+  width: var(--sidebar-width);
+}
+
+.sidebar-slot[data-shown="false"] {
+  width: 0;
+}
+
+.file-browser {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: flex;
+  flex-direction: column;
+  width: var(--sidebar-width);
+  border-right: 1px solid var(--sb-border);
+  background: var(--sb-bg);
+  color: var(--sb-text);
+  color-scheme: dark;
+  font-size: 13px;
+  -webkit-font-smoothing: antialiased;
+  transition:
+    transform 260ms var(--ease-drawer),
+    opacity 260ms var(--ease-out),
+    visibility 0s;
+}
+
+/* Leaving is quicker than arriving, and the sidebar can't be reached meanwhile. */
+.file-browser[data-shown="false"] {
+  transform: translateX(-100%);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    transform 200ms var(--ease-out),
+    opacity 160ms ease-out,
+    visibility 0s linear 200ms;
+}
+
+.file-browser button {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition:
+    transform 150ms var(--ease-out),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    opacity 150ms ease;
+}
+
+.file-browser :focus-visible,
+.sidebar-show:focus-visible {
+  outline: 2px solid var(--sb-accent);
+  outline-offset: 1px;
+}
+
+.file-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 10px 4px 16px;
+}
+
+.file-header h2 {
+  margin: 0;
+  color: var(--sb-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Square buttons that only hold a glyph. */
+.sidebar-hide,
+.sidebar-show,
+.entry-actions,
+.file-toolbar .icon-only {
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  color: var(--sb-muted);
+}
+
+.sidebar-hide,
+.entry-actions {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+
+.sidebar-hide:active,
+.sidebar-show:active,
+.entry-actions:active,
+.file-toolbar button:active,
+.inline-form button:active,
+.entry-menu button:active,
+.trash button:active {
+  transform: scale(0.97);
+}
+
+/* Shown again from the editor's corner, next to its own menu. */
+.sidebar-show {
+  position: absolute;
+  top: 12px;
+  left: 64px;
+  z-index: 5;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--sb-border);
+  border-radius: 10px;
+  background: var(--sb-raised);
+  color: var(--sb-text);
+  cursor: pointer;
+  transition:
+    transform 150ms var(--ease-out),
+    opacity 200ms var(--ease-out),
+    background-color 150ms ease;
+
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+.file-toolbar {
+  display: flex;
+  gap: 6px;
+  padding: 6px 10px 10px;
+}
+
+.file-toolbar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  border: 1px solid var(--sb-border);
+  border-radius: 8px;
+  background: var(--sb-raised);
+  color: var(--sb-text);
+  font-weight: 500;
+}
+
+.file-toolbar .primary {
+  flex: 1;
+  padding: 0 12px;
+}
+
+.file-toolbar .icon-only {
+  width: 32px;
+  padding: 0;
+}
+
+.file-browser > [role="alert"] {
+  margin: 0 10px 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #ff8a8a1f;
+  color: #ffb4b4;
+}
+
+.file-tree {
+  flex: 1;
+  overflow: auto;
+  padding: 2px 8px 8px;
+  scrollbar-color: #ffffff26 transparent;
+  scrollbar-width: thin;
+}
+
+.file-tree ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A line down the left of what is inside a folder. */
+.file-tree ul ul {
+  margin-left: 14px;
+  padding-left: 4px;
+  border-left: 1px solid var(--sb-border);
+}
+
+.entry {
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+}
+
+.entry-name {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  text-align: left;
+}
+
+.entry-name .glyph {
+  flex: none;
+  color: var(--sb-muted);
+}
+
+.entry-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.entry-chevron {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 12px;
+  color: var(--sb-muted);
+  transition: transform 150ms var(--ease-out);
+}
+
+.entry-chevron[data-expanded="true"] {
+  transform: rotate(90deg);
+}
+
+.entry-name:active {
+  background: var(--sb-pressed);
+}
+
+.entry-name[aria-current="page"] {
+  background: var(--sb-active);
+  color: #fff;
+  font-weight: 500;
+}
+
+.entry-name[aria-current="page"] .glyph {
+  color: var(--sb-accent);
+}
+
+.entry-actions {
+  opacity: 0;
+}
+
+.entry:focus-within .entry-actions,
+.entry-actions:focus-visible,
+.entry-actions[aria-expanded="true"] {
+  opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .entry:hover {
+    background: var(--sb-hover);
+  }
+
+  .entry:hover .entry-actions {
+    opacity: 1;
+  }
+
+  .sidebar-hide:hover,
+  .entry-actions:hover {
+    background: var(--sb-hover);
+    color: var(--sb-text);
+  }
+
+  .sidebar-show:hover,
+  .file-toolbar button:hover {
+    background: var(--sb-raised-hover);
+    border-color: var(--sb-border-strong);
+  }
+
+  .entry-menu button:hover {
+    background: var(--sb-hover);
+  }
+
+  .trash-button:hover {
+    background: var(--sb-hover);
+    color: var(--sb-text);
+  }
+
+  .inline-form button:not(:disabled):hover,
+  .trash button:hover {
+    background: var(--sb-raised-hover);
+    border-color: var(--sb-border-strong);
+  }
+}
+
+/* No hover on a touch screen, so the actions are always there. */
+@media (hover: none) {
+  .entry-actions {
+    opacity: 1;
+  }
+}
+
+.entry-menu,
+.inline-form {
+  transition:
+    opacity 150ms var(--ease-out),
+    transform 150ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.entry-menu {
+  display: flex;
+  flex-direction: column;
+  margin: 2px 4px 6px;
+  padding: 4px;
+  border: 1px solid var(--sb-border);
+  border-radius: 10px;
+  background: var(--sb-raised);
+  box-shadow: 0 8px 24px #0006;
+}
+
+.entry-menu button {
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+}
+
+.entry-menu button.danger {
+  color: var(--sb-danger);
+}
+
+.inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 4px 8px;
+}
+
+.inline-form input,
+.inline-form select {
+  width: 100%;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--sb-border-strong);
+  border-radius: 8px;
+  background: var(--sb-input);
+  color: inherit;
+  font: inherit;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.inline-form input:focus,
+.inline-form select:focus {
+  border-color: var(--sb-accent);
+  box-shadow: 0 0 0 3px #a8a5ff33;
+  outline: none;
+}
+
+.inline-form button {
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--sb-border);
+  border-radius: 8px;
+  background: var(--sb-raised);
+}
+
+.inline-form button[type="submit"] {
+  border-color: transparent;
+  background: var(--sb-accent);
+  color: #17171c;
+  font-weight: 600;
+}
+
+.inline-form button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.trash-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border: 0;
+  border-top: 1px solid var(--sb-border);
+  background: none;
+  color: var(--sb-muted);
+  text-align: left;
+}
+
+.trash {
+  width: min(560px, calc(100vw - 48px));
+  max-height: calc(100vh - 96px);
+  padding: 0 20px 16px;
+  border: 1px solid var(--sb-border-strong);
+  border-radius: 14px;
+  background: #1a1a1e;
+  box-shadow: 0 24px 64px #000a;
+  color: var(--sb-text);
+  font-size: 13px;
+}
+
+.trash[open] {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 180ms var(--ease-out),
+    transform 180ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+.trash::backdrop {
+  background: #000a;
+}
+
+.trash header,
+.trash li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.trash header {
+  justify-content: space-between;
+}
+
+.trash ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trash li {
+  padding: 10px 0;
+  border-top: 1px solid var(--sb-border);
+}
+
+.trash-item {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.trash-item span {
+  color: var(--sb-muted);
+}
+
+.trash footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--sb-border);
+}
+
+.trash button {
+  padding: 4px 10px;
+  border: 1px solid var(--sb-border-strong);
+  border-radius: 8px;
+  background: var(--sb-raised);
+}
+
+.trash button.danger {
+  border-color: transparent;
+  background: #e03131;
+  color: #fff;
+}
+
+.trash [role="alert"] {
+  color: var(--sb-danger);
+}
+
+/* The drawings folder: a button above the tree, and the dialog that changes it
+   (which shares the trash dialog's look). */
+.folder-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 10px 0;
+  padding: 7px 10px;
+  border: 1px solid var(--sb-border);
+  border-radius: 8px;
+  background: var(--sb-raised);
+  color: var(--sb-text);
+  text-align: left;
+  transition:
+    transform 150ms var(--ease-out),
+    background-color 150ms ease;
+}
+
+.folder-button:active,
+.folder-dialog button:active {
+  transform: scale(0.97);
+}
+
+.folder-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folder-change {
+  color: var(--sb-muted);
+  font-size: 12px;
+}
+
+.folder-dialog {
+  width: min(520px, calc(100vw - 48px));
+  padding-top: 0;
+}
+
+.folder-dialog header {
+  padding: 14px 0 8px;
+}
+
+.folder-dialog h2 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.folder-dialog button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: inherit;
+  font: inherit;
+}
+
+.folder-dialog button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.folder-dialog :focus-visible,
+.folder-button:focus-visible {
+  outline: 2px solid var(--sb-accent);
+  outline-offset: 1px;
+}
+
+.folder-crumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--sb-input);
+  list-style: none;
+}
+
+.folder-crumbs li {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  color: var(--sb-muted);
+}
+
+.folder-crumbs li button {
+  padding: 2px 6px;
+  border-color: transparent;
+  background: none;
+  color: var(--sb-muted);
+}
+
+.folder-crumbs [aria-current="location"] {
+  padding: 2px 6px;
+  color: var(--sb-text);
+  font-weight: 600;
+}
+
+.folder-bar {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.folder-new {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.folder-new input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--sb-border-strong);
+  border-radius: 8px;
+  background: var(--sb-input);
+  color: inherit;
+  font: inherit;
+}
+
+.folder-new input:focus {
+  border-color: var(--sb-accent);
+  box-shadow: 0 0 0 3px #a8a5ff33;
+  outline: none;
+}
+
+.folder-scroll {
+  height: 248px;
+  overflow-y: auto;
+  border: 1px solid var(--sb-border);
+  border-radius: 8px;
+  background: var(--sb-input);
+}
+
+.folder-dialog .folder-list li {
+  display: block;
+  padding: 0;
+  border-top: 0;
+}
+
+.folder-dialog .folder-list button {
+  width: 100%;
+  padding: 7px 12px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  text-align: left;
+}
+
+.folder-list span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folder-empty {
+  margin: 0;
+  padding: 10px 12px;
+  color: var(--sb-muted);
+}
+
+.folder-dialog footer {
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12px;
+}
+
+.folder-dialog footer code {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--sb-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  /* Cut at the start, so that the end of the path, the part that matters, stays. */
+  direction: rtl;
+  text-align: left;
+}
+
+.folder-dialog button.primary {
+  flex: none;
+  white-space: nowrap;
+  border-color: transparent;
+  background: var(--sb-accent);
+  color: #17171c;
+  font-weight: 600;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .folder-button:hover {
+    background: var(--sb-raised-hover);
+    border-color: var(--sb-border-strong);
+  }
+
+  .folder-dialog .folder-list button:hover,
+  .folder-crumbs li button:hover {
+    background: var(--sb-hover);
+    color: var(--sb-text);
+  }
+
+  .folder-dialog button.primary:not(:disabled):hover {
+    background: var(--sb-accent);
+    filter: brightness(1.08);
+  }
+}
+
+/* Reduced motion keeps the fades and drops the movement. */
+@media (prefers-reduced-motion: reduce) {
+  .file-browser,
+  .file-browser[data-shown="false"] {
+    transform: none;
+    transition:
+      opacity 150ms ease,
+      visibility 0s linear 150ms;
+  }
+
+  .file-browser[data-shown="true"] {
+    transition:
+      opacity 150ms ease,
+      visibility 0s;
+  }
+
+  .entry-menu,
+  .inline-form,
+  .sidebar-show,
+  .trash[open] {
+    transition-property: opacity;
+  }
+}
+
+.save-status {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 0 0 1px #0002;
+  color: #555;
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.save-status[data-status="failed"] {
+  background: #ffe3e3;
+  color: #a61e1e;
+}
+
+.icons {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 8px 12px 12px;
+}
+
+.icons-search {
+  padding: 8px 10px;
+  border: 1px solid var(--default-border-color, #ccc);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.icons-categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.icons-categories button,
+.icons-more {
+  padding: 4px 10px;
+  border: 1px solid var(--default-border-color, #ddd);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.icons-categories button[aria-pressed="true"] {
+  border-color: var(--color-primary, #6965db);
+  background: var(--color-primary, #6965db);
+  color: #fff;
+}
+
+.icons-results {
+  overflow-y: auto;
+}
+
+.icons-more {
+  display: block;
+  margin: 10px auto 2px;
+}
+
+.icons-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+  gap: 6px;
+}
+
+.icons-item {
+  display: grid;
+  /* Without explicit tracks a tall icon would stretch its tile. */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  aspect-ratio: 1;
+  min-height: 0;
+  overflow: hidden;
+  padding: 8px;
+  border: 1px solid var(--default-border-color, #ddd);
+  border-radius: 8px;
+  /* Many logos are black, so they need a light tile in the dark theme too. */
+  background: #fff;
+  cursor: pointer;
+}
+
+.icons-item:hover,
+.icons-item:focus-visible {
+  border-color: var(--color-primary, #6965db);
+}
+
+.icons-item img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+
+/* Icons from Iconify have their licence underneath. */
+.icons-item:has(.icons-licence) {
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 4px;
+  padding: 4px;
+}
+
+.icons-licence {
+  overflow: hidden;
+  color: #555;
+  font-size: 10px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.icons-note {
+  font-size: 0.75rem;
+}
+
+.message {
+  display: grid;
+  place-content: center;
+  height: 100%;
+  padding: 0 24px;
+  text-align: center;
+}
+
+.notice {
+  position: absolute;
+  bottom: 52px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: 80%;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #fff3bf;
+  box-shadow: 0 0 0 1px #0002;
+  color: #1b1b1f;
+  font-size: 13px;
+}
+
+/* A stack of notices below the editor's toolbar. */
+.notices-top {
+  position: absolute;
+  top: 72px;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.notices-top .notice {
+  position: static;
+  transform: none;
+  pointer-events: auto;
+}
+
+.notice button {
+  flex: none;
+  padding: 4px 10px;
+  border: 1px solid #0003;
+  border-radius: 6px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}

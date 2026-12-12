@@ -1,0 +1,90 @@
+// Small line glyphs for the sidebar. (Not "icons": in this app an Icon is a logo
+// or symbol the user inserts into a drawing.)
+import type { ReactNode } from "react";
+
+function Glyph({ children, size = 16 }: { children: ReactNode; size?: number }) {
+  return (
+    <svg
+      className="glyph"
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {children}
+    </svg>
+  );
+}
+
+/** A window with its left panel marked, for showing and hiding the sidebar. */
+export const SidebarGlyph = () => (
+  <Glyph>
+    <rect x="2" y="3" width="12" height="10" rx="2" />
+    <path d="M6 3v10" />
+  </Glyph>
+);
+
+export const PlusGlyph = () => (
+  <Glyph>
+    <path d="M8 3.5v9M3.5 8h9" />
+  </Glyph>
+);
+
+export const FolderPlusGlyph = () => (
+  <Glyph>
+    <path d="M2 5.5A1.5 1.5 0 0 1 3.5 4h2.3l1.4 1.5h5.3A1.5 1.5 0 0 1 14 7v4.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5z" />
+    <path d="M8 7.6v3M6.5 9.1h3" />
+  </Glyph>
+);
+
+export const FolderGlyph = () => (
+  <Glyph>
+    <path d="M2 5.5A1.5 1.5 0 0 1 3.5 4h2.3l1.4 1.5h5.3A1.5 1.5 0 0 1 14 7v4.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5z" />
+  </Glyph>
+);
+
+export const DrawingGlyph = () => (
+  <Glyph>
+    <path d="M4 2.5h5l3 3v7a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z" />
+    <path d="M9 2.5v3h3" />
+  </Glyph>
+);
+
+export const ChevronGlyph = () => (
+  <Glyph size={12}>
+    <path d="M5.5 3.5 10 8l-4.5 4.5" />
+  </Glyph>
+);
+
+export const DotsGlyph = () => (
+  <svg className="glyph" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" focusable="false">
+    <circle cx="3.5" cy="8" r="1.2" />
+    <circle cx="8" cy="8" r="1.2" />
+    <circle cx="12.5" cy="8" r="1.2" />
+  </svg>
+);
+
+export const TrashGlyph = () => (
+  <Glyph>
+    <path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8a1 1 0 0 0 1 .9h3.8a1 1 0 0 0 1-.9l.6-8" />
+  </Glyph>
+);
+
+export const UpGlyph = () => (
+  <Glyph>
+    <path d="M8 13V3.5M4 7l4-4 4 4" />
+  </Glyph>
+);
+
+/** Two chevrons, for a button that opens a choice. */
+export const UpDownGlyph = () => (
+  <Glyph size={12}>
+    <path d="m4.5 6.5 3.5-3.5 3.5 3.5M4.5 9.5 8 13l3.5-3.5" />
+  </Glyph>
+);

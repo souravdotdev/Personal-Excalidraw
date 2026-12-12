@@ -1,0 +1,233 @@
+# Personal Excalidraw
+
+Excalidraw that runs in Docker on your Mac and keeps your drawings as ordinary
+`.excalidraw` files in a folder you choose, from the app or when you start it.
+
+## Start
+
+You need [OrbStack](https://orbstack.dev/) or [Docker Desktop](https://www.docker.com/products/docker-desktop/), running.
+
+```sh
+./start.sh
+```
+
+The first run asks you to choose the folder to start with. It then builds the app,
+starts it and opens <http://localhost:3777> in your browser. The first build takes
+a few minutes.
+
+Keep the drawings folder **out of iCloud Drive**. iCloud can remove local copies
+of files to save space and can create sync conflicts. If "Desktop & Documents
+Folders" is turned on in your iCloud settings, avoid those two folders as well.
+
+Later runs reuse your choice. The app also comes back by itself when Docker
+restarts, unless you stopped it.
+
+| To | Run |
+| --- | --- |
+| Start, or apply an update | `./start.sh` |
+| Choose the folder to start with | `./start.sh --choose-folder` |
+| Stop | `docker compose down` |
+
+The chosen path is stored in `.env`, which git ignores. To use another port, add
+a line such as `APP_PORT=4000` to that file and run `./start.sh` again. Plain
+`docker compose up -d` works too, with no changes to `.env`.
+
+## Choosing the drawings folder in the app
+
+The button above the file tree shows the folder your drawings are in. Press it to
+open "Choose drawings folder": move through the folders (the breadcrumb and **Up**
+go back), make one with **New folder**, and press **Use this folder**. The switch
+is immediate, with no restart: the tree, the trash, your library, Claude's tools
+and every open tab follow, and the folder's own drawing (or the one you had open
+there last) opens. If the drawing you have open can't be saved first, the switch
+is refused and nothing changes. Hidden folders (names starting with a dot) aren't
+listed, and the button isn't there in a view-only tab.
+
+The app remembers your choice, also after a restart, in a small settings file
+kept in a Docker volume, outside your drawings. `./start.sh` only decides the
+folder used when nothing has been chosen in the app yet, or when the chosen folder
+has gone (the app then says so and uses the starting folder). Choosing a different
+folder doesn't move or delete anything in the old one.
+
+**What the app can see.** To let you browse, Docker gives the app your whole home
+folder, read and write, at the same path as on your Mac. The app lists only folder
+names there and reads and writes drawings only in the folder in use, but it could
+reach any folder you choose in your home. To allow less, add a line such as
+`HOME_DIR=/Users/you/Documents` to `.env` and run `./start.sh` again: the app then
+sees only that folder. The folder you start with has to be inside it. See
+[docs/adr/0004-the-app-can-see-the-home-folder.md](docs/adr/0004-the-app-can-see-the-home-folder.md).
+Choosing your home folder itself makes the app list everything in it, which is
+slow if it holds a lot.
+
+## Not losing work
+
+Only one tab edits at a time: the one you opened last. The others are view-only
+until you press **Use here**.
+
+If a drawing changes on disk while you have unsaved edits, your version is saved
+next to it as "Name (conflict …)" and the version from disk is opened.
+
+If a drawing can't be saved at all, you can download your version or discard
+the changes.
+
+## Shapes and your library
+
+The system design and wireframe shapes come from MIT-licensed community
+libraries. Their authors and the licence are listed in
+[assets/libraries/ATTRIBUTION.md](assets/libraries/ATTRIBUTION.md).
+
+Your own Excalidraw library is saved in your drawings folder, as
+`.excalidraw-app/library.excalidrawlib`.
+
+## Icon names
+
+A logo or cloud icon from the Icons panel is added with its name under it ("PostgreSQL",
+"AWS"), in Excalidraw's hand-drawn font. The two are grouped, so they move together;
+ungroup them to keep only the logo.
+
+## Icons from Iconify
+
+When no built-in icon or shape matches a search, the app looks on
+[Iconify](https://iconify.design/) and shows each result's licence. Icons you use
+are saved in your drawings folder, in `.excalidraw-app/icons/`, so they work
+offline afterwards.
+
+Iconify is the only outside service the running app contacts. Only the app's
+server contacts it, and sends it only search words and icon ids.
+
+## Connect Claude
+
+Claude Code and Claude Desktop can list your drawings, read what's in them,
+draw a new one, change an existing one (add, change and remove elements) and
+take a picture of a drawing to check how it looks, using your existing Claude
+plan. They can't delete, move or rename anything. A new drawing never replaces
+one: asking for a path that is taken fails.
+The app has to be running, and open in a browser tab: the tab does the drawing.
+Without one, Claude is told to ask you to open the app. If it can't reach the
+tab (for example because the browser has put it to sleep), bring the tab to the
+front. Claude doesn't switch drawings while you're drawing or typing; it is told
+to try again in a moment. `./start.sh` prints these instructions with the right
+values for your Mac.
+
+### Claude Code
+
+Run this once:
+
+```sh
+claude mcp add --transport http --scope user excalidraw http://localhost:3777/mcp
+```
+
+`claude mcp list` should then show `excalidraw` as connected. If you change the
+port, run `claude mcp remove --scope user excalidraw` and add it again.
+
+### Claude Desktop
+
+1. Open **Settings > Developer > Edit Config**. This opens
+   `~/Library/Application Support/Claude/claude_desktop_config.json`.
+2. Add the `excalidraw` server. If the file already has an `mcpServers` entry,
+   add `excalidraw` inside it.
+
+   ```json
+   {
+     "mcpServers": {
+       "excalidraw": {
+         "command": "/usr/local/bin/docker",
+         "args": ["exec", "-i", "personal-excalidraw", "node", "/app/dist/mcp-stdio.js"]
+       }
+     }
+   }
+   ```
+
+   `command` must be Docker's full path. If yours differs, use what
+   `which docker` prints.
+3. Quit Claude Desktop and open it again.
+
+Then ask either one something like "What drawings do I have?", "Explain my
+auth flow diagram" or "Draw the login flow as a new drawing in Work".
+
+### Claude and icons
+
+Claude uses the same icons you do, so its architecture diagrams carry the same
+logos. It has a `search_icons` tool, which gives exactly what the Icons panel
+gives for the same words (built-in logos and shapes first, then Iconify; add a
+`category` such as `tech`, `gcp`, `aws`, `azure`, `system-design` or `wireframe` to
+narrow it, `offset` for more). Each result has an `id`, for example
+`logos:kubernetes`. Claude places one with an element in `create_drawing` or
+`edit_drawing`:
+
+```json
+{ "id": "k8s", "type": "icon", "icon": "logos:kubernetes", "x": 100, "y": 400, "width": 90, "label": "Cluster" }
+```
+
+- `x` and `y` are the top left corner. Give `width`, `height`, both or neither;
+  one alone keeps the icon's proportions, neither gives about 80 px high.
+- Logos and cloud icons are written with their name under them, in Excalidraw's
+  hand-drawn font ("PostgreSQL", "AWS"), like the ones you insert yourself. `label`
+  gives other words, and `"label": ""` leaves the name out. The name is a separate
+  text element, grouped with the icon, that moves and is removed with it when
+  Claude updates or removes the icon. Sets of shapes only get words if `label` is given.
+- Arrows connect to a placed logo like to any shape: `{ "type": "arrow", "start": { "id":
+  "k8s" }, "end": { "id": "db" } }`, in the same call or a later edit.
+- Results whose `kind` is `elements` (the hand-drawn system design and wireframe
+  shapes) are placed at their natural size, so `width` and `height` are refused, and
+  arrows can't attach to them.
+- An id that doesn't exist changes nothing, and Claude is told to use `search_icons`.
+
+## Getting back from a Claude edit
+
+A change from Claude appears in the open tab at once and is saved. Two ways back:
+
+- **Undo.** One Cmd+Z reverses one edit. This lasts only while the drawing stays
+  open: switching to another drawing, reloading the page or closing the tab
+  forgets it.
+- **The pre-edit copy.** Before every edit, your unsaved changes are saved and a
+  copy of the drawing as it was goes to the trash (open Trash in the sidebar;
+  it is marked "as it was before Claude's edit"). If the copy can't be made,
+  the edit is refused. Restoring it never overwrites the current drawing: it
+  comes back beside it as "Name (restored)". This is the way back once undo is
+  gone.
+
+Several edits in a row make one copy: if the drawing is unchanged since Claude's
+last edit and that was under 10 minutes ago, no new copy is made. Anything you
+change in between, or a longer pause, brings a new copy. The copies stay in the
+trash until you empty it. Claude doesn't edit while you're in the middle of
+drawing or typing, and an edit naming an element that isn't in the drawing
+changes nothing.
+
+## AWS and Azure icons
+
+These two sets are not part of this repository. The build downloads them from the
+official [AWS](https://aws.amazon.com/architecture/icons/) and
+[Azure](https://learn.microsoft.com/en-us/azure/architecture/icons/) pages and
+checks each archive against a known checksum.
+
+By building the app you accept their terms, which belong to Amazon and Microsoft:
+
+- AWS allows customers and partners to use its icons to create architecture
+  diagrams, and in materials such as whitepapers, presentations and posters.
+- Microsoft permits the Azure icons in architectural diagrams, training
+  materials and documentation only, and reserves all other rights. Don't crop,
+  flip, rotate or reshape them, or use them to represent your own product.
+
+**Don't push the built image to a registry** or otherwise share it: that would
+redistribute the icons.
+
+If a download fails, the build prints a warning and the app works without that
+set. The result is cached, so to try again run:
+
+```sh
+docker compose build --no-cache
+./start.sh
+```
+
+## Development
+
+```sh
+npm ci
+npx playwright install --only-shell chromium   # once
+npm test                                       # typecheck and end-to-end tests
+```
+
+The tests need Docker, and an internet connection to download the AWS and Azure
+icons. They use their own containers, ports and temporary folders, so they don't
+touch your drawings.
