@@ -18,3 +18,17 @@ test("All opens on the common icons, in list order", async ({ app }) => {
   const common = present(COMMON_ICONS, found);
   expect(found.slice(0, common.length)).toEqual(common);
 });
+
+for (const [category, label, sets] of [
+  ["tech", "Tech logos", /^(logos|devicon|simple-icons):/],
+  ["symbols", "Symbols", /^tabler:/],
+] as const) {
+  test(`${label} leads with its own common icons`, async ({ app }) => {
+    const own = COMMON_ICONS.filter((id) => sets.test(id));
+    expect(own.length).toBeGreaterThan(20);
+
+    const found = ids(await searchIcons(app, { category, limit: 200 }));
+
+    expect(found.slice(0, own.length)).toEqual(own);
+  });
+}
