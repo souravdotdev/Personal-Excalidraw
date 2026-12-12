@@ -109,6 +109,11 @@ body {
   padding: 12px 10px 4px 16px;
 }
 
+.file-header-actions {
+  display: flex;
+  gap: 2px;
+}
+
 .file-header h2 {
   margin: 0;
   color: var(--sb-muted);
@@ -886,6 +891,141 @@ body {
     filter: brightness(1.08);
   }
 }
+
+/* The quick switcher: the trash dialog's look, near the top like a command palette. */
+.switcher {
+  width: min(600px, calc(100vw - 32px));
+  max-height: min(520px, calc(100vh - 24vh));
+  margin: 12vh auto auto;
+  padding: 0;
+  overflow: hidden;
+  color-scheme: dark;
+  -webkit-font-smoothing: antialiased;
+}
+
+.switcher[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.switcher-input {
+  flex: none;
+  height: 48px;
+  padding: 0 16px;
+  border: 0;
+  border-bottom: 1px solid var(--sb-border);
+  background: none;
+  color: var(--sb-text);
+  font: inherit;
+  font-size: 15px;
+  outline: none;
+}
+
+.switcher-input::placeholder {
+  color: var(--sb-muted);
+}
+
+.switcher > [role="alert"] {
+  margin: 8px 12px 0;
+}
+
+.switcher-results {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  list-style: none;
+  scrollbar-color: #ffffff26 transparent;
+  scrollbar-width: thin;
+}
+
+.switcher-results:empty {
+  display: none;
+}
+
+/* Overrides the trash list's rows. Selection moves instantly: it follows the keyboard. */
+.switcher .switcher-results li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.switcher-results li .glyph {
+  flex: none;
+  margin-top: 1px;
+  color: var(--sb-muted);
+}
+
+.switcher-results li[aria-selected="true"] {
+  background: var(--sb-active);
+}
+
+.switcher-results li[aria-selected="true"] .glyph {
+  color: var(--sb-accent);
+}
+
+.switcher-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.switcher-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.switcher-line strong {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.switcher-folder,
+.switcher-excerpt {
+  overflow: hidden;
+  color: var(--sb-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.switcher-folder {
+  font-size: 12px;
+}
+
+.switcher-empty {
+  margin: 0;
+  padding: 18px 16px;
+  color: var(--sb-muted);
+}
+
+.switcher-hints {
+  display: flex;
+  gap: 14px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--sb-border);
+  color: var(--sb-muted);
+  font-size: 11px;
+}
+
+.switcher-hints kbd {
+  display: inline-block;
+  min-width: 16px;
+  margin-right: 3px;
+  padding: 0 4px;
+  border: 1px solid var(--sb-border-strong);
+  border-radius: 4px;
+  font: inherit;
+  text-align: center;
 
 /* Code snippets: the dialog that writes them (in the trash dialog's look) and
    the Edit button above a selected one. */

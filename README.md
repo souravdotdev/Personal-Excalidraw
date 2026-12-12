@@ -59,6 +59,22 @@ sees only that folder. The folder you start with has to be inside it. See
 Choosing your home folder itself makes the app list everything in it, which is
 slow if it holds a lot.
 
+## Finding a drawing
+
+Press **Cmd+P** (**Ctrl+P** elsewhere), or the magnifying glass at the top of the
+sidebar, to open the quick switcher. Type part of a drawing's name (small typos
+and skipped letters are forgiven) or words written inside it. Every word you type
+has to match, so more words narrow the list. Drawings whose name matches come
+first; the rest show the line of text that matched. Each result shows its folder.
+Use the arrow keys and **Enter** to open one, or **Escape** to close without
+changing anything. The drawing you have open is saved first.
+
+The search looks only at real drawings in the folder in use: not the trash, the
+app's hidden data, or exported `.excalidraw.svg` / `.excalidraw.png` files. It
+notices drawings added or changed outside the app, and follows a switch of
+folder. Cmd+P never prints the page, and typing in the switcher never changes the
+drawing. It works in a view-only tab too, since that can open drawings.
+
 ## Duplicating a drawing
 
 **Duplicate**, in a drawing's menu in the sidebar (the "…" button), makes a full
