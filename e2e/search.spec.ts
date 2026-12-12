@@ -95,6 +95,20 @@ test("search answers only the app's own page, and keeps the Host guard", async (
   expect(await rawStatus(`${app.url}/api/search?q=kafka`, { ...FROM_APP, Host: "evil.example" })).toBe(403);
 });
 
+test("search stays quick with hundreds of drawings", async ({ app }) => {
+  const lines = Array.from({ length: 40 }, (_, i) => `Line ${i} about services and queues`);
+  for (let i = 0; i < 400; i++) {
+    await app.write(`Folder ${i % 10}/Drawing ${i}.excalidraw`, drawingSaying(...lines, i === 123 ? "Kafka" : "Pulsar"));
+  }
+  // The first search reads every drawing; later ones only look at what changed.
+  expect(await found(app, "kafka")).toEqual(["Folder 3/Drawing 123.excalidraw"]);
+
+  const start = Date.now();
+  for (const query of ["kafka", "drawing 12", "services queues", "pulsar line 39"]) await found(app, query);
+
+  expect((Date.now() - start) / 4).toBeLessThan(300);
+});
+
 test("a long line is shortened around the word that matched", async ({ app }) => {
   const long = `${"lorem ipsum ".repeat(20)}Kafka${" dolor sit".repeat(20)}`;
   await app.write("Long.excalidraw", drawingSaying(long));

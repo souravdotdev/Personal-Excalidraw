@@ -4,7 +4,7 @@
 // text of its text elements. A drawing is read again only when its file's
 // modification time or size changed, which is checked on every search, because
 // file events don't cross Docker on macOS. Images are never kept.
-import type { SearchResult, TreeNode } from "../shared/protocol";
+import type { SearchResult } from "../shared/protocol";
 import type { Store } from "./store";
 
 /** At most this many results are returned. */
@@ -27,13 +27,14 @@ const AFTER = 60;
 interface Line {
   text: string;
   normalised: string;
-  /** For each character of `normalised`, where it came from in `text`. */
-  origins: number[];
+  /** For each character of `normalised`, where it came from in `text`; none when they line up. */
+  origins?: number[];
 }
 
 interface Entry {
   stamp: string;
   name: string;
+  normalisedName: string;
   folder: string;
   lines: Line[];
   /** Everything there is to match words against: the name and every line. */
@@ -41,6 +42,8 @@ interface Entry {
 }
 
 function lineOf(text: string): Line {
+  // Plain ASCII, the usual case, keeps its length.
+  if (!/[^\x00-\x7f]/.test(text)) return { text, normalised: text.toLowerCase() };
   let normalised = "";
   const origins: number[] = [];
   for (let i = 0; i < text.length; ) {
@@ -77,7 +80,7 @@ function excerpt(lines: Line[], typed: string[]): string | undefined {
       const at = line.normalised.indexOf(word);
       if (at < 0) continue;
       if (line.text.length <= BEFORE + AFTER) return line.text;
-      const hit = line.origins[at];
+      const hit = line.origins?.[at] ?? at;
       const start = Math.max(0, hit - BEFORE);
       const end = Math.min(line.text.length, hit + AFTER);
       return `${start > 0 ? "…" : ""}${line.text.slice(start, end).trim()}${end < line.text.length ? "…" : ""}`;
@@ -86,25 +89,32 @@ function excerpt(lines: Line[], typed: string[]): string | undefined {
   return undefined;
 }
 
-const drawingsIn = (nodes: TreeNode[]): { path: string; name: string }[] =>
-  nodes.flatMap((node) => (node.type === "folder" ? drawingsIn(node.children) : [node]));
-
 const parentOf = (path: string) => path.slice(0, Math.max(path.lastIndexOf("/"), 0));
 
-/** Edits to turn `a` into `b`, a swap of two neighbouring letters counting as one. */
-function distance(a: string, b: string): number {
-  const rows = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array<number>(b.length).fill(0)]);
-  for (let j = 1; j <= b.length; j++) rows[0][j] = j;
+/**
+ * Whether `a` can be turned into `b` with at most `allowed` edits, a swap of
+ * two neighbouring letters counting as one. Gives up as soon as it can't.
+ */
+function isWithin(a: string, b: string, allowed: number): boolean {
+  if (Math.abs(a.length - b.length) > allowed) return false;
+  // Three rows of the usual table: two back, one back, and this one.
+  let older = new Array<number>(b.length + 1).fill(0);
+  let previous = Array.from({ length: b.length + 1 }, (_, j) => j);
+  let row = new Array<number>(b.length + 1).fill(0);
   for (let i = 1; i <= a.length; i++) {
+    row[0] = i;
+    let best = i;
     for (let j = 1; j <= b.length; j++) {
       const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      rows[i][j] = Math.min(rows[i - 1][j] + 1, rows[i][j - 1] + 1, rows[i - 1][j - 1] + cost);
-      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
-        rows[i][j] = Math.min(rows[i][j], rows[i - 2][j - 2] + 1);
-      }
+      let value = Math.min(previous[j] + 1, row[j - 1] + 1, previous[j - 1] + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) value = Math.min(value, older[j - 2] + 1);
+      row[j] = value;
+      best = Math.min(best, value);
     }
+    if (best > allowed) return false;
+    [older, previous, row] = [previous, row, older];
   }
-  return rows[a.length][b.length];
+  return previous[b.length] <= allowed;
 }
 
 /** Whether the letters of `word` appear in `name` in order, starting at the start of one of its words. */
@@ -127,9 +137,9 @@ function nameScore(word: string, name: string): number {
   // A typo: close to one of the name's words, or to a stretch of it as long as the word.
   const allowed = word.length >= 8 ? 2 : word.length >= 4 ? 1 : 0;
   if (allowed === 0) return 0;
-  const candidates = name.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-  for (let i = 0; i + word.length <= name.length; i++) candidates.push(name.slice(i, i + word.length));
-  return candidates.some((candidate) => distance(word, candidate) <= allowed) ? 1 : 0;
+  for (const part of name.split(/[^\p{L}\p{N}]+/u)) if (part && isWithin(word, part, allowed)) return 1;
+  for (let i = 0; i + word.length <= name.length; i++) if (isWithin(word, name.slice(i, i + word.length), allowed)) return 1;
+  return 0;
 }
 
 export function createSearch(store: Store) {
@@ -138,27 +148,25 @@ export function createSearch(store: Store) {
   let updating: Promise<void> | undefined;
 
   async function update() {
-    const drawings = drawingsIn(await store.tree());
+    const drawings = await store.drawingStamps();
     const present = new Set(drawings.map((drawing) => drawing.path));
     for (const path of index.keys()) if (!present.has(path)) index.delete(path);
     // A few at a time, so that a folder of large drawings isn't all in memory at once.
-    const waiting = [...drawings];
+    const changed = drawings.filter(({ path, stamp }) => index.get(path)?.stamp !== stamp);
     const worker = async () => {
-      for (let next = waiting.shift(); next; next = waiting.shift()) await refresh(next.path, next.name);
+      for (let next = changed.shift(); next; next = changed.shift()) await refresh(next);
     };
     await Promise.all(Array.from({ length: READERS }, worker));
   }
 
-  async function refresh(path: string, name: string) {
-    const stamp = await store.stamp(path).catch(() => null);
-    if (stamp === null) return index.delete(path);
-    if (index.get(path)?.stamp === stamp) return;
-    // Read after the stamp: if it changes in between, the next search reads it again.
+  async function refresh({ path, name, stamp }: { path: string; name: string; stamp: string }) {
+    // Read after the stamp: if the file changes in between, the next search reads it again.
     // A damaged drawing can still be found by its name.
     const content = await store.read(path).then((read) => read.content, () => "");
     const lines = linesIn(content);
-    const haystack = [normalise(name), ...lines.map((line) => line.normalised)].join("\n");
-    index.set(path, { stamp, name, folder: parentOf(path), lines, haystack });
+    const normalisedName = normalise(name);
+    const haystack = [normalisedName, ...lines.map((line) => line.normalised)].join("\n");
+    index.set(path, { stamp, name, normalisedName, folder: parentOf(path), lines, haystack });
   }
 
   function catchUp() {
@@ -174,17 +182,24 @@ export function createSearch(store: Store) {
       const byContent: SearchResult[] = [];
       for (const [path, entry] of index) {
         const found = { path, name: entry.name, folder: entry.folder };
-        const scores = typed.map((word) => nameScore(word, normalise(entry.name)));
-        if (scores.every((score) => score > 0)) {
-          byName.push({ ...found, match: "name", score: scores.reduce((sum, score) => sum + score, 0) });
-        } else if (typed.every((word) => entry.haystack.includes(word))) {
-          byContent.push({ ...found, match: "content", excerpt: excerpt(entry.lines, typed) });
+        let score = 0;
+        for (const word of typed) {
+          const matched = nameScore(word, entry.normalisedName);
+          if (matched === 0) {
+            score = -1;
+            break;
+          }
+          score += matched;
         }
+        if (score >= 0) byName.push({ ...found, match: "name", score });
+        else if (typed.every((word) => entry.haystack.includes(word))) byContent.push({ ...found, match: "content" });
       }
       const alphabetically = (a: SearchResult, b: SearchResult) => collator.compare(a.name, b.name) || collator.compare(a.path, b.path);
       byName.sort((a, b) => b.score - a.score || alphabetically(a, b));
       byContent.sort(alphabetically);
-      return [...byName.map(({ score: _, ...result }) => result), ...byContent].slice(0, LIMIT);
+      return [...byName.map(({ score: _, ...result }) => result), ...byContent]
+        .slice(0, LIMIT)
+        .map((result) => (result.match === "content" ? { ...result, excerpt: excerpt(index.get(result.path)!.lines, typed) } : result));
     },
   };
 }
