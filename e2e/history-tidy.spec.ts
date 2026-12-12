@@ -1,7 +1,9 @@
 import { execFile } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { create, drawingWith, etagOf, getVersions, move, saveDrawing } from "./api";
+import { openApp } from "./editor";
 import { expect, test, type App } from "./fixtures";
 
 /** What git says about how the app's private history is stored. */
@@ -37,5 +39,35 @@ test.describe("after many versions", () => {
     // The versions kept so far were moved into a pack. (A fresh repository has none.)
     await expect.poll(async () => (await storage(app))["in-pack"]).toBeGreaterThan(0);
     expect((await getVersions(app, "a.excalidraw")).length).toBeGreaterThanOrEqual(7);
+  });
+});
+
+/** Bytes the history takes on disk, as git counts them. */
+const size = async (app: App) => {
+  const { size, "size-pack": packed, "size-garbage": garbage } = await storage(app);
+  return (size + packed + garbage) * 1024;
+};
+
+test.describe("when the history is large", () => {
+  // Small enough for a test to go over, and nothing packed without being asked.
+  test.use({ appEnv: { HISTORY_WARN_BYTES: "400000", HISTORY_HOUSEKEEPING_EVERY: "1000" } });
+
+  test("a notice warns about it, and tidying makes it smaller and keeps every version", async ({ page, app }) => {
+    // Versions that differ a little in a lot of content, kept loose as git first stores them.
+    const bulk = randomBytes(75_000).toString("base64");
+    await keepVersions(app, 8, (n) => drawingWith(`v${n}`, bulk));
+    const versions = await getVersions(app, "a.excalidraw");
+    const before = await size(app);
+    expect(before).toBeGreaterThan(400_000);
+
+    await openApp(page, app);
+
+    const notice = page.getByRole("alert").filter({ hasText: "history" });
+    await expect(notice).toContainText("Version history is taking up");
+    await notice.getByRole("button", { name: "Tidy history" }).click();
+
+    await expect(notice).toBeHidden();
+    expect(await size(app)).toBeLessThan(before / 2);
+    expect(await getVersions(app, "a.excalidraw")).toEqual(versions);
   });
 });

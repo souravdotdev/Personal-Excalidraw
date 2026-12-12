@@ -213,6 +213,11 @@ export async function readHistoryStatus(): Promise<HistoryStatus> {
   return (await request("/api/history/status", { cache: "no-store", signal: AbortSignal.timeout(10_000) })).json();
 }
 
+/** Makes the history as small as it can be, keeping every Version. */
+export async function tidyHistory(): Promise<HistoryStatus> {
+  return (await request("/api/history/tidy", { method: "POST" })).json();
+}
+
 /** The kept Versions of a drawing, newest first. */
 export async function readVersions(path: string): Promise<Version[]> {
   const response = await request(`/api/history?path=${encodeURIComponent(path)}`, { cache: "no-store" });
