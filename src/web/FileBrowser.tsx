@@ -143,6 +143,11 @@ export function FileBrowser({ tree, folder, openPath, actions, viewOnly, shown, 
               {item.label}
             </button>
           ))}
+          {node.type === "drawing" && (
+            <button role="menuitem" onClick={() => submit(() => actions.duplicate(node.path))}>
+              Duplicate
+            </button>
+          )}
           <button className="danger" role="menuitem" onClick={() => submit(() => actions.moveToTrash(node.path))}>
             Move to trash
           </button>

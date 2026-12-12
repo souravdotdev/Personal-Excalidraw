@@ -292,7 +292,7 @@ export function createStore(root: string) {
   }
 
   /** Writes the content to a staging file and flushes it to disk. */
-  async function stage(content: string): Promise<string> {
+  async function stage(content: string | Buffer): Promise<string> {
     const dir = join(root, APP_DIR, "tmp");
     await mkdir(dir, { recursive: true });
     const file = join(dir, randomUUID());
@@ -568,6 +568,40 @@ export function createStore(root: string) {
         await trash.clear();
         const staging = join(root, APP_DIR, "tmp");
         for (const name of await readdir(staging).catch(() => [])) await rm(join(staging, name), { recursive: true, force: true });
+      });
+    },
+
+    /**
+     * Copies a drawing, as it is on disk, next to the original as "Name copy",
+     * or "Name copy 2" and so on if that is taken. Never overwrites. Returns
+     * where the copy is.
+     */
+    async duplicate(path: string): Promise<{ path: string }> {
+      const file = await resolveDrawing(path);
+      return serialised(async () => {
+        const bytes = await readBytes(file, path);
+        if (!isDrawing(bytes.toString("utf8"))) {
+          throw new StoreError("damaged", `${path} is damaged or isn't an Excalidraw drawing`);
+        }
+        const slash = path.lastIndexOf("/");
+        const parent = path.slice(0, Math.max(slash, 0));
+        const stem = path.slice(slash + 1, -DRAWING_EXTENSION.length);
+        const staged = await stage(bytes);
+        try {
+          for (let number = 1; ; number++) {
+            const candidate = `${stem} copy${number === 1 ? "" : ` ${number}`}${DRAWING_EXTENSION}`;
+            try {
+              await addWithoutOverwriting(staged, join(dirname(file), candidate));
+            } catch (error) {
+              if (isErrno(error, "EEXIST")) continue;
+              throw error;
+            }
+            await syncDirectory(dirname(file));
+            return { path: parent ? `${parent}/${candidate}` : candidate };
+          }
+        } finally {
+          await rm(staged, { force: true });
+        }
       });
     },
 

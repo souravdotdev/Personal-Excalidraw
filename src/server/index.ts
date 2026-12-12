@@ -145,6 +145,9 @@ const appOnly: MiddlewareHandler = async (c, next) => {
 app.use("/api/browse/*", appOnly);
 app.use("/api/browse", appOnly);
 app.use("/api/drawings-folder", appOnly);
+app.use("/api/duplicate", appOnly);
+
+app.post("/api/duplicate", async (c) => c.json(await store.duplicate(pathOf(c)), 201));
 
 app.get("/api/browse", async (c) => c.json(await folders.list(c.req.query("path"))));
 
