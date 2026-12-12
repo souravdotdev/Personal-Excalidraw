@@ -1,0 +1,49 @@
+// Exporting a drawing to SVG and PNG files beside it, only when asked.
+import { readdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { Page } from "@playwright/test";
+import { drawingWith } from "./api";
+import { drawRectangle, expectOpen, openApp, openDrawing } from "./editor";
+import { expect, test, type App } from "./fixtures";
+
+const exportDialog = (page: Page) => page.getByRole("dialog", { name: "Export to folder" });
+
+/** Opens the export dialog from the editor's menu. */
+async function exportFromEditor(page: Page) {
+  await page.getByTestId("main-menu-trigger").click();
+  await page.getByTestId("export-to-folder").click();
+  await expect(exportDialog(page)).toBeVisible();
+}
+
+/** Everything in a folder of the drawings folder, hidden app data aside. */
+const filesIn = async (app: App, folder = "") =>
+  (await readdir(join(app.dir, folder))).filter((name) => !name.startsWith(".")).sort();
+
+const isPng = (bytes: Buffer) => bytes.subarray(1, 4).toString() === "PNG";
+
+test("Export writes the chosen formats beside the drawing, and nothing is written before", async ({ page, app }) => {
+  await app.write("Work/Plan.excalidraw", drawingWith("box"));
+  await openApp(page, app);
+  await openDrawing(page, "Work/Plan.excalidraw");
+
+  await exportFromEditor(page);
+  const dialog = exportDialog(page);
+  // The defaults.
+  await expect(dialog.getByRole("checkbox", { name: "SVG" })).toBeChecked();
+  await expect(dialog.getByRole("checkbox", { name: "PNG" })).toBeChecked();
+  await expect(dialog.getByRole("checkbox", { name: "Embed the drawing" })).toBeChecked();
+  await expect(dialog.getByRole("combobox", { name: "PNG scale" })).toHaveValue("2");
+  expect(await filesIn(app, "Work")).toEqual(["Plan.excalidraw"]);
+
+  await dialog.getByRole("button", { name: "Export", exact: true }).click();
+
+  const report = dialog.getByRole("status");
+  await expect(report).toContainText("Plan.excalidraw.svg");
+  await expect(report).toContainText("Plan.excalidraw.png");
+  await expect(report).toContainText(/\d+(\.\d+)? (B|KB|MB)/);
+  expect(await filesIn(app, "Work")).toEqual(["Plan.excalidraw", "Plan.excalidraw.png", "Plan.excalidraw.svg"]);
+  expect(await readFile(join(app.dir, "Work/Plan.excalidraw.svg"), "utf8")).toMatch(/^<svg/);
+  expect(isPng(await readFile(join(app.dir, "Work/Plan.excalidraw.png")))).toBe(true);
+  // The tree shows only drawings.
+  await expectOpen(page, "Work/Plan.excalidraw");
+});

@@ -3,6 +3,9 @@ import type {
   ErrorBody,
   DrawingsFolder,
   ErrorCode,
+  ExportedFile,
+  ExportFormat,
+  ExportRequest,
   FolderListing,
   IconCategory,
   IconSearchResult,
@@ -202,4 +205,25 @@ export async function createBrowsedFolder(parent: string, name: string): Promise
     body: JSON.stringify({ parent, name }),
   });
   return (await response.json()).path;
+}
+
+const exportUrl = (path: string) => `/api/export?path=${encodeURIComponent(path)}`;
+
+/** The names of the drawing's exports already on disk. */
+export async function readExports(path: string): Promise<string[]> {
+  return (await (await request(exportUrl(path), { cache: "no-store" })).json()).existing;
+}
+
+/** Writes exports beside the drawing. Files of the same name are only replaced if `replace` is true. */
+export async function writeExports(
+  path: string,
+  files: { format: ExportFormat; base64: string }[],
+  replace: boolean,
+): Promise<ExportedFile[]> {
+  const response = await request(exportUrl(path), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ replace, files } satisfies ExportRequest),
+  });
+  return (await response.json()).written;
 }

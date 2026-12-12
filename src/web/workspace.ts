@@ -3,7 +3,7 @@ import { loadFromBlob, serializeAsJSON } from "@excalidraw/excalidraw";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { isPlainName, PLAIN_NAME_RULE } from "../shared/names";
-import { DRAWING_EXTENSION, type DrawingsFolder, type TreeNode } from "../shared/protocol";
+import { DRAWING_EXTENSION, type DrawingsFolder, type ExportedFile, type TreeNode } from "../shared/protocol";
 import {
   ApiError,
   createDrawing,
@@ -17,10 +17,12 @@ import {
   restoreFromTrash,
   saveDrawing,
   selectDrawingsFolder,
+  writeExports,
 } from "./api";
 import { connectBridge } from "./bridgeClient";
 import { createClaudeRequests } from "./claudeRequests";
 import type { EditorHandle, OpenDrawing } from "./Editor";
+import { renderExports, type ExportOptions } from "./exportFiles";
 import { toDrawing } from "./fileDrop";
 import { drawingName, fileName, flatten, isWithin, join, parentOf } from "./paths";
 
@@ -73,6 +75,11 @@ export interface Actions {
   restore(id: string): Promise<string>;
   /** Keeps drawings in another folder, once the open drawing is saved. */
   chooseFolder(path: string): Promise<void>;
+  /**
+   * Writes the drawing's exports beside it, once it is saved if it's the open
+   * one. Files of the same name are only replaced if `replace` is true.
+   */
+  exportDrawing(path: string, options: ExportOptions, replace: boolean): Promise<ExportedFile[]>;
 }
 
 /** A name the user typed, as a file or folder name. */
@@ -457,6 +464,13 @@ export function useWorkspace() {
           // If the switch failed, this opens the same drawing again.
           if (current.current.status === "loading") show(await load(await startingPath(await readTree())));
         }
+      }),
+    exportDrawing: (path, options, replace) =>
+      inTurn(async () => {
+        // So that the files match what is on screen.
+        if (pathOf(current.current) === path) await saveOpen("nothing was exported");
+        const { content } = await readDrawing(path);
+        return writeExports(path, await renderExports(content, options), replace);
       }),
   };
 
