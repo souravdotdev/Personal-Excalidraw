@@ -4,9 +4,7 @@ import type { IconifyJSON } from "@iconify/types";
 import { COMMON_ICONS } from "../src/server/common-icons";
 import { openApp } from "./editor";
 import { expect, test, type App } from "./fixtures";
-import { openIcons, searchIcons } from "./icons";
-
-const ids = (result: { icons: { id: string }[] }) => result.icons.map((icon) => icon.id);
+import { browseAll, ids, openIcons, searchIcons } from "./icons";
 
 /** The AWS and Azure sets are downloaded while building, so may be missing. */
 const isOptional = (id: string) => /^(aws|azure):/.test(id);
@@ -21,16 +19,7 @@ function setIds(prefix: string): string[] {
   return Object.entries(icons).flatMap(([name, { hidden }]) => (hidden ? [] : [`${prefix}:${name}`]));
 }
 
-/** Everything in a category, a page at a time. */
-async function browseAll(app: App, category: string) {
-  const all: string[] = [];
-  for (let offset = 0, total = 1; offset < total; offset += 200) {
-    const page = await searchIcons(app, { category, offset, limit: 200 });
-    total = page.total;
-    all.push(...ids(page));
-  }
-  return all;
-}
+const browseIds = async (app: App, category: string) => ids({ icons: await browseAll(app, category) });
 
 test("All opens on the common icons, in list order", async ({ app }) => {
   const found = ids(await searchIcons(app, { limit: 200 }));
@@ -58,16 +47,16 @@ test("everything else follows in its usual order, and pages never repeat or skip
   const usual = ["logos", "devicon", "simple-icons"].flatMap(setIds);
   const own = COMMON_ICONS.filter((id) => usual.includes(id));
 
-  expect(await browseAll(app, "tech")).toEqual([...own, ...usual.filter((id) => !own.includes(id))]);
+  expect(await browseIds(app, "tech")).toEqual([...own, ...usual.filter((id) => !own.includes(id))]);
 
-  const all = await browseAll(app, "");
+  const all = await browseIds(app, "");
   expect(new Set(all).size).toBe(all.length);
 });
 
 test("other categories and typed searches are ordered as before", async ({ app }) => {
   // Some of Google Cloud's are on the list, but only All leads with them.
   expect(COMMON_ICONS).toContain("gcp:cloud-run");
-  expect(await browseAll(app, "gcp")).toEqual(setIds("gcp"));
+  expect(await browseIds(app, "gcp")).toEqual(setIds("gcp"));
   const [shape] = ids(await searchIcons(app, { category: "system-design" }));
   expect(shape).toBe("system-design:server");
 

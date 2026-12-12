@@ -1,10 +1,8 @@
 // These need the image build to have reached AWS's and Microsoft's download servers.
 import { COMMON_ICONS } from "../src/server/common-icons";
 import { openApp } from "./editor";
-import { searchIcons } from "./icons";
+import { ids, searchIcons } from "./icons";
 import { expect, test, type App } from "./fixtures";
-
-const ids = (result: { icons: { id: string }[] }) => result.icons.map((icon) => icon.id);
 
 async function expectSvg(app: App, id: string) {
   const response = await fetch(`${app.url}/api/icons/svg?id=${id}`);

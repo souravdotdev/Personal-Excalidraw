@@ -2,18 +2,7 @@
 import type { Page } from "@playwright/test";
 import { openApp } from "./editor";
 import { expect, test, type App } from "./fixtures";
-import { insertButton, openIcons, searchBox, searchIcons } from "./icons";
-
-/** Everything in a category, a page at a time. */
-async function browseAll(app: App, category: string) {
-  const all = [];
-  for (let offset = 0, total = 1; offset < total; offset += 200) {
-    const page = await searchIcons(app, { category, offset, limit: 200 });
-    total = page.total;
-    all.push(...page.icons);
-  }
-  return all;
-}
+import { browseAll, ids, insertButton, openIcons, searchBox, searchIcons } from "./icons";
 
 test("the Symbols category holds outline symbols only, with no filled variants or brand logos", async ({ app }) => {
   const symbols = await browseAll(app, "symbols");
@@ -41,8 +30,6 @@ test("Symbols can be browsed in the panel", async ({ page, app }) => {
   await expect(results).toHaveCount(60);
   await expect(results.filter({ hasNot: page.locator('img[src*="tabler"]') })).toHaveCount(0);
 });
-
-const ids = (result: { icons: { id: string }[] }) => result.icons.map((icon) => icon.id);
 
 test("searching for a part that isn't a brand finds a symbol", async ({ app }) => {
   for (const q of ["API", "webhook", "function"]) {
