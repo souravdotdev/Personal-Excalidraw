@@ -122,7 +122,10 @@ export function createHistory(root: string) {
   function prepare(): Promise<void> {
     ready ??= (async () => {
       // git makes the repository's own folder, but not the folders above it.
-      await mkdir(gitDir, { recursive: true });
+      // Never the drawings folder itself, though: if that is gone, it stays gone.
+      await mkdir(join(root, APP_DIR)).catch((error: NodeJS.ErrnoException) => {
+        if (error.code !== "EEXIST") throw error;
+      });
       await git(["init", "--quiet"]);
       // Only the user's drawings: not the app's own data, nor exports.
       await mkdir(join(gitDir, "info"), { recursive: true });
