@@ -123,6 +123,20 @@ all under the SIL Open Font License 1.1. Their licences are in
 [assets/fonts](assets/fonts) and are served beside the fonts at
 `/fonts/note/`.
 
+## The Snippets panel
+
+**Snippets**, next to **Icons** at the top right, keeps the code snippets and
+notes you reuse. Write a new one there (**New code snippet**, **New note**), or
+select one in a drawing and press **Save to Snippets** above it. Each shows a
+preview and its name; the search box finds them by name and by what they say.
+One click inserts a copy into the drawing. The **…** menu edits, renames or
+deletes one (deleting asks first). Editing a saved snippet never changes the
+copies already in drawings.
+
+Each saved snippet is one small JSON file in `.excalidraw-app/snippets/` inside
+the drawings folder, so it survives restarts and each drawings folder has its
+own. The panel isn't offered in a view-only tab.
+
 ## Shapes and your library
 
 The system design and wireframe shapes come from MIT-licensed community
