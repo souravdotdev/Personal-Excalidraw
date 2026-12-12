@@ -28,6 +28,14 @@ async function picture(content: string): Promise<SVGSVGElement> {
   return svg;
 }
 
+/** What can be done with a Version of the open drawing. Each rejects with the reason it failed. */
+export interface Restore {
+  /** Puts the version back into the open drawing, once its current state is kept. */
+  into(path: string, version: Version): Promise<void>;
+  /** Makes a new drawing of the version beside the original, which stays as it is. */
+  asCopy(path: string, version: Version): Promise<void>;
+}
+
 /** Shows one version's picture, without touching the open drawing. */
 function Preview({ path, version }: { path: string; version: Version }) {
   const holder = useRef<HTMLDivElement>(null);
@@ -64,11 +72,12 @@ function Preview({ path, version }: { path: string; version: Version }) {
   );
 }
 
-function HistoryDialog({ path, onClose }: { path: string; onClose: () => void }) {
+function HistoryDialog({ path, restore, onClose }: { path: string; restore?: Restore; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [versions, setVersions] = useState<Version[]>();
   const [selected, setSelected] = useState<string>();
   const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     dialog.current!.showModal();
@@ -84,6 +93,20 @@ function HistoryDialog({ path, onClose }: { path: string; onClose: () => void })
   const shown = versions?.find((version) => version.id === selected);
 
   const keepFromEditor = (event: { stopPropagation(): void }) => event.stopPropagation();
+
+  /** Does something with the shown version, and closes the dialog once it worked. */
+  async function act(action: (path: string, version: Version) => Promise<void>) {
+    if (!shown) return;
+    setBusy(true);
+    setError(undefined);
+    try {
+      await action(path, shown);
+      dialog.current?.close();
+    } catch (failure) {
+      setError((failure as Error).message);
+      setBusy(false);
+    }
+  }
 
   // Outside the editor's own markup, so that its styles don't apply. Keys and
   // pointers are kept from it too: Delete here must not delete a shape.
@@ -122,7 +145,21 @@ function HistoryDialog({ path, onClose }: { path: string; onClose: () => void })
               </li>
             ))}
           </ul>
-          {shown && <Preview path={path} version={shown} />}
+          {shown && (
+            <div className="history-shown">
+              <Preview path={path} version={shown} />
+              {restore && (
+                <footer className="history-actions">
+                  <button disabled={busy} onClick={() => act(restore.asCopy)}>
+                    Restore as copy
+                  </button>
+                  <button className="primary" disabled={busy} onClick={() => act(restore.into)}>
+                    Restore
+                  </button>
+                </footer>
+              )}
+            </div>
+          )}
         </div>
       )}
     </dialog>,
@@ -131,7 +168,7 @@ function HistoryDialog({ path, onClose }: { path: string; onClose: () => void })
 }
 
 /** Opens the open drawing's history. */
-export function HistoryButton({ path }: { path: string }) {
+export function HistoryButton({ path, restore }: { path: string; restore?: Restore }) {
   const [shown, setShown] = useState(false);
   return (
     <>
@@ -139,7 +176,17 @@ export function HistoryButton({ path }: { path: string }) {
         <HistoryGlyph />
         History
       </button>
-      {shown && <HistoryDialog path={path} onClose={() => setShown(false)} />}
+      {shown && (
+        <HistoryDialog
+          path={path}
+          restore={restore}
+          onClose={() => {
+            setShown(false);
+            // The editor only hears shortcuts, such as undo, while it has the focus.
+            document.querySelector<HTMLElement>(".excalidraw-container")?.focus();
+          }}
+        />
+      )}
     </>
   );
 }

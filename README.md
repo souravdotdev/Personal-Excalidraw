@@ -102,6 +102,12 @@ the app stops. Press **History** at the top right of the editor to see the open
 drawing's versions, newest first, and preview one. Previewing never changes the
 drawing.
 
+**Restore** puts the selected version back into the open drawing; one Cmd+Z
+undoes it. What the drawing showed before is kept as a version first, so a
+restore never loses anything. **Restore as copy** makes a new drawing,
+"Name (restored <date>)", beside the original and opens it, leaving the
+original as it is.
+
 The history is a private git repository in `.excalidraw-app/history.git`, inside
 your drawings folder. It holds only drawings (no exports, other files or app
 data), and if your drawings folder is inside a git repository of your own, that

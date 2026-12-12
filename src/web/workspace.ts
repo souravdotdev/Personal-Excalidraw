@@ -3,18 +3,20 @@ import { loadFromBlob, serializeAsJSON } from "@excalidraw/excalidraw";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { isPlainName, PLAIN_NAME_RULE } from "../shared/names";
-import { DRAWING_EXTENSION, type DrawingsFolder, type ExportedFile, type TreeNode } from "../shared/protocol";
+import { DRAWING_EXTENSION, type DrawingsFolder, type ExportedFile, type TreeNode, type Version } from "../shared/protocol";
 import {
   ApiError,
   createDrawing,
   createFolder,
   duplicateDrawing,
+  keepVersion,
   move,
   moveToTrash,
   readDrawing,
   readDrawingsFolder,
   readHash,
   readTree,
+  readVersion,
   restoreFromTrash,
   saveDrawing,
   selectDrawingsFolder,
@@ -83,6 +85,13 @@ export interface Actions {
    * one. Files of the same name are only replaced if `replace` is true.
    */
   exportDrawing(path: string, options: ExportOptions, replace: boolean): Promise<ExportedFile[]>;
+  /**
+   * Puts a Version back into the open drawing `path`, as one undo step, once
+   * what it shows now is kept in the history.
+   */
+  restoreVersion(path: string, version: Version): Promise<void>;
+  /** Makes a new drawing of a Version, "Name (restored <date>)" beside the original, and opens it. */
+  restoreVersionAsCopy(path: string, version: Version): Promise<void>;
 }
 
 /** A name the user typed, as a file or folder name. */
@@ -111,12 +120,12 @@ async function createUnderFreeName(folder: string, name: string, content: string
 const nameFor = (file: File) =>
   file.name.replace(/(\.excalidraw)?(\.(png|svg|json))?$/i, "").replace(/^[.\s]+/, "") || "Imported";
 
-/** The time now, in a form that can go in a file name: "2026-01-31 14.05.09". */
-function timestamp(): string {
-  const now = new Date();
+/** A time, in a form that can go in a file name: "2026-01-31 14.05.09", or "2026-01-31 14.05" without seconds. */
+function timestamp(now = new Date(), seconds = true): string {
   const two = (n: number) => String(n).padStart(2, "0");
   const date = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
-  return `${date} ${two(now.getHours())}.${two(now.getMinutes())}.${two(now.getSeconds())}`;
+  const time = `${two(now.getHours())}.${two(now.getMinutes())}`;
+  return `${date} ${time}${seconds ? `.${two(now.getSeconds())}` : ""}`;
 }
 
 let openings = 0;
@@ -480,6 +489,23 @@ export function useWorkspace() {
         if (pathOf(current.current) === path) await saveOpen("nothing was exported");
         const { content } = await readDrawing(path);
         return writeExports(path, await renderExports(content, options), replace);
+      }),
+    restoreVersion: (path, version) =>
+      inTurn(async () => {
+        const open = editor.current;
+        if (pathOf(current.current) !== path || !open) throw new Error("The drawing isn't open any more.");
+        const content = await readVersion(path, version.id);
+        // On disk and then in the history, so that restoring can't lose it.
+        await saveOpen("the version wasn't restored");
+        await keepVersion();
+        await open.showVersion(content);
+      }),
+    restoreVersionAsCopy: (path, version) =>
+      andRefresh(async () => {
+        const content = await readVersion(path, version.id);
+        const name = `${drawingName(path)} (restored ${timestamp(new Date(version.date), false)})`;
+        const copy = await createUnderFreeName(parentOf(path), name, content);
+        await switchTo(copy.path);
       }),
   };
 
