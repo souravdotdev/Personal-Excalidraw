@@ -37,7 +37,11 @@ export const LANGUAGES = [
 
 export type Language = (typeof LANGUAGES)[number]["id"];
 
-export type SnippetTheme = "dark" | "light";
+export const SNIPPET_THEMES = ["dark", "light"] as const;
+
+export type SnippetTheme = (typeof SNIPPET_THEMES)[number];
+
+export const isSnippetTheme = (value: unknown): value is SnippetTheme => SNIPPET_THEMES.includes(value as SnippetTheme);
 
 /** What a code snippet is drawn from. */
 export interface CodeSource {

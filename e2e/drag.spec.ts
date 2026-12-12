@@ -28,11 +28,20 @@ test("a folder dropped onto another folder moves into it, with everything inside
 
 test("a folder can't be dropped into itself or into a folder inside it", async ({ page, app }) => {
   await app.write("Work/Sub/a.excalidraw", drawingWith("a"));
+  await app.write("b.excalidraw", drawingWith("b"));
   await openApp(page, app);
+  const moves: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/move") moves.push(request.postData() ?? "");
+  });
 
   await entry(page, "Work").dragTo(entry(page, "Work/Sub"));
   await entry(page, "Work").dragTo(entry(page, "Work"), { targetPosition: { x: 120, y: 10 } });
+  // A drop that does move: once it shows, the ones before it have done whatever they would.
+  await entry(page, "b.excalidraw").dragTo(entry(page, "Work"));
+  await expect(entry(page, "Work/b.excalidraw")).toBeVisible();
 
+  expect(moves).toHaveLength(1);
   await expect(sidebar(page).getByRole("alert")).toBeHidden();
   await expect(entry(page, "Work/Sub/a.excalidraw")).toBeVisible();
   expect(await app.read("Work/Sub/a.excalidraw")).toBe(drawingWith("a"));

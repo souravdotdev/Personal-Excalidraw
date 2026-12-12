@@ -70,4 +70,18 @@ test.describe("when the history is large", () => {
     expect(await size(app)).toBeLessThan(before / 2);
     expect(await getVersions(app, "a.excalidraw")).toEqual(versions);
   });
+
+  test("a view-only tab says so too, but can't tidy", async ({ page: first, app }) => {
+    const bulk = randomBytes(75_000).toString("base64");
+    await keepVersions(app, 8, (n) => drawingWith(`v${n}`, bulk));
+    await openApp(first, app);
+    const second = await first.context().newPage();
+    await openApp(second, app);
+    await expect(first.getByText("this one is view-only")).toBeVisible();
+
+    const notice = first.getByRole("alert").filter({ hasText: "history" });
+    await expect(notice).toContainText("Version history is taking up");
+    await expect(notice.getByRole("button", { name: "Tidy history" })).toHaveCount(0);
+    await expect(second.getByRole("alert").filter({ hasText: "history" }).getByRole("button", { name: "Tidy history" })).toBeVisible();
+  });
 });

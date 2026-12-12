@@ -8,6 +8,7 @@ import { readFile } from "node:fs/promises";
 import { createHighlighterCore, type HighlighterCore, type ThemedToken } from "shiki/core";
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 import {
+  isSnippetTheme,
   LANGUAGES,
   MAX_CHARACTERS,
   MAX_LINES,
@@ -109,7 +110,7 @@ export function parseCodeSource(body: unknown): CodeSource {
   if (!LANGUAGES.some((known) => known.id === language)) {
     throw new StoreError("invalid-content", `There is no language called "${String(language)}"`);
   }
-  if (theme !== "dark" && theme !== "light") throw new StoreError("invalid-content", "The theme is dark or light");
+  if (!isSnippetTheme(theme)) throw new StoreError("invalid-content", "The theme is dark or light");
   if (source.length > MAX_CHARACTERS) {
     throw new StoreError("invalid-content", `That's too long for a snippet: at most ${MAX_CHARACTERS.toLocaleString("en")} characters`);
   }

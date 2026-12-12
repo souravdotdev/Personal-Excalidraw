@@ -263,7 +263,7 @@ export function FileBrowser({ tree, folder, openPath, actions, viewOnly, shown, 
         <h2>Drawings</h2>
         <div className="file-header-actions">
           <button
-            className="sidebar-hide"
+            className="sidebar-icon-button"
             aria-label="Search drawings"
             aria-haspopup="dialog"
             title={`Search drawings (${navigator.platform.startsWith("Mac") ? "⌘" : "Ctrl+"}P)`}
@@ -271,7 +271,7 @@ export function FileBrowser({ tree, folder, openPath, actions, viewOnly, shown, 
           >
             <SearchGlyph />
           </button>
-          <button className="sidebar-hide" aria-label="Hide sidebar" title="Hide sidebar" onClick={onHide}>
+          <button className="sidebar-icon-button" aria-label="Hide sidebar" title="Hide sidebar" onClick={onHide}>
             <SidebarGlyph />
           </button>
         </div>

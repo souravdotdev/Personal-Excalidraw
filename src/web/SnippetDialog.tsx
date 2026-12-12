@@ -1,6 +1,6 @@
 // Writing or changing a Snippet (code or a Note), with a preview of its picture.
 import { useEffect, useRef, useState, type KeyboardEvent, type SyntheticEvent } from "react";
-import { LANGUAGES, type CodeSource, type Language, type Snippet, type SnippetTheme } from "../shared/snippet";
+import { LANGUAGES, SNIPPET_THEMES, type CodeSource, type Language, type Snippet, type SnippetTheme } from "../shared/snippet";
 import { drawCode, drawNote, type SnippetPicture } from "./snippets";
 
 /** How long typing has to pause before the preview is drawn again. */
@@ -118,7 +118,7 @@ export function SnippetDialog({ kind, initial, name: initialName, onApply, onClo
   return (
     <dialog
       ref={dialog}
-      className="trash snippet-dialog"
+      className="app-dialog snippet-dialog"
       data-kind={kind}
       aria-labelledby="snippet-title"
       onClose={onClose}
@@ -162,7 +162,7 @@ export function SnippetDialog({ kind, initial, name: initialName, onApply, onClo
           <span className="snippet-hint">Markdown: headings, lists, tables, **bold**, *italic*, `code`</span>
         )}
         <div className="snippet-theme" role="radiogroup" aria-label="Theme">
-          {(["dark", "light"] as SnippetTheme[]).map((theme) => (
+          {SNIPPET_THEMES.map((theme) => (
             <label key={theme}>
               <input
                 type="radio"

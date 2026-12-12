@@ -8,17 +8,25 @@
 import { Lexer, type Token, type Tokens } from "marked";
 import { MAX_CHARACTERS, MAX_LINES, type NoteSource, type SnippetTheme } from "../shared/snippet";
 
-/** The fonts made by scripts/build-fonts.mjs, as base64 woff2. */
-interface NoteFonts {
-  heading: string;
-  regular: string;
-  bold: string;
-  italic: string;
-  boldItalic: string;
-  mono: string;
+type Face = "heading" | "regular" | "bold" | "italic" | "boldItalic" | "mono";
+
+/** One script's part of a face: the characters it holds, as a CSS unicode-range, and the font, as base64 woff2. */
+interface FontPart {
+  range: string;
+  woff2: string;
 }
 
-type Face = keyof NoteFonts;
+/** The fonts made by scripts/build-fonts.mjs. */
+type NoteFonts = Record<Face, FontPart[]>;
+
+/** Whether any of the code points falls in the unicode-range. */
+function covers(range: string, used: Set<number>): boolean {
+  return range.split(",").some((part) => {
+    const [from, to = from] = part.slice(2).split("-").map((hex) => parseInt(hex, 16));
+    for (const point of used) if (point >= from && point <= to) return true;
+    return false;
+  });
+}
 
 /** How each face is named and described, in the page and in the picture. */
 const FACES: Record<Face, { family: string; weight: number; style: "normal" | "italic" }> = {
@@ -83,12 +91,14 @@ function loadFonts(): Promise<NoteFonts> {
     if (!response.ok) throw new Error("The note fonts couldn't be loaded.");
     const data = (await response.json()) as NoteFonts;
     await Promise.all(
-      (Object.keys(FACES) as Face[]).map(async (face) => {
-        const { family, weight, style } = FACES[face];
-        const bytes = Uint8Array.from(atob(data[face]), (c) => c.charCodeAt(0));
-        const loaded = await new FontFace(family, bytes, { weight: String(weight), style }).load();
-        document.fonts.add(loaded);
-      }),
+      (Object.keys(FACES) as Face[]).flatMap((face) =>
+        data[face].map(async ({ range, woff2 }) => {
+          const { family, weight, style } = FACES[face];
+          const bytes = Uint8Array.from(atob(woff2), (c) => c.charCodeAt(0));
+          const loaded = await new FontFace(family, bytes, { weight: String(weight), style, unicodeRange: range }).load();
+          document.fonts.add(loaded);
+        }),
+      ),
     );
     return data;
   })().catch((error) => {
@@ -525,7 +535,9 @@ export async function renderNote({ source, theme }: NoteSource): Promise<string>
   check(source);
   const data = await loadFonts();
   const colours = COLOURS[theme];
-  const tokens = Lexer.lex(source.replace(/\r\n?/g, "\n"), { gfm: true });
+  // Characters XML can't hold would make the picture unloadable, so they're drawn as spaces.
+  const drawable = source.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f￾￿]/g, " ");
+  const tokens = Lexer.lex(drawable, { gfm: true });
   const base: Style = { face: "regular", size: BODY.size, colour: colours.text };
 
   // Once without wrapping to find how wide the text wants to be, then for real.
@@ -568,11 +580,18 @@ export async function renderNote({ source, theme }: NoteSource): Promise<string>
     return `${extras.join("")}<text>${spans.join("")}</text>`;
   });
 
+  // Only the parts of each face that hold characters of this note.
+  const used = new Set([...drawable].map((character) => character.codePointAt(0)!));
   const faceRules = (Object.keys(FACES) as Face[])
     .filter((face) => layout.faces.has(face))
-    .map((face) => {
+    .flatMap((face) => {
       const { family, weight, style } = FACES[face];
-      return `@font-face{font-family:"${family}";src:url(data:font/woff2;base64,${data[face]}) format("woff2");font-weight:${weight};font-style:${style}}`;
+      return data[face]
+        .filter(({ range }) => covers(range, used))
+        .map(
+          ({ range, woff2 }) =>
+            `@font-face{font-family:"${family}";src:url(data:font/woff2;base64,${woff2}) format("woff2");font-weight:${weight};font-style:${style};unicode-range:${range}}`,
+        );
     });
   const classRules = (Object.keys(FACES) as Face[]).map((face) => {
     const { family, weight, style } = FACES[face];

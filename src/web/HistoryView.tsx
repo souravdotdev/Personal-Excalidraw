@@ -4,6 +4,7 @@ import { exportToSvg, loadFromBlob } from "@excalidraw/excalidraw";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { HistoryStatus, Version } from "../shared/protocol";
+import { formatSize } from "../shared/text";
 import { readHistoryStatus, readVersion, readVersions, tidyHistory } from "./api";
 import { HistoryGlyph } from "./glyphs";
 import { drawingName } from "./paths";
@@ -113,7 +114,7 @@ function HistoryDialog({ path, restore, onClose }: { path: string; restore?: Res
   return createPortal(
     <dialog
       ref={dialog}
-      className="trash history-dialog"
+      className="app-dialog history-dialog"
       aria-labelledby="history-title"
       onClose={onClose}
       onKeyDown={keepFromEditor}
@@ -191,8 +192,6 @@ export function HistoryButton({ path, restore }: { path: string; restore?: Resto
   );
 }
 
-/** A size on disk, the way people say it. */
-const megabytes = (bytes: number) => `${(bytes / 1e6).toFixed(bytes < 10e6 ? 1 : 0)} MB`;
 
 type TidyState = { kind: "offer" } | { kind: "tidying" } | { kind: "done"; message: string };
 
@@ -200,7 +199,16 @@ type TidyState = { kind: "offer" } | { kind: "tidying" } | { kind: "done"; messa
  * Says so when the history has grown large, and offers to tidy it. Tidying
  * keeps every version; if the history is still large afterwards, it says so.
  */
-function LargeHistoryNotice({ bytes, onTidied }: { bytes: number; onTidied: (status: HistoryStatus) => void }) {
+function LargeHistoryNotice({
+  bytes,
+  viewOnly,
+  onTidied,
+}: {
+  bytes: number;
+  /** A view-only tab says how large the history is, but leaves tidying to the tab that edits. */
+  viewOnly: boolean;
+  onTidied: (status: HistoryStatus) => void;
+}) {
   const [state, setState] = useState<TidyState>({ kind: "offer" });
   const [dismissed, setDismissed] = useState(false);
 
@@ -209,7 +217,7 @@ function LargeHistoryNotice({ bytes, onTidied }: { bytes: number; onTidied: (sta
     try {
       const status = await tidyHistory();
       if (status.large) {
-        setState({ kind: "done", message: `Tidied, but version history still takes up ${megabytes(status.large.bytes)}.` });
+        setState({ kind: "done", message: `Tidied, but version history still takes up ${formatSize(status.large.bytes)}.` });
       }
       onTidied(status);
     } catch (error) {
@@ -224,10 +232,12 @@ function LargeHistoryNotice({ bytes, onTidied }: { bytes: number; onTidied: (sta
         <span>{state.message}</span>
       ) : (
         <>
-          <span>Version history is taking up {megabytes(bytes)}. Tidying packs it tightly and keeps every version.</span>
-          <button onClick={tidy} disabled={state.kind === "tidying"}>
-            {state.kind === "tidying" ? "Tidying…" : "Tidy history"}
-          </button>
+          <span>Version history is taking up {formatSize(bytes)}. Tidying packs it tightly and keeps every version.</span>
+          {!viewOnly && (
+            <button onClick={tidy} disabled={state.kind === "tidying"}>
+              {state.kind === "tidying" ? "Tidying…" : "Tidy history"}
+            </button>
+          )}
         </>
       )}
       <button onClick={() => setDismissed(true)}>Dismiss</button>
@@ -239,7 +249,7 @@ function LargeHistoryNotice({ bytes, onTidied }: { bytes: number; onTidied: (sta
  * Says so when versions aren't being kept (saving goes on regardless), and
  * when the history has grown large.
  */
-export function HistoryNotice() {
+export function HistoryNotice({ viewOnly }: { viewOnly: boolean }) {
   const [problem, setProblem] = useState<string>();
   const [dismissed, setDismissed] = useState<string>();
   const [large, setLarge] = useState<HistoryStatus["large"]>();
@@ -272,7 +282,7 @@ export function HistoryNotice() {
           <button onClick={() => setDismissed(problem)}>Dismiss</button>
         </div>
       )}
-      {large && <LargeHistoryNotice bytes={large.bytes} onTidied={(status) => setLarge(status.large)} />}
+      {large && <LargeHistoryNotice bytes={large.bytes} viewOnly={viewOnly} onTidied={(status) => setLarge(status.large)} />}
     </>
   );
 }

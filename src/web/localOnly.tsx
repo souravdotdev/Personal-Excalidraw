@@ -13,7 +13,7 @@ export const localOnlyProps = {
   validateEmbeddable: false,
 } satisfies ExcalidrawProps;
 
-/** A code card, for the menu item that adds a code snippet. */
+/** Angle brackets in a frame, for the menu item that adds a code snippet. */
 const CodeGlyph = (
   <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <rect x="2.5" y="3.5" width="15" height="13" rx="2.5" />

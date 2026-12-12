@@ -109,7 +109,7 @@ export function QuickSwitcher({ onOpen, onClose }: { onOpen: (path: string) => P
   return (
     <dialog
       ref={dialog}
-      className="trash switcher"
+      className="app-dialog switcher"
       aria-label="Quick switcher"
       onClose={onClose}
       onKeyDown={keepInside}

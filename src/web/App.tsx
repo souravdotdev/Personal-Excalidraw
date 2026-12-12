@@ -72,7 +72,7 @@ export function App() {
               onDismiss={dismissConflict}
             />
           )}
-          <HistoryNotice />
+          <HistoryNotice viewOnly={viewOnly} />
           {error && (
             <div className="notice" role="alert">
               <span>{error}</span>

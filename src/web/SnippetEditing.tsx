@@ -84,7 +84,7 @@ export function SnippetEditTriggers({ api, onEdit }: Props) {
   return (
     <div className="snippet-tools" style={{ left: button.left, top: button.top }}>
       <button
-        className="snippet-edit"
+        className="snippet-tool"
         aria-label="Edit snippet"
         onClick={() => {
           const found = selected();
@@ -94,7 +94,7 @@ export function SnippetEditTriggers({ api, onEdit }: Props) {
         Edit
       </button>
       <button
-        className="snippet-edit"
+        className="snippet-tool"
         onClick={() => {
           const found = selected();
           if (!found) return;

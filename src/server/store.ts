@@ -29,7 +29,7 @@ import {
 import { createTrash } from "./trash";
 
 /** The app's own hidden directory inside the drawings folder. */
-const APP_DIR = ".excalidraw-app";
+export const APP_DIR = ".excalidraw-app";
 /** The user's own saved shapes, inside it. */
 const LIBRARY_FILE = "library.excalidrawlib";
 /** The user's saved Snippets, one file each, inside it. */
@@ -51,6 +51,9 @@ const EDIT_COPY_WINDOW_MS = Number(process.env.EDIT_COPY_WINDOW_MS ?? 10 * 60_00
 
 /** Set by tests, to behave as on a disk that can't make hard links. */
 const SIMULATE_NO_HARD_LINKS = process.env.SIMULATE_NO_HARD_LINKS === "1";
+
+/** Set by tests, to behave as if the disk refused to write the export of this format. */
+const SIMULATE_EXPORT_FAILURE = process.env.SIMULATE_EXPORT_FAILURE;
 
 /** What link() fails with on a disk without hard links (FAT, exFAT, some network shares). */
 const NO_HARD_LINKS = new Set(["EPERM", "ENOTSUP", "EOPNOTSUPP", "ENOSYS", "EXDEV", "EACCES"]);
@@ -104,20 +107,43 @@ export interface HistoryEvents {
   /**
    * Keeps a version now, if anything changed. Called before and after a rename,
    * move, trash or restore, so that the history shows each cleanly. Never fails.
+   * With `waitMs`, settles after that long at the latest.
    */
-  record(message: string): Promise<void>;
+  record(message: string, waitMs?: number): Promise<void>;
 }
 
-/** Runs a change to the drawings folder with a version kept just before it and just after. */
-async function recorded<T>(history: HistoryEvents | undefined, message: string, change: () => Promise<T>): Promise<T> {
-  await history?.record("Edited");
-  const result = await change();
-  await history?.record(message);
-  return result;
-}
+/** The longest a rename, move, trash or restore waits for the version kept before it, and for the one after. */
+const VERSION_WAIT_MS = 5000;
 
 export function createStore(root: string, history?: HistoryEvents) {
   const trash = createTrash(join(root, APP_DIR, "trash"));
+
+  /** Settles when the last change queued so far is done. */
+  let queue: Promise<unknown> = Promise.resolve();
+
+  /**
+   * Runs changes to the drawings folder one at a time, so that a save can't
+   * interleave with a move of the same file or of a folder above it.
+   */
+  function serialised<T>(change: () => Promise<T>): Promise<T> {
+    const result = queue.then(change);
+    queue = result.catch(() => {});
+    return result;
+  }
+
+  /**
+   * Runs a change to the drawings folder with a version kept just before it and
+   * just after. Git never runs inside the store's queue, so a save never waits
+   * on it. The change itself waits a little for each version, and goes on
+   * without it when git is slow: the version is then kept later, in the
+   * history's own queue.
+   */
+  async function recorded<T>(message: string, change: () => Promise<T>): Promise<T> {
+    await history?.record("Edited", VERSION_WAIT_MS);
+    const result = await serialised(change);
+    await history?.record(message, VERSION_WAIT_MS);
+    return result;
+  }
 
   /**
    * Turns a path relative to the drawings folder into an absolute one. Rejects
@@ -208,19 +234,6 @@ export function createStore(root: string, history?: HistoryEvents) {
 
   /** What each drawing looked like after Claude's last edit of it, and when. */
   const claudeEdits = new Map<string, { hash: string; at: number }>();
-
-  /** Settles when the last change queued so far is done. */
-  let queue: Promise<unknown> = Promise.resolve();
-
-  /**
-   * Runs changes to the drawings folder one at a time, so that a save can't
-   * interleave with a move of the same file or of a folder above it.
-   */
-  function serialised<T>(change: () => Promise<T>): Promise<T> {
-    const result = queue.then(change);
-    queue = result.catch(() => {});
-    return result;
-  }
 
   /**
    * Like `resolvePath`, but if the last segment is a symlink, gives the link
@@ -565,7 +578,7 @@ export function createStore(root: string, history?: HistoryEvents) {
     async move(from: string, to: string): Promise<void> {
       const source = await resolveEntry(from);
       const target = await resolveEntry(to);
-      return serialised(() => recorded(history, `Moved ${from} to ${to}`, async () => {
+      return recorded(`Moved ${from} to ${to}`, async () => {
         const { isFolder, isDirectory } = await inspect(source, from);
         if (!isFolder && !(from.endsWith(DRAWING_EXTENSION) && to.endsWith(DRAWING_EXTENSION))) {
           throw new StoreError("invalid-path", `A drawing's name ends in ${DRAWING_EXTENSION}`);
@@ -583,13 +596,13 @@ export function createStore(root: string, history?: HistoryEvents) {
         }
         await syncDirectory(dirname(target));
         if (dirname(source) !== dirname(target)) await syncDirectory(dirname(source));
-      }));
+      });
     },
 
     /** Moves a drawing or a folder, with everything in it, to the trash. */
     async moveToTrash(path: string): Promise<TrashEntry> {
       const source = await resolveEntry(path);
-      return serialised(() => recorded(history, `Moved ${path} to the trash`, async () => {
+      return recorded(`Moved ${path} to the trash`, async () => {
         const { isFolder } = await inspect(source, path);
         if (!isFolder && !path.endsWith(DRAWING_EXTENSION)) {
           throw new StoreError("invalid-path", "Only drawings and folders go to the trash");
@@ -600,7 +613,7 @@ export function createStore(root: string, history?: HistoryEvents) {
         );
         await syncDirectory(dirname(source));
         return entry;
-      }));
+      });
     },
 
     /**
@@ -636,7 +649,7 @@ export function createStore(root: string, history?: HistoryEvents) {
      * name is taken it gets a new one. Returns where it ended up.
      */
     async restore(id: string): Promise<{ path: string }> {
-      return serialised(() => recorded(history, "Restored from the trash", async () => {
+      return recorded("Restored from the trash", async () => {
         const { entry, payload } = await findInTrash(id);
 
         const slash = entry.originalPath.lastIndexOf("/");
@@ -660,7 +673,7 @@ export function createStore(root: string, history?: HistoryEvents) {
           await trash.remove(id);
           return { path: parent ? `${parent}/${candidate}` : candidate };
         }
-      }));
+      });
     },
 
     /** Removes one item in the trash for good. */
@@ -733,7 +746,8 @@ export function createStore(root: string, history?: HistoryEvents) {
      * Writes exports beside a drawing: "Plan.excalidraw" gets "Plan.excalidraw.svg"
      * and so on. Existing files of those names are only replaced if `replace` is
      * true, and then each in one step. Every target is checked before anything is
-     * written, so a refusal leaves all of them as they were. Exports are ordinary
+     * written, so a refusal leaves all of them as they were, and if writing one
+     * fails, those already written are put back as they were. Exports are ordinary
      * files from then on: nothing else here ever touches them.
      */
     async writeExports(
@@ -746,7 +760,7 @@ export function createStore(root: string, history?: HistoryEvents) {
         if (!(await stat(drawing).catch(() => null))?.isFile()) {
           throw new StoreError("not-found", `No drawing at ${path}`);
         }
-        const targets = files.map(({ format, bytes }) => ({ file: `${drawing}.${format}`, bytes }));
+        const targets = files.map(({ format, bytes }) => ({ format, file: `${drawing}.${format}`, bytes }));
         for (const { file } of targets) {
           const info = await lstat(file).catch(() => null);
           if (!info) continue;
@@ -757,17 +771,37 @@ export function createStore(root: string, history?: HistoryEvents) {
           if (!replace) throw new StoreError("exists", `"${name}" already exists`);
         }
         const staged: string[] = [];
+        /** Copies of the files about to be replaced, by target, to put back if a later one fails. */
+        const earlier = new Map<string, string>();
+        /** Targets written so far. */
+        const written: string[] = [];
         try {
           for (const { bytes } of targets) staged.push(await stage(bytes));
-          for (const [index, { file }] of targets.entries()) {
+          if (replace) {
+            for (const { file } of targets) {
+              const content = await readFile(file).catch((error) => {
+                if (isErrno(error, "ENOENT")) return null;
+                throw error;
+              });
+              if (content !== null) earlier.set(file, await stage(content));
+            }
+          }
+          for (const [index, { file, format }] of targets.entries()) {
+            if (SIMULATE_EXPORT_FAILURE === format) throw Object.assign(new Error("simulated failure"), { code: "EIO" });
             if (replace) await rename(staged[index], file);
             else await addWithoutOverwriting(staged[index], file);
+            written.push(file);
           }
         } catch (error) {
+          // All or nothing: what was written is undone, and what it replaced put back.
+          for (const file of written) {
+            const copy = earlier.get(file);
+            await (copy ? rename(copy, file) : rm(file, { force: true })).catch((undo) => console.error(undo));
+          }
           if (isErrno(error, "EEXIST")) throw new StoreError("exists", "An export appeared meanwhile, so it wasn't replaced");
           throw error;
         } finally {
-          for (const file of staged) await rm(file, { force: true });
+          for (const file of [...staged, ...earlier.values()]) await rm(file, { force: true });
         }
         await syncDirectory(dirname(drawing));
         return targets.map(({ file, bytes }) => ({ name: basename(file), size: bytes.length }));

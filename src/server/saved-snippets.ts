@@ -6,6 +6,7 @@
  */
 import { randomUUID } from "node:crypto";
 import {
+  isSnippetTheme,
   LANGUAGES,
   MAX_CHARACTERS,
   MAX_NAME_LENGTH,
@@ -34,7 +35,7 @@ function checkSource(source: unknown): string {
 }
 
 function checkTheme(theme: unknown) {
-  if (theme !== "dark" && theme !== "light") throw invalid("A snippet's theme is dark or light");
+  if (!isSnippetTheme(theme)) throw invalid("A snippet's theme is dark or light");
   return theme;
 }
 

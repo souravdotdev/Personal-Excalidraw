@@ -17,6 +17,7 @@ import {
 } from "./api";
 import { drawRectangle, openApp } from "./editor";
 import { DEFAULT_DRAWING, expect, test, type App } from "./fixtures";
+import { slowGitDown } from "./slow-git";
 
 /** Runs git on this machine, untouched by the user's own git configuration. */
 async function git(cwd: string, ...args: string[]): Promise<string> {
@@ -59,7 +60,10 @@ test.describe("after a quiet moment", () => {
 
     await edit(app, drawingWith("second"));
     await edit(app, drawingWith("first"));
-    await new Promise((resolve) => setTimeout(resolve, 3000));
+    // Another drawing changes too: once its version is kept, a version was
+    // kept after the edits above.
+    await create(app, drawingWith("other"), "Other.excalidraw");
+    await expect.poll(() => versionCount(app, "Other.excalidraw"), { timeout: 20_000 }).toBe(1);
 
     expect(await versionCount(app)).toBe(1);
   });
@@ -85,7 +89,7 @@ test("sending to the trash and restoring keep a version at once", async ({ app }
 
   const id = await trashed(app, "a.excalidraw");
   // Kept as it was, then gone.
-  expect(await commits(app)).toBe(2);
+  await expect.poll(() => commits(app)).toBe(2);
 
   await restore(app, id);
   expect(await versionCount(app, "a.excalidraw")).toBe(3);
@@ -108,7 +112,7 @@ test("each drawings folder has its own history, and switching keeps what was wai
   await create(app, drawingWith("first"), "a.excalidraw");
 
   expect((await setDrawingsFolder(app, other)).ok).toBe(true);
-  expect(await commits(app)).toBe(1);
+  await expect.poll(() => commits(app)).toBe(1);
   await create(app, drawingWith("other"), "a.excalidraw");
   await move(app, "a.excalidraw", "b.excalidraw");
 
@@ -140,6 +144,7 @@ test("the history is private: a repository of the user's gets no commits and no 
 test("a lock file left behind by a crash doesn't stop versions being kept", async ({ app }) => {
   await create(app, drawingWith("first"), "a.excalidraw");
   await move(app, "a.excalidraw", "b.excalidraw");
+  await getVersions(app, "b.excalidraw"); // waits for the history's queue
   const before = await commits(app);
   // As git leaves it when the app is killed in the middle of keeping a version.
   await writeFile(join(app.dir, ".excalidraw-app/history.git/index.lock"), "");
@@ -147,7 +152,25 @@ test("a lock file left behind by a crash doesn't stop versions being kept", asyn
   await edit(app, drawingWith("second"), "b.excalidraw");
   await move(app, "b.excalidraw", "c.excalidraw");
 
-  expect(await commits(app)).toBe(before + 2);
+  await expect.poll(() => commits(app)).toBe(before + 2);
+});
+
+test("a slow history never holds up saving, and a rename still finishes", async ({ app }) => {
+  await create(app, drawingWith("first"), "a.excalidraw");
+  await create(app, drawingWith("first"), "b.excalidraw");
+  await getVersions(app, "a.excalidraw"); // the repository is made
+  await slowGitDown(app, 30);
+
+  const started = Date.now();
+  const moved = move(app, "a.excalidraw", "c.excalidraw");
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  await edit(app, drawingWith("second"), "b.excalidraw");
+  expect(Date.now() - started).toBeLessThan(4000);
+
+  expect((await moved).ok).toBe(true);
+  // A few seconds for the version before it and for the one after, at most.
+  expect(Date.now() - started).toBeLessThan(20_000);
+  expect(await app.drawing("c.excalidraw")).not.toBeNull();
 });
 
 test.describe("without git", () => {
@@ -182,12 +205,17 @@ test.describe("while editing goes on", () => {
 
   test("versions are still kept every so often", async ({ app }) => {
     await create(app, drawingWith("start"));
-    const until = Date.now() + 5000;
-    for (let n = 0; Date.now() < until; n++) {
-      await edit(app, drawingWith(`edit ${n}`));
-      await new Promise((resolve) => setTimeout(resolve, 200));
-    }
 
-    expect(await versionCount(app)).toBeGreaterThanOrEqual(2);
+    // Edits never stop for long enough to be quiet.
+    let n = 0;
+    await expect
+      .poll(
+        async () => {
+          await edit(app, drawingWith(`edit ${n++}`));
+          return versionCount(app);
+        },
+        { timeout: 30_000, intervals: [200] },
+      )
+      .toBeGreaterThanOrEqual(2);
   });
 });

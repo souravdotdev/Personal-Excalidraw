@@ -124,7 +124,7 @@ body {
 }
 
 /* Square buttons that only hold a glyph. */
-.sidebar-hide,
+.sidebar-icon-button,
 .sidebar-show,
 .entry-actions,
 .file-toolbar .icon-only {
@@ -135,20 +135,20 @@ body {
   color: var(--sb-muted);
 }
 
-.sidebar-hide,
+.sidebar-icon-button,
 .entry-actions {
   width: 28px;
   height: 28px;
   border-radius: 8px;
 }
 
-.sidebar-hide:active,
+.sidebar-icon-button:active,
 .sidebar-show:active,
 .entry-actions:active,
 .file-toolbar button:active,
 .inline-form button:active,
 .entry-menu button:active,
-.trash button:active {
+.app-dialog button:active {
   transform: scale(0.97);
 }
 
@@ -322,7 +322,7 @@ body {
     opacity: 1;
   }
 
-  .sidebar-hide:hover,
+  .sidebar-icon-button:hover,
   .entry-actions:hover {
     background: var(--sb-hover);
     color: var(--sb-text);
@@ -344,7 +344,7 @@ body {
   }
 
   .inline-form button:not(:disabled):hover,
-  .trash button:hover {
+  .app-dialog button:hover {
     background: var(--sb-raised-hover);
     border-color: var(--sb-border-strong);
   }
@@ -453,7 +453,7 @@ body {
   text-align: left;
 }
 
-.trash {
+.app-dialog {
   width: min(560px, calc(100vw - 48px));
   max-height: calc(100vh - 96px);
   padding: 0 20px 16px;
@@ -465,7 +465,7 @@ body {
   font-size: 13px;
 }
 
-.trash[open] {
+.app-dialog[open] {
   opacity: 1;
   transform: none;
   transition:
@@ -478,28 +478,28 @@ body {
   }
 }
 
-.trash::backdrop {
+.app-dialog::backdrop {
   background: #000a;
 }
 
-.trash header,
-.trash li {
+.app-dialog header,
+.app-dialog li {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.trash header {
+.app-dialog header {
   justify-content: space-between;
 }
 
-.trash ul {
+.app-dialog ul {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.trash li {
+.app-dialog li {
   padding: 10px 0;
   border-top: 1px solid var(--sb-border);
 }
@@ -516,7 +516,7 @@ body {
   color: var(--sb-muted);
 }
 
-.trash footer {
+.app-dialog footer {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
@@ -524,25 +524,25 @@ body {
   border-top: 1px solid var(--sb-border);
 }
 
-.trash button {
+.app-dialog button {
   padding: 4px 10px;
   border: 1px solid var(--sb-border-strong);
   border-radius: 8px;
   background: var(--sb-raised);
 }
 
-.trash button.danger {
+.app-dialog button.danger {
   border-color: transparent;
   background: #e03131;
   color: #fff;
 }
 
-.trash [role="alert"] {
+.app-dialog [role="alert"] {
   color: var(--sb-danger);
 }
 
 /* The drawings folder: a button above the tree, and the dialog that changes it
-   (which shares the trash dialog's look). */
+   (in the shared dialog look). */
 .folder-button {
   display: flex;
   align-items: center;
@@ -737,7 +737,7 @@ body {
   font-weight: 600;
 }
 
-/* Export to folder, in the trash dialog's look. */
+/* Export to folder, in the shared dialog look. */
 .export-dialog {
   width: min(400px, calc(100vw - 48px));
   padding-top: 0;
@@ -894,7 +894,7 @@ body {
   }
 }
 
-/* The quick switcher: the trash dialog's look, near the top like a command palette. */
+/* The quick switcher: the shared dialog look, near the top of the window. */
 .switcher {
   width: min(600px, calc(100vw - 32px));
   max-height: min(520px, calc(100vh - 24vh));
@@ -946,7 +946,7 @@ body {
   display: none;
 }
 
-/* Overrides the trash list's rows. Selection moves instantly: it follows the keyboard. */
+/* Overrides the shared dialog's list rows. Selection moves instantly: it follows the keyboard. */
 .switcher .switcher-results li {
   display: flex;
   align-items: flex-start;
@@ -1029,7 +1029,7 @@ body {
   font: inherit;
   text-align: center;
 
-/* Code snippets: the dialog that writes them (in the trash dialog's look) and
+/* Code snippets: the dialog that writes them (in the shared dialog look) and
    the Edit button above a selected one. */
 .snippet-dialog {
   width: min(760px, calc(100vw - 48px));
@@ -1243,7 +1243,7 @@ body {
   }
 }
 
-.snippet-edit {
+.snippet-tool {
   padding: 4px 12px;
   border: 1px solid var(--sb-border-strong);
   border-radius: 8px;
@@ -1258,17 +1258,17 @@ body {
     background-color 150ms ease;
 }
 
-.snippet-edit:active {
+.snippet-tool:active {
   scale: 0.97;
 }
 
-.snippet-edit:focus-visible {
+.snippet-tool:focus-visible {
   outline: 2px solid var(--sb-accent);
   outline-offset: 1px;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .snippet-edit:hover,
+  .snippet-tool:hover,
   .snippet-language select:hover {
     background: var(--sb-raised-hover);
     border-color: var(--sb-border-strong);
@@ -1285,7 +1285,7 @@ body {
 }
 
 /* The open drawing's history: a button beside the editor's own, in its theme,
-   and a dialog in the trash dialog's dark style. */
+   and a dialog in the shared dialog's dark style. */
 .history-button {
   display: inline-flex;
   align-items: center;
@@ -1708,7 +1708,7 @@ body {
   .entry-menu,
   .inline-form,
   .sidebar-show,
-  .trash[open],
+  .app-dialog[open],
   .snippet-tools {
     transition-property: opacity;
   }
