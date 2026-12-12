@@ -109,8 +109,8 @@ The app keeps earlier versions of your drawings by itself: one a couple of
 minutes after you stop editing, at least every ten minutes while you keep going,
 straight after a rename, move, delete or restore, and when you switch folders or
 the app stops. Press **History** at the top right of the editor to see the open
-drawing's versions, newest first, and preview one. Previewing never changes the
-drawing.
+drawing's versions, newest first, with their date and time, and preview one.
+Previewing never changes the drawing. A view-only tab can look but not restore.
 
 **Restore** puts the selected version back into the open drawing; one Cmd+Z
 undoes it. What the drawing showed before is kept as a version first, so a
@@ -136,6 +136,8 @@ menu, writes SVG and/or PNG files beside the drawing: `Plan.excalidraw` gets
 The open drawing is saved first. You choose the formats, the PNG's scale
 (2× by default), and whether to embed the drawing in the files, so that
 dropping one back onto the app opens it as a drawing. The background is light.
+When it's done, the dialog lists the files it wrote and their sizes. A view-only
+tab can't export.
 
 Nothing is exported unless you ask. The app asks before replacing an earlier
 export, and a failed export leaves existing files alone. After that, exports are
@@ -161,10 +163,10 @@ an ordinary picture still crops it. A view-only tab can't add or edit snippets.
 
 **Note**, in the editor's menu, adds a short Markdown note as a clean card:
 headings (in Excalidraw's hand-drawn font), bold, italic, bullet and numbered
-lists, inline code, block quotes and tables, wrapped at a reading width. The
-preview follows what you type. Select a note and press **Edit**, or double-click
-it, to change it; applying is one undo step. Raw HTML is shown as the text you
-typed and does nothing. A note is a picture with its fonts inside it, so it
+lists, inline code, block quotes and tables, wrapped at a reading width, on a
+light card (or a dark one). The preview follows what you type. Select a note and
+press **Edit**, or double-click it, to change it; applying is one undo step. Raw
+HTML is shown as the text you typed and does nothing. A note is a picture with its fonts inside it, so it
 looks the same on every machine and in exports, and its Markdown is kept in the
 drawing.
 
