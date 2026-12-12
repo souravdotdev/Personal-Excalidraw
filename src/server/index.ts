@@ -329,12 +329,12 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
     stopping = true;
     // Open WebSockets would keep the server from closing.
     bridge.close();
-    // Changes waiting for a quiet moment are kept first, before the time
-    // allowed to close runs out. It never fails.
+    // However slow git is, the app is gone within the time allowed to close.
+    setTimeout(() => process.exit(0), 3000).unref();
+    // Changes waiting for a quiet moment are kept first. It never fails.
     await history.record("Kept when the app stopped");
     // Let requests in flight finish, so a save isn't cut off, and keep what
     // they saved too.
     server.close(() => void history.record("Kept when the app stopped").then(() => process.exit(0)));
-    setTimeout(() => process.exit(0), 3000).unref();
   });
 }
