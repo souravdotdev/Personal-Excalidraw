@@ -12,7 +12,7 @@ export async function searchIcons(
   params: { q?: string; category?: string; offset?: number; limit?: number },
 ): Promise<IconResults> {
   const query = new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)]));
-  const response = await fetch(`${app.url}/api/icons/search?${query}`);
+  const response = await fetch(`${app.url}/api/icons/search?${query}`, { headers: { "X-Excalidraw-App": "1" } });
   expect(response.status).toBe(200);
   return response.json();
 }

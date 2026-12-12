@@ -1,5 +1,7 @@
 import { createDrawing, drawingWith } from "./api";
+import { openApp } from "./editor";
 import { expect, test } from "./fixtures";
+import { insertButton, openIcons, searchBox } from "./icons";
 import { rawStatus } from "./http";
 
 // A page that rebinds its own domain to 127.0.0.1 still sends that domain as Host.
@@ -89,4 +91,28 @@ test("the app's own pages can make changes under either local name", async ({ ap
     });
     expect(response.status, origin).toBe(201);
   }
+});
+
+test("a plain GET, as a web page can make, never reaches Iconify; the app's own request does", async ({ app, iconify }) => {
+  // A page on another site can make the browser send these, but not add a header.
+  const svg = await fetch(`${app.url}/api/icons/svg?id=mdi:narwhal`);
+  const search = await fetch(`${app.url}/api/icons/search?q=narwhal`);
+
+  expect(svg.status).toBe(404);
+  expect((await search.json()).total).toBe(0);
+  expect(iconify.requests).toEqual([]);
+
+  const own = { "X-Excalidraw-App": "1" };
+  expect((await fetch(`${app.url}/api/icons/svg?id=mdi:narwhal`, { headers: own })).status).toBe(200);
+  expect((await (await fetch(`${app.url}/api/icons/search?q=narwhal`, { headers: own })).json()).total).toBe(2);
+});
+
+test("the icon sidebar still shows Iconify's pictures", async ({ page, app }) => {
+  await openApp(page, app);
+  await openIcons(page);
+  await searchBox(page).fill("narwhal");
+
+  const picture = insertButton(page, "narwhal (Material Design Icons, from Iconify, Apache 2.0)").locator("img");
+  await expect(picture).toBeVisible();
+  await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
 });

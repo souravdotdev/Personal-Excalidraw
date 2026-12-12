@@ -3,7 +3,8 @@ import { join } from "node:path";
 import { searchIcons } from "./icons";
 import { expect, test, type App } from "./fixtures";
 
-const getIcon = (app: App, id: string) => fetch(`${app.url}/api/icons/svg?id=${encodeURIComponent(id)}`);
+const getIcon = (app: App, id: string) =>
+  fetch(`${app.url}/api/icons/svg?id=${encodeURIComponent(id)}`, { headers: { "X-Excalidraw-App": "1" } });
 
 test("when nothing built in matches, Iconify's icons are offered with their licences", async ({ app }) => {
   const { icons, total } = await searchIcons(app, { q: "narwhal" });
