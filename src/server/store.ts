@@ -104,20 +104,42 @@ export interface HistoryEvents {
   /**
    * Keeps a version now, if anything changed. Called before and after a rename,
    * move, trash or restore, so that the history shows each cleanly. Never fails.
+   * With `waitMs`, settles after that long at the latest.
    */
-  record(message: string): Promise<void>;
+  record(message: string, waitMs?: number): Promise<void>;
 }
 
-/** Runs a change to the drawings folder with a version kept just before it and just after. */
-async function recorded<T>(history: HistoryEvents | undefined, message: string, change: () => Promise<T>): Promise<T> {
-  await history?.record("Edited");
-  const result = await change();
-  await history?.record(message);
-  return result;
-}
+/** The longest a rename, move, trash or restore waits for the version kept before it. */
+const BEFORE_CHANGE_WAIT_MS = 5000;
 
 export function createStore(root: string, history?: HistoryEvents) {
   const trash = createTrash(join(root, APP_DIR, "trash"));
+
+  /** Settles when the last change queued so far is done. */
+  let queue: Promise<unknown> = Promise.resolve();
+
+  /**
+   * Runs changes to the drawings folder one at a time, so that a save can't
+   * interleave with a move of the same file or of a folder above it.
+   */
+  function serialised<T>(change: () => Promise<T>): Promise<T> {
+    const result = queue.then(change);
+    queue = result.catch(() => {});
+    return result;
+  }
+
+  /**
+   * Runs a change to the drawings folder with a version kept just before it and
+   * just after. Git never runs inside the store's queue, so a save never waits
+   * on it: the change waits a little for the version before it, and the version
+   * after it is kept in the background, in the history's own queue.
+   */
+  async function recorded<T>(message: string, change: () => Promise<T>): Promise<T> {
+    await history?.record("Edited", BEFORE_CHANGE_WAIT_MS);
+    const result = await serialised(change);
+    void history?.record(message);
+    return result;
+  }
 
   /**
    * Turns a path relative to the drawings folder into an absolute one. Rejects
@@ -208,19 +230,6 @@ export function createStore(root: string, history?: HistoryEvents) {
 
   /** What each drawing looked like after Claude's last edit of it, and when. */
   const claudeEdits = new Map<string, { hash: string; at: number }>();
-
-  /** Settles when the last change queued so far is done. */
-  let queue: Promise<unknown> = Promise.resolve();
-
-  /**
-   * Runs changes to the drawings folder one at a time, so that a save can't
-   * interleave with a move of the same file or of a folder above it.
-   */
-  function serialised<T>(change: () => Promise<T>): Promise<T> {
-    const result = queue.then(change);
-    queue = result.catch(() => {});
-    return result;
-  }
 
   /**
    * Like `resolvePath`, but if the last segment is a symlink, gives the link
@@ -565,7 +574,7 @@ export function createStore(root: string, history?: HistoryEvents) {
     async move(from: string, to: string): Promise<void> {
       const source = await resolveEntry(from);
       const target = await resolveEntry(to);
-      return serialised(() => recorded(history, `Moved ${from} to ${to}`, async () => {
+      return recorded(`Moved ${from} to ${to}`, async () => {
         const { isFolder, isDirectory } = await inspect(source, from);
         if (!isFolder && !(from.endsWith(DRAWING_EXTENSION) && to.endsWith(DRAWING_EXTENSION))) {
           throw new StoreError("invalid-path", `A drawing's name ends in ${DRAWING_EXTENSION}`);
@@ -583,13 +592,13 @@ export function createStore(root: string, history?: HistoryEvents) {
         }
         await syncDirectory(dirname(target));
         if (dirname(source) !== dirname(target)) await syncDirectory(dirname(source));
-      }));
+      });
     },
 
     /** Moves a drawing or a folder, with everything in it, to the trash. */
     async moveToTrash(path: string): Promise<TrashEntry> {
       const source = await resolveEntry(path);
-      return serialised(() => recorded(history, `Moved ${path} to the trash`, async () => {
+      return recorded(`Moved ${path} to the trash`, async () => {
         const { isFolder } = await inspect(source, path);
         if (!isFolder && !path.endsWith(DRAWING_EXTENSION)) {
           throw new StoreError("invalid-path", "Only drawings and folders go to the trash");
@@ -600,7 +609,7 @@ export function createStore(root: string, history?: HistoryEvents) {
         );
         await syncDirectory(dirname(source));
         return entry;
-      }));
+      });
     },
 
     /**
@@ -636,7 +645,7 @@ export function createStore(root: string, history?: HistoryEvents) {
      * name is taken it gets a new one. Returns where it ended up.
      */
     async restore(id: string): Promise<{ path: string }> {
-      return serialised(() => recorded(history, "Restored from the trash", async () => {
+      return recorded("Restored from the trash", async () => {
         const { entry, payload } = await findInTrash(id);
 
         const slash = entry.originalPath.lastIndexOf("/");
@@ -660,7 +669,7 @@ export function createStore(root: string, history?: HistoryEvents) {
           await trash.remove(id);
           return { path: parent ? `${parent}/${candidate}` : candidate };
         }
-      }));
+      });
     },
 
     /** Removes one item in the trash for good. */

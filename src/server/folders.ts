@@ -13,6 +13,9 @@ import { createStore, StoreError, type Store } from "./store";
 
 const SETTINGS_FILE = "settings.json";
 
+/** The longest a folder switch waits for the version kept before it. */
+const SWITCH_WAIT_MS = 5000;
+
 const byName = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
 
 const isErrno = (error: unknown, code: string) => (error as NodeJS.ErrnoException).code === code;
@@ -193,8 +196,10 @@ export async function createFolders({ root: rootOption, initial, settingsDir, on
     async choose(requested: unknown): Promise<DrawingsFolder> {
       const found = await existingFolder(requested);
       await remember(found.path);
-      // Nothing is left waiting in a timer for the folder being left.
-      await current.history.record("Kept before switching folders");
+      // Nothing is left waiting in a timer for the folder being left. A slow
+      // git holds the switch up for a moment at most: the version is still
+      // kept, in that folder's own queue.
+      await current.history.record("Kept before switching folders", SWITCH_WAIT_MS);
       path = found.path;
       current = openFolder(path);
       notice = undefined;

@@ -206,9 +206,17 @@ export function createHistory(root: string) {
     return serialised(() => commit(message));
   }
 
-  /** Keeps a version now if anything changed. Never fails: a problem is logged. */
-  function record(message: string): Promise<void> {
-    return keep(message).catch((error) => console.error("History:", error.message));
+  /**
+   * Keeps a version now if anything changed. Never fails: a problem is logged.
+   * With `waitMs`, settles after that long at the latest, while the version is
+   * still kept in the background, so a slow git can hold nothing up for long.
+   */
+  function record(message: string, waitMs?: number): Promise<void> {
+    const kept = keep(message).catch((error) => console.error("History:", error.message));
+    if (waitMs === undefined) return kept;
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<void>((resolve) => (timer = setTimeout(resolve, waitMs)));
+    return Promise.race([kept, late]).finally(() => clearTimeout(timer));
   }
 
   return {
