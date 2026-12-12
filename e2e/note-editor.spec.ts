@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { FROM_APP } from "./api";
 import { openApp, saveStatus } from "./editor";
 import { expect, test, type App } from "./fixtures";
-import { markdownBox, newNote, noteDialog, notes, paste } from "./snippets";
+import { insertWritten as insert, markdownBox, noteDialog, notes, paste, sourceOf, writeNote as write } from "./snippets";
 
 /** Puts a note with exactly this Markdown in the drawing, by way of the Snippets panel, and opens it. */
 async function editKept(page: Page, app: App, source: string) {
@@ -19,9 +19,6 @@ async function editKept(page: Page, app: App, source: string) {
   await page.getByRole("button", { name: "Edit snippet" }).click();
   await expect(noteDialog(page)).toBeVisible();
 }
-
-/** The Markdown kept in the only note of the drawing. */
-const sourceOf = async (app: App): Promise<string> => (await notes(app))[0]?.customData.snippet.source;
 
 /** Applies the dialog, and waits for the drawing's file to hold the new picture. */
 async function apply(page: Page, app: App) {
@@ -136,21 +133,6 @@ test("editing a note loses none of its table, lists, links, pictures or HTML", a
   expect(source).toMatch(/\| :-+ \| -+: \| :-+: \|/);
   expect(dialogs).toEqual([]);
 });
-
-/** Opens a new note and returns the box it is written in, once it has the cursor. */
-async function write(page: Page, app: App) {
-  await openApp(page, app);
-  await newNote(page);
-  await expect(markdownBox(page)).toBeFocused();
-  return markdownBox(page);
-}
-
-async function insert(page: Page, app: App) {
-  await noteDialog(page).getByRole("button", { name: "Insert" }).click();
-  await expect(noteDialog(page)).toBeHidden();
-  await expect.poll(async () => (await notes(app)).length).toBe(1);
-  return sourceOf(app);
-}
 
 test("Markdown shortcuts and the usual keys format as they are typed", async ({ page, app }) => {
   const box = await write(page, app);

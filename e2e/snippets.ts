@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { openApp } from "./editor";
 import type { App } from "./fixtures";
 
 /** The live image elements in the drawing's file. */
@@ -71,6 +72,25 @@ export async function paste(box: Locator, text: string) {
     clipboardData.setData("text/plain", text);
     element.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
   }, text);
+}
+
+/** Opens the app and a new note, and returns the box it is written in, once it has the cursor. */
+export async function writeNote(page: Page, app: App) {
+  await openApp(page, app);
+  await newNote(page);
+  await expect(markdownBox(page)).toBeFocused();
+  return markdownBox(page);
+}
+
+/** The Markdown kept in the only note of the drawing. */
+export const sourceOf = async (app: App): Promise<string> => (await notes(app))[0]?.customData.snippet.source;
+
+/** Inserts the note that is open, the first in the drawing, and returns its Markdown once saved. */
+export async function insertWritten(page: Page, app: App) {
+  await noteDialog(page).getByRole("button", { name: "Insert" }).click();
+  await expect(noteDialog(page)).toBeHidden();
+  await expect.poll(async () => (await notes(app)).length).toBe(1);
+  return sourceOf(app);
 }
 
 /** Writes a note in the dialog and inserts it. */
