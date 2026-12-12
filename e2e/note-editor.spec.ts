@@ -5,6 +5,7 @@ import {
   editKept,
   insertWritten as insert,
   markdownBox,
+  newNote,
   noteDialog,
   notes,
   paste,
@@ -334,4 +335,14 @@ test("writing a note breaks none of the app's content security policy", async ({
   await insert(page, app);
 
   expect(await page.evaluate(() => (window as { violations?: string[] }).violations)).toEqual([]);
+});
+
+test("the note editor fills the dialog", async ({ page, app }) => {
+  await openApp(page, app);
+  await newNote(page);
+
+  const box = (await markdownBox(page).boundingBox())!;
+  const header = (await noteDialog(page).locator("header").boundingBox())!;
+  // All of the dialog's width, less the editor's own border.
+  expect(box.width).toBeGreaterThan(header.width - 4);
 });

@@ -1229,11 +1229,8 @@ main:has(.excalidraw.theme--dark) .sidebar-show {
    the card's drawing, as variables. Long notes scroll. */
 .note-editor {
   box-sizing: border-box;
-  width: fit-content;
-  max-width: 100%;
   height: min(440px, calc(100vh - 340px));
   min-height: 200px;
-  margin: 0 auto;
   overflow: auto;
   border: 1px solid var(--note-border);
   border-radius: 12px;
@@ -1259,8 +1256,6 @@ main:has(.excalidraw.theme--dark) .sidebar-show {
 .note-editor .ProseMirror {
   box-sizing: border-box;
   position: relative;
-  width: calc(var(--note-width) + 2 * var(--note-padding));
-  max-width: 100%;
   padding: var(--note-padding);
   color: var(--note-text);
   font: 400 var(--note-size) / var(--note-line) var(--note-body-font);
