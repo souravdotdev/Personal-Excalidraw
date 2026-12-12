@@ -219,32 +219,56 @@ function wrap(runs: Run[], width: number): Line[] {
   const atoms: Run[] = runs.flatMap((run) =>
     run.text === "\n" ? [run] : run.text.split(/( +)/).filter(Boolean).map((text) => ({ text, style: run.style })),
   );
+  // Neighbouring atoms with no space between them are one word, which never breaks across lines.
+  const units: { space: boolean; atoms: Run[] }[] = [];
+  for (const atom of atoms) {
+    const space = atom.text === "\n" || atom.text.trim() === "";
+    const last = units.at(-1);
+    if (last && !space && !last.space) last.atoms.push(atom);
+    else units.push({ space, atoms: [atom] });
+  }
+
   const lines: Run[][] = [[]];
   let used = 0;
+  /** Spaces waiting for a word to follow them on the same line. */
+  let spaces: Run[] = [];
   const newLine = () => {
     lines.push([]);
     used = 0;
+    spaces = [];
   };
-  for (const atom of atoms) {
-    if (atom.text === "\n") {
+  const unitWidth = (unit: Run[]) => unit.reduce((sum, atom) => sum + measure(atom.text, atom.style), 0);
+  for (const unit of units) {
+    if (unit.atoms[0].text === "\n") {
       newLine();
       continue;
     }
-    const space = atom.text.trim() === "";
-    if (space && used === 0) continue;
-    const atomWidth = measure(atom.text, atom.style);
-    if (!space && used + atomWidth > width && used > 0) newLine();
-    if (!space && atomWidth > width) {
-      const parts = breakWord(atom.text, atom.style, width);
-      parts.forEach((text, index) => {
-        if (index > 0) newLine();
-        lines.at(-1)!.push({ text, style: atom.style });
-        used = measure(text, atom.style);
-      });
+    if (unit.space) {
+      if (used > 0) spaces.push(...unit.atoms);
       continue;
     }
-    lines.at(-1)!.push(atom);
-    used += atomWidth;
+    const wordWidth = unitWidth(unit.atoms);
+    const gap = unitWidth(spaces);
+    if (used > 0 && used + gap + wordWidth > width) newLine();
+    else {
+      lines.at(-1)!.push(...spaces);
+      used += gap;
+      spaces = [];
+    }
+    if (wordWidth <= width) {
+      lines.at(-1)!.push(...unit.atoms);
+      used += wordWidth;
+      continue;
+    }
+    // Wider than a whole line: broken wherever it has to be.
+    for (const atom of unit.atoms) {
+      for (const text of breakWord(atom.text, atom.style, width)) {
+        const partWidth = measure(text, atom.style);
+        if (used > 0 && used + partWidth > width) newLine();
+        lines.at(-1)!.push({ text, style: atom.style });
+        used += partWidth;
+      }
+    }
   }
 
   return lines.map((atomsOfLine) => {
