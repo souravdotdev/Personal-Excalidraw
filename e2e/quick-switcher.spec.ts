@@ -1,7 +1,7 @@
 // The quick switcher: Cmd+P, or the sidebar's search button, to open a drawing by name or by what is in it.
 import type { Page } from "@playwright/test";
 import { drawingSaying, drawingWith } from "./api";
-import { drawRectangle, expectOpen, openApp, saveStatus, sidebar } from "./editor";
+import { drawRectangle, expectOpen, focusEditor, openApp, saveStatus, sidebar } from "./editor";
 import { DEFAULT_DRAWING, expect, test } from "./fixtures";
 
 const switcher = (page: Page) => page.getByRole("dialog", { name: "Quick switcher" });
@@ -106,10 +106,12 @@ test("Cmd+P doesn't print, and typing in the switcher never touches the drawing"
   }
   await input(page).press("Escape");
   await expect(switcher(page)).toBeHidden();
-  // Longer than the autosave delay.
-  await page.waitForTimeout(1500);
-
   expect(await app.read()).toBe(before);
+  // An edit of our own: once it is saved, so is anything the keys did to the
+  // drawing. Neither deleted nor duplicated, the two rectangles are now three.
+  await focusEditor(page);
+  await drawRectangle(page, 640, 500);
+  await expect.poll(async () => (await app.drawing())?.elements.filter((e) => !e.isDeleted).length).toBe(3);
   expect(await page.evaluate(() => [(window as any).printed, (window as any).unhandled])).toEqual([0, 0]);
 });
 

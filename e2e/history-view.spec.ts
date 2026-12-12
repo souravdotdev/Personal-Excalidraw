@@ -59,9 +59,9 @@ test("the History dialog lists the open drawing's versions and previews one with
   await expect(preview(page).locator("svg text")).toHaveText("first");
   await page.keyboard.press("Escape");
   await expect(historyView(page)).toBeHidden();
-  // Give autosave the chance to write anything it thinks changed.
-  await page.waitForTimeout(1500);
-  expect(await app.read(DEFAULT_DRAWING)).toBe(drawingSaying("second"));
+  // An edit of our own: once it is saved, so is anything the preview changed.
+  await drawRectangle(page);
+  await expect.poll(() => shown(app)).toEqual({ text: ["second"], rectangles: 1 });
 });
 
 test("a drawing with no versions yet says so", async ({ page, app }) => {
@@ -122,6 +122,8 @@ test("restoring a version as a copy makes a new drawing and leaves the original 
   expect(await shown(app, copy)).toEqual({ text: ["first"], rectangles: 0 });
   // The copy is opened, and the original is as it was.
   await expectOpen(page, copy!);
-  await page.waitForTimeout(1500);
+  // An edit of the copy: once it is saved, autosave has nothing left from before.
+  await drawRectangle(page);
+  await expect.poll(async () => (await shown(app, copy)).rectangles).toBe(1);
   expect(await app.read(DEFAULT_DRAWING)).toBe(drawingSaying("second"));
 });
