@@ -1258,61 +1258,66 @@ body {
   }
 }
 
-/* The open drawing's history: a button beside the editor's own, in its theme,
-   and a dialog in the shared dialog's dark style. */
+/* The open drawing's history: a button beside the editor's own, made to look
+   like them (and so in the editor's theme), and a dialog in the shared dark look. */
 .history-button {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 0.5rem;
   height: var(--lg-button-size, 36px);
-  padding: 0 12px;
+  padding: 0 0.75rem;
   border: 0;
   border-radius: var(--border-radius-lg, 8px);
-  background: var(--island-bg-color, #fff);
-  box-shadow: var(--shadow-island, 0 0 0 1px #0002);
-  color: var(--text-primary-color, #1b1b1f);
-  font: inherit;
-  font-size: 0.875rem;
+  background: var(--color-surface-low, #f1f0ff);
+  box-shadow: 0 0 0 1px var(--color-surface-lowest, #fff);
+  color: var(--color-on-surface, #1b1b1f);
+  font-family: var(--ui-font, system-ui, sans-serif);
+  font-size: 0.75rem;
+  letter-spacing: 0.4px;
+  line-height: 1;
   cursor: pointer;
   transition:
     transform 150ms var(--ease-out),
     background-color 150ms ease;
 }
 
-.history-button:active,
-.history-list button:active {
+.history-button:active {
+  box-shadow: 0 0 0 1px var(--color-brand-active, #4a47b1);
   transform: scale(0.97);
+}
+
+.history-button:focus-visible {
+  outline: 2px solid var(--focus-highlight-color, #a5d8ff);
+  outline-offset: 1px;
 }
 
 .history-dialog {
   width: min(880px, calc(100vw - 48px));
 }
 
-.history-dialog header {
-  padding: 14px 0 10px;
-}
-
 .history-heading {
   display: flex;
   flex-direction: column;
+  gap: 2px;
   min-width: 0;
-}
-
-.history-heading h2 {
-  margin: 0;
-  font-size: 15px;
 }
 
 .history-heading span {
   overflow: hidden;
   color: var(--sb-muted);
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .history-empty {
-  margin: 4px 0 8px;
+  margin: 0;
+  padding: 28px 16px;
+  border: 1px dashed var(--sb-border-strong);
+  border-radius: 8px;
   color: var(--sb-muted);
+  text-align: center;
+  text-wrap: balance;
 }
 
 .history-body {
@@ -1338,19 +1343,22 @@ body {
   border-top: 0;
 }
 
+/* Rows, not buttons: no border, and the chosen one changes at once. */
 .history-dialog .history-list button {
-  display: flex;
   flex-direction: column;
   align-items: flex-start;
+  gap: 1px;
   width: 100%;
+  min-height: 0;
   padding: 7px 10px;
   border: 0;
   border-radius: 6px;
   background: none;
-  color: inherit;
-  font: inherit;
+  font-weight: 400;
   text-align: left;
+  white-space: normal;
   font-variant-numeric: tabular-nums;
+  transition: transform 150ms var(--ease-out);
 }
 
 .history-list button span {
@@ -1361,11 +1369,7 @@ body {
 .history-dialog .history-list button[aria-current="true"] {
   background: var(--sb-active);
   color: #fff;
-}
-
-.history-dialog :focus-visible {
-  outline: 2px solid var(--sb-accent);
-  outline-offset: 1px;
+  font-weight: 500;
 }
 
 .history-shown {
@@ -1376,6 +1380,8 @@ body {
 
 .history-dialog .history-actions {
   margin-top: 12px;
+  padding-top: 0;
+  border-top: 0;
 }
 
 .history-preview {
@@ -1406,9 +1412,13 @@ body {
   }
 }
 
+.history-preview [role="alert"] {
+  margin: 0;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .history-button:hover {
-    background: var(--button-hover-bg, #f1f0ff);
+    background: var(--button-hover-bg, var(--island-bg-color));
   }
 
   .history-dialog .history-list button:not([aria-current="true"]):hover {
