@@ -8,6 +8,7 @@ import {
   markdownBox,
   noteDialog,
   notes,
+  paste,
   pictureOf,
   screenMapping,
   snippetDialog,
@@ -35,6 +36,15 @@ const NOTE = [
   "| Replay | no | yes |",
 ].join("\n");
 
+/** The same note as the editor writes it, which only lays its table out anew. */
+const WRITTEN = NOTE.slice(0, NOTE.indexOf("| |")) +
+  [
+    "|         | Queue | Topic |",
+    "| ------- | ----- | ----- |",
+    "| Readers | one   | all   |",
+    "| Replay  | no    | yes   |",
+  ].join("\n");
+
 const words = (lines: string[]) => lines.join(" ").replace(/\s+/g, " ").trim();
 
 test("a note with a heading, lists and a table is drawn as a tidy card that keeps its Markdown", async ({ page, app }) => {
@@ -45,11 +55,11 @@ test("a note with a heading, lists and a table is drawn as a tidy card that keep
   await expect.poll(async () => (await notes(app)).length).toBe(1);
   await expect(saveStatus(page)).toHaveText("Saved");
   const [note] = await notes(app);
-  expect(note.customData.snippet).toMatchObject({ kind: "note", source: NOTE });
+  expect(note.customData.snippet).toMatchObject({ kind: "note", source: WRITTEN });
 
   const svg = await pictureOf(app, note.fileId);
-  // Its fonts travel with it: the hand-drawn one for the heading, and the body's.
-  expect(svg).toMatch(/@font-face\{font-family:"Note Excalifont";src:url\(data:font\/woff2;base64,/);
+  // Its fonts travel with it, and the heading is in the text's own, bold.
+  expect(svg).not.toContain("Excalifont");
   expect(svg).toMatch(/@font-face\{font-family:"Note Nunito";src:url\(data:font\/woff2;base64,/);
   expect(svg).not.toMatch(/https?:\/\/(?!www\.w3\.org)/);
 
@@ -75,7 +85,7 @@ test("a note with a heading, lists and a table is drawn as a tidy card that keep
   expect(note.width).toBe(note.customData.snippet.width);
 });
 
-test("a note is edited from its Edit button or a double-click, with a live preview, as one undo step", async ({ page, app }) => {
+test("a note is edited from its Edit button or a double-click, as one undo step", async ({ page, app }) => {
   await openApp(page, app);
   await insertNote(page, { source: "# Cache\n\nKeeps answers close." });
   await expect.poll(async () => (await notes(app)).length).toBe(1);
@@ -83,13 +93,9 @@ test("a note is edited from its Edit button or a double-click, with a live previ
 
   await editButton(page).click();
   await expect(noteDialog(page)).toHaveAccessibleName("Edit note");
-  await expect(markdownBox(page)).toHaveValue("# Cache\n\nKeeps answers close.");
-  const preview = noteDialog(page).getByRole("img", { name: "Preview" });
-  await expect(preview).toBeVisible();
-  const firstPreview = (await preview.getAttribute("src"))!;
-  await markdownBox(page).fill("# Cache\n\nKeeps answers close.\n\n- fast\n- small");
-  // The preview follows what is typed.
-  await expect(preview).not.toHaveAttribute("src", firstPreview);
+  await expect(markdownBox(page).getByRole("heading", { name: "Cache" })).toBeVisible();
+  await paste(markdownBox(page), "# Cache\n\nKeeps answers close.\n\n- fast\n- small");
+  await expect(markdownBox(page).getByRole("listitem")).toHaveText(["fast", "small"]);
   await noteDialog(page).getByRole("button", { name: "Apply" }).click();
   await expect(noteDialog(page)).toBeHidden();
 
@@ -219,7 +225,7 @@ test("a view-only tab offers no way to add a note", async ({ page, app }) => {
 });
 
 test("the licences of the fonts inside notes are served beside them", async ({ app }) => {
-  for (const font of ["Excalifont", "Nunito", "JetBrainsMono"]) {
+  for (const font of ["Nunito", "JetBrainsMono"]) {
     const response = await fetch(`${app.url}/fonts/note/${font}-OFL.txt`);
     expect(response.status).toBe(200);
     expect(await response.text()).toContain("SIL OPEN FONT LICENSE Version 1.1");

@@ -1,4 +1,6 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
+import { FROM_APP } from "./api";
+import { openApp } from "./editor";
 import type { App } from "./fixtures";
 
 /** The live image elements in the drawing's file. */
@@ -27,7 +29,10 @@ export const linesOf = (svg: string) =>
 
 export const snippetDialog = (page: Page) => page.getByRole("dialog", { name: /code snippet/i });
 export const editButton = (page: Page) => page.getByRole("button", { name: "Edit snippet" });
-export const codeBox =(page: Page) => snippetDialog(page).getByRole("textbox", { name: "Code" });
+export const codeBox = (page: Page) => snippetDialog(page).getByRole("textbox", { name: "Code" });
+
+/** Checks the code in the editor, to the last space. */
+export const expectCode = (page: Page, code: string) => expect(codeBox(page)).toHaveJSProperty("textContent", code);
 
 /** Opens the dialog for a new code snippet from the editor's menu. */
 export async function newSnippet(page: Page) {
@@ -42,7 +47,7 @@ export async function insertSnippet(
   { source, language, theme }: { source: string; language?: string; theme?: "Dark" | "Light" },
 ) {
   await newSnippet(page);
-  await codeBox(page).fill(source);
+  await paste(codeBox(page), source);
   if (language) await snippetDialog(page).getByRole("combobox", { name: "Language" }).selectOption({ label: language });
   if (theme) await snippetDialog(page).getByRole("radio", { name: theme }).check();
   await snippetDialog(page).getByRole("button", { name: "Insert" }).click();
@@ -63,10 +68,66 @@ export async function newNote(page: Page) {
   await expect(noteDialog(page)).toBeVisible();
 }
 
+/** Replaces what is in an editor by pasting over it, as text from elsewhere arrives. */
+export async function paste(box: Locator, text: string) {
+  await box.press("ControlOrMeta+a");
+  await box.evaluate((element, text) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", text);
+    element.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+  }, text);
+}
+
+/** Opens the app and a new note, and returns the box it is written in, once it has the cursor. */
+export async function writeNote(page: Page, app: App) {
+  await openApp(page, app);
+  await newNote(page);
+  await expect(markdownBox(page)).toBeFocused();
+  return markdownBox(page);
+}
+
+/** The Markdown kept in the only note of the drawing. */
+export const sourceOf = async (app: App): Promise<string> => (await notes(app))[0]?.customData.snippet.source;
+
+/** Inserts what is open in a dialog, the first of its kind in the drawing, and returns its source once saved. */
+async function insertOpen(dialog: Locator, kept: typeof snippets, app: App): Promise<string> {
+  await dialog.getByRole("button", { name: "Insert" }).click();
+  await expect(dialog).toBeHidden();
+  await expect.poll(async () => (await kept(app)).length).toBe(1);
+  return (await kept(app))[0].customData.snippet.source;
+}
+
+export const insertWritten = (page: Page, app: App) => insertOpen(noteDialog(page), notes, app);
+export const insertWrittenCode = (page: Page, app: App) => insertOpen(snippetDialog(page), snippets, app);
+
+/** Puts a snippet with exactly this source in the drawing, by way of the Snippets panel, and opens it. */
+export async function editKept(
+  page: Page,
+  app: App,
+  kept: { kind: "note"; source: string } | { kind: "code"; source: string; language: string },
+) {
+  const response = await fetch(`${app.url}/api/snippets`, {
+    method: "POST",
+    headers: { ...FROM_APP, "Content-Type": "application/json" },
+    body: JSON.stringify({ name: "Kept", theme: kept.kind === "note" ? "light" : "dark", ...kept }),
+  });
+  expect(response.status).toBe(201);
+  await openApp(page, app);
+  await page.getByTitle("Snippets", { exact: true }).click();
+  await page.getByRole("button", { name: "Insert Kept", exact: true }).click();
+  await expect.poll(async () => (await snippets(app)).length).toBe(1);
+  await editButton(page).click();
+  await expect(kept.kind === "note" ? noteDialog(page) : snippetDialog(page)).toBeVisible();
+}
+
+/** The colour of the surface an editor's text box is written on. */
+export const surfaceOf = (box: Locator) =>
+  box.evaluate((element) => getComputedStyle(element.parentElement!.parentElement!).backgroundColor);
+
 /** Writes a note in the dialog and inserts it. */
 export async function insertNote(page: Page, { source, theme }: { source: string; theme?: "Dark" | "Light" }) {
   await newNote(page);
-  await markdownBox(page).fill(source);
+  await paste(markdownBox(page), source);
   if (theme) await noteDialog(page).getByRole("radio", { name: theme }).check();
   await noteDialog(page).getByRole("button", { name: "Insert" }).click();
   await expect(noteDialog(page)).toBeHidden();

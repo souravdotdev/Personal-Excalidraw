@@ -1,10 +1,10 @@
-// Writing or changing a Snippet (code or a Note), with a preview of its picture.
-import { useEffect, useRef, useState, type KeyboardEvent, type SyntheticEvent } from "react";
+// Writing or changing a Snippet, code or a Note, in an editor that looks like
+// its card.
+import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 import { LANGUAGES, SNIPPET_THEMES, type CodeSource, type Language, type Snippet, type SnippetTheme } from "../shared/snippet";
+import { CodeEditor } from "./CodeEditor";
+import { NoteEditor } from "./NoteEditor";
 import { drawCode, drawNote, type SnippetPicture } from "./snippets";
-
-/** How long typing has to pause before the preview is drawn again. */
-const PREVIEW_DELAY = 250;
 
 /** What the dialog edits. A note has no language, and ignores it. */
 type Draft = CodeSource;
@@ -15,11 +15,8 @@ const NEW: Record<Snippet["kind"], Draft> = {
   note: { source: "", language: "markdown", theme: "light" },
 };
 
-const draw = (kind: Snippet["kind"], { source, language, theme }: Draft, signal?: AbortSignal) =>
-  kind === "note" ? drawNote({ source, theme }) : drawCode({ source, language, theme }, signal);
-
-const sameCode = (a: CodeSource, b: CodeSource) =>
-  a.source === b.source && a.language === b.language && a.theme === b.theme;
+const draw = (kind: Snippet["kind"], { source, language, theme }: Draft) =>
+  kind === "note" ? drawNote({ source, theme }) : drawCode({ source, language, theme });
 
 /** Keeps the editor's shortcuts and paste handling away from what is typed here. */
 const keepInside = (event: SyntheticEvent) => event.stopPropagation();
@@ -53,8 +50,6 @@ export function SnippetDialog({ kind, initial, name: initialName, onApply, onClo
   const [code, setCode] = useState<Draft>(() => ({ ...NEW[kind], ...initial }));
   const naming = initialName !== undefined;
   const [name, setName] = useState(initialName ?? "");
-  /** The picture of `code` as it was when last drawn. */
-  const [preview, setPreview] = useState<{ code: Draft; picture: SnippetPicture }>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const editing = initial !== undefined;
@@ -63,57 +58,27 @@ export function SnippetDialog({ kind, initial, name: initialName, onApply, onClo
     dialog.current!.showModal();
   }, []);
 
-  useEffect(() => {
-    if (!code.source.trim()) {
-      setPreview(undefined);
-      setError(undefined);
-      return;
-    }
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      draw(kind, code, controller.signal).then(
-        (picture) => {
-          if (controller.signal.aborted) return;
-          setPreview({ code, picture });
-          setError(undefined);
-        },
-        (failure: Error) => {
-          if (!controller.signal.aborted) setError(failure.message);
-        },
-      );
-    }, PREVIEW_DELAY);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [kind, code]);
-
-  const update = (change: Partial<Draft>) => setCode((current) => ({ ...current, ...change }));
+  const update = (change: Partial<Draft>) => {
+    setCode((current) => ({ ...current, ...change }));
+    // What was wrong may not be any more.
+    setError(undefined);
+  };
 
   async function apply() {
     setBusy(true);
     setError(undefined);
     try {
-      const picture = preview && sameCode(preview.code, code) ? preview.picture : await draw(kind, code);
+      const picture = await draw(kind, code);
+      // Cancelled while the picture was being drawn.
+      if (!dialog.current?.open) return;
       await onApply(picture, name.trim());
-      dialog.current!.close();
+      dialog.current?.close();
     } catch (failure) {
       setError((failure as Error).message);
     } finally {
       setBusy(false);
     }
   }
-
-  /** Tab indents, as in a code editor. Escape still closes the dialog. */
-  function indent(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.key !== "Tab" || event.shiftKey || event.altKey || event.metaKey || event.ctrlKey) return;
-    event.preventDefault();
-    // Through the browser's own editing, so that its undo still works.
-    document.execCommand("insertText", false, "\t");
-  }
-
-  // The last picture stays up while the next one is drawn, dimmed, so the preview doesn't flicker.
-  const shown = code.source.trim() ? preview : undefined;
 
   return (
     <dialog
@@ -147,19 +112,17 @@ export function SnippetDialog({ kind, initial, name: initialName, onApply, onClo
         </label>
       )}
       <div className="snippet-fields">
-        {kind === "code" ? (
-        <label className="snippet-language">
-          <span>Language</span>
-          <select value={code.language} onChange={(e) => update({ language: e.target.value as Language })}>
-            {LANGUAGES.map((language) => (
-              <option key={language.id} value={language.id}>
-                {language.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        ) : (
-          <span className="snippet-hint">Markdown: headings, lists, tables, **bold**, *italic*, `code`</span>
+        {kind === "code" && (
+          <label className="snippet-language">
+            <span>Language</span>
+            <select value={code.language} onChange={(e) => update({ language: e.target.value as Language })}>
+              {LANGUAGES.map((language) => (
+                <option key={language.id} value={language.id}>
+                  {language.name}
+                </option>
+              ))}
+            </select>
+          </label>
         )}
         <div className="snippet-theme" role="radiogroup" aria-label="Theme">
           {SNIPPET_THEMES.map((theme) => (
@@ -176,26 +139,22 @@ export function SnippetDialog({ kind, initial, name: initialName, onApply, onClo
           ))}
         </div>
       </div>
-      <textarea
-        className="snippet-source"
-        aria-label={kind === "note" ? "Markdown" : "Code"}
-        autoFocus={!naming || editing}
-        spellCheck={false}
-        autoCapitalize="off"
-        autoCorrect="off"
-        wrap={kind === "note" ? "soft" : "off"}
-        placeholder={kind === "note" ? "# A heading\n\nWrite a short note in Markdown" : "Paste or type code"}
-        value={code.source}
-        onChange={(e) => update({ source: e.target.value })}
-        onKeyDown={indent}
-      />
-      <div className="snippet-preview" data-stale={shown !== undefined && !sameCode(shown.code, code)}>
-        {shown ? (
-          <img src={shown.picture.file.dataURL} alt="Preview" />
-        ) : (
-          <span>{code.source.trim() ? "Drawing preview…" : "The preview shows here."}</span>
-        )}
-      </div>
+      {kind === "note" ? (
+        <NoteEditor
+          source={code.source}
+          theme={code.theme}
+          autoFocus={!naming || editing}
+          onChange={(source) => update({ source })}
+        />
+      ) : (
+        <CodeEditor
+          source={code.source}
+          language={code.language}
+          theme={code.theme}
+          autoFocus={!naming || editing}
+          onChange={(source) => update({ source })}
+        />
+      )}
       {error && <p role="alert">{error}</p>}
       <footer>
         <button className="primary" disabled={busy || !code.source.trim() || (naming && !name.trim())} onClick={apply}>

@@ -152,18 +152,28 @@ body {
   transform: scale(0.97);
 }
 
-/* Shown again from the editor's corner, next to its own menu. */
+/* Shown again from the editor's corner, as the pair of its own menu button: 16px
+   in like that one, which is 36px wide, and 8px past it, and painted like it.
+   The editor keeps its colours to itself, so they're repeated here, from
+   @excalidraw/excalidraw 0.18.1; e2e/sidebar.spec.ts compares the two. With no
+   editor open, the page is light. */
 .sidebar-show {
+  --corner-surface: #ececf4;
+  --corner-hover: #f1f0ff;
+  --corner-ring: #fff;
+  --corner-pressed-ring: #4440bf;
+  --corner-glyph: #1b1b1f;
   position: absolute;
-  top: 12px;
-  left: 64px;
+  top: 16px;
+  left: 60px;
   z-index: 5;
   width: 36px;
   height: 36px;
-  border: 1px solid var(--sb-border);
-  border-radius: 10px;
-  background: var(--sb-raised);
-  color: var(--sb-text);
+  border: 0;
+  border-radius: 8px;
+  background: var(--corner-surface);
+  box-shadow: 0 0 0 1px var(--corner-ring);
+  color: var(--corner-glyph);
   cursor: pointer;
   transition:
     transform 150ms var(--ease-out),
@@ -174,6 +184,18 @@ body {
     opacity: 0;
     transform: scale(0.9);
   }
+}
+
+main:has(.excalidraw.theme--dark) .sidebar-show {
+  --corner-surface: #232329;
+  --corner-hover: #363541;
+  --corner-ring: #121212;
+  --corner-pressed-ring: #d0ccff;
+  --corner-glyph: #e3e3e8;
+}
+
+.sidebar-show:active {
+  box-shadow: 0 0 0 1px var(--corner-pressed-ring);
 }
 
 .file-toolbar {
@@ -328,7 +350,10 @@ body {
     color: var(--sb-text);
   }
 
-  .sidebar-show:hover,
+  .sidebar-show:hover {
+    background: var(--corner-hover);
+  }
+
   .file-toolbar button:hover {
     background: var(--sb-raised-hover);
     border-color: var(--sb-border-strong);
@@ -1063,14 +1088,11 @@ body {
   color: var(--sb-muted);
 }
 
-.snippet-hint {
-  color: var(--sb-muted);
-  font-size: 12px;
-}
-
 /* Two segments, the chosen one raised. */
 .snippet-theme {
   display: flex;
+  /* At the end of the row, with or without a language picker before it. */
+  margin-left: auto;
   padding: 2px;
   border: 1px solid var(--sb-border);
   border-radius: 9px;
@@ -1113,61 +1135,340 @@ body {
   outline-offset: 1px;
 }
 
-.snippet-dialog .snippet-source {
-  display: block;
-  width: 100%;
-  height: 200px;
-  padding: 10px 12px;
-  font-family: ui-monospace, "SF Mono", Menlo, monospace;
-  font-size: 12.5px;
-  line-height: 1.5;
-  tab-size: 4;
-  resize: vertical;
-  scrollbar-color: #ffffff26 transparent;
-  scrollbar-width: thin;
-}
-
-.snippet-preview {
-  display: grid;
-  place-items: center;
-  height: 220px;
-  margin-top: 10px;
+/* Code is written on its card: JetBrains Mono, as on the Note cards, at the picture's size and spacing,
+   in the highlighter's colours for the theme. Long code scrolls, both ways. */
+.code-editor {
+  box-sizing: border-box;
+  position: relative;
+  height: min(440px, calc(100vh - 300px));
+  min-height: 200px;
   overflow: auto;
   border: 1px solid var(--sb-border);
-  border-radius: 8px;
-  /* A faint checkerboard, so both card themes stand out. */
-  background: repeating-conic-gradient(#ffffff08 0 25%, transparent 0 50%) 0 0 / 16px 16px, var(--sb-input);
-  color: var(--sb-muted);
-  scrollbar-color: #ffffff26 transparent;
-  scrollbar-width: thin;
+  border-radius: 10px;
+  color-scheme: light;
+  /* Until the highlighter has loaded, the browser's own colours for the theme. */
+  background: var(--code-card, Canvas);
+  color: var(--code-text, CanvasText);
+  cursor: text;
 }
 
-.snippet-preview img {
-  max-width: calc(100% - 24px);
-  max-height: calc(100% - 24px);
-  border-radius: 6px;
-  box-shadow: 0 4px 16px #0006;
-  transition: opacity 150ms ease;
+.code-editor[data-theme="dark"] {
+  color-scheme: dark;
 }
 
-.snippet-preview[data-stale="true"] img {
-  opacity: 0.6;
+.code-editor:focus-within {
+  box-shadow: 0 0 0 3px #a8a5ff33;
 }
 
-/* A note is read at its real size: a tall one scrolls from its top instead of
-   shrinking to unreadable text. */
-.snippet-dialog[data-kind="note"] .snippet-preview {
-  place-items: start center;
-  height: 280px;
+/* The wrapper Tiptap mounts into, and the code itself, both as tall as the card
+   and as wide as the longest line. */
+.code-editor > div,
+.code-editor .ProseMirror,
+.code-editor .ProseMirror pre {
+  min-height: 100%;
 }
 
-.snippet-dialog[data-kind="note"] .snippet-preview img {
-  max-height: none;
-  margin: 12px 0;
+.code-editor .ProseMirror {
+  outline: none;
 }
 
-.snippet-dialog[data-kind="note"] .snippet-preview > span {
-  align-self: center;
+.code-editor .ProseMirror pre {
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 100%;
+  margin: 0;
+  padding: 16px 22px;
+  font: 14px / 21px "Note Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  font-variant-ligatures: none;
+  tab-size: 4;
+  white-space: pre;
+  overflow-wrap: normal;
+  word-wrap: normal;
+}
+
+.code-editor .ProseMirror code {
+  font: inherit;
+}
+
+.code-editor[data-empty="true"]::before {
+  content: "Paste or type code";
+  position: absolute;
+  top: 16px;
+  left: 22px;
+  opacity: 0.5;
+  font: 14px / 21px ui-monospace, "SF Mono", Menlo, monospace;
+  pointer-events: none;
+}
+
+/* The Note's formatting buttons, in the dialog's dark look. */
+.note-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 12px;
+  margin-bottom: 8px;
+}
+
+.note-toolbar [role="group"] {
+  display: flex;
+  gap: 2px;
+}
+
+.app-dialog .note-toolbar button {
+  min-width: 30px;
+  padding: 4px 6px;
+}
+
+.app-dialog .note-toolbar button[aria-pressed="true"] {
+  border-color: var(--sb-accent);
+  background: var(--sb-active);
+  color: var(--sb-accent);
+}
+
+/* A note is written on its card: the colours, type and reading width come from
+   the card's drawing, as variables. Long notes scroll. */
+.note-editor {
+  box-sizing: border-box;
+  height: min(440px, calc(100vh - 340px));
+  min-height: 200px;
+  overflow: auto;
+  border: 1px solid var(--note-border);
+  border-radius: 12px;
+  background: var(--note-card);
+  color-scheme: light;
+  cursor: text;
+}
+
+.note-editor[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+.note-editor:focus-within {
+  box-shadow: 0 0 0 3px #a8a5ff33;
+}
+
+/* The wrapper Tiptap mounts into, and the text itself, both as tall as the card. */
+.note-editor > div,
+.note-editor .ProseMirror {
+  min-height: 100%;
+}
+
+.note-editor .ProseMirror {
+  box-sizing: border-box;
+  position: relative;
+  padding: var(--note-padding);
+  color: var(--note-text);
+  font: 400 var(--note-size) / var(--note-line) var(--note-body-font);
+  font-variant-ligatures: none;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  outline: none;
+}
+
+.note-editor .ProseMirror :where(p, h1, h2, h3, h4, h5, h6, ul, ol, blockquote, pre, table, hr, [data-literal]) {
+  margin: 0;
+}
+
+.note-editor .ProseMirror :where(*) + :where(p, h1, h2, h3, h4, h5, h6, ul, ol, blockquote, pre, .tableWrapper, hr, [data-literal]) {
+  margin-top: var(--note-gap);
+}
+
+/* The card's headings have one weight: the hand-drawn face. */
+.note-editor .ProseMirror :is(h1, h2, h3, h4, h5, h6) {
+  color: var(--note-heading);
+  font-weight: 700;
+  letter-spacing: normal;
+}
+
+/* Bold is as bold as a heading gets, and code keeps the one weight it has. */
+.note-editor .ProseMirror :is(h1, h2, h3, h4, h5, h6) strong {
+  font-weight: 700;
+}
+
+.note-editor .ProseMirror :is(h1, h2, h3, h4, h5, h6) code {
+  font-weight: 400;
+}
+
+/* A little more air above a heading that follows something, as on the card. */
+.note-editor .ProseMirror * + :is(h1, h2, h3, h4, h5, h6) {
+  margin-top: calc(var(--note-gap) + var(--note-heading-air));
+}
+
+.note-editor .ProseMirror h1 {
+  font-size: var(--note-h1-size);
+  line-height: var(--note-h1-line);
+}
+
+.note-editor .ProseMirror h2 {
+  font-size: var(--note-h2-size);
+  line-height: var(--note-h2-line);
+}
+
+.note-editor .ProseMirror h3 {
+  font-size: var(--note-h3-size);
+  line-height: var(--note-h3-line);
+}
+
+.note-editor .ProseMirror :is(h4, h5, h6) {
+  font-size: var(--note-h4-size);
+  line-height: var(--note-h4-line);
+}
+
+.note-editor .ProseMirror a {
+  color: var(--note-link);
+  text-decoration: none;
+  cursor: text;
+}
+
+.note-editor .ProseMirror ul,
+.note-editor .ProseMirror ol {
+  padding-left: var(--note-list-indent);
+}
+
+.note-editor .ProseMirror ul {
+  list-style: disc;
+}
+
+.note-editor .ProseMirror ul ul {
+  list-style: "–  ";
+}
+
+/* Not a row of the dialog's lists, as the Trash has. */
+.note-editor .ProseMirror li {
+  display: list-item;
+  padding: 0;
+  border-top: 0;
+}
+
+.note-editor .ProseMirror li::marker {
+  color: var(--note-muted);
+}
+
+.note-editor .ProseMirror ol > li::marker {
+  color: inherit;
+}
+
+.note-editor .ProseMirror li > * + *,
+.note-editor .ProseMirror li > div > * + * {
+  margin-top: var(--note-item-gap);
+}
+
+.note-editor .ProseMirror li + li {
+  margin-top: var(--note-item-gap);
+}
+
+/* A loose list, its Markdown's items a blank line apart. */
+.note-editor .ProseMirror [data-loose] > li + li,
+.note-editor .ProseMirror [data-loose] > li > * + *,
+.note-editor .ProseMirror [data-loose] > li > div > * + * {
+  margin-top: var(--note-gap);
+}
+
+.note-editor .ProseMirror ul[data-type="taskList"] {
+  padding-left: 0;
+  list-style: none;
+}
+
+.note-editor .ProseMirror ul[data-type="taskList"] > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.note-editor .ProseMirror ul[data-type="taskList"] > li > label {
+  display: flex;
+  align-items: center;
+  height: var(--note-line);
+  cursor: pointer;
+}
+
+.note-editor .ProseMirror ul[data-type="taskList"] input {
+  margin: 0;
+  accent-color: var(--note-link);
+  cursor: pointer;
+}
+
+.note-editor .ProseMirror ul[data-type="taskList"] > li > div {
+  flex: 1;
+  margin-top: 0;
+  min-width: 0;
+}
+
+.note-editor .ProseMirror blockquote {
+  padding-left: calc(var(--note-quote-indent) - 3px);
+  border-left: 3px solid var(--note-rule);
+  color: var(--note-muted);
+}
+
+.note-editor .ProseMirror code {
+  font-family: var(--note-mono-font);
+  font-size: calc(var(--note-mono-scale) * 1em);
+}
+
+.note-editor .ProseMirror :not(pre) > code {
+  padding: 0 3px;
+  border-radius: var(--note-code-radius);
+  background: var(--note-code);
+}
+
+.note-editor .ProseMirror pre {
+  padding: var(--note-cell-y) var(--note-cell-x);
+  border-radius: var(--note-code-block-radius);
+  background: var(--note-code);
+  white-space: pre-wrap;
+}
+
+.note-editor .ProseMirror pre code {
+  font-size: var(--note-mono-size);
+}
+
+.note-editor .ProseMirror table {
+  border-collapse: collapse;
+}
+
+.note-editor .ProseMirror :is(th, td) {
+  position: relative;
+  min-width: 24px;
+  padding: var(--note-cell-y) var(--note-cell-x);
+  border: 1px solid var(--note-rule);
+  text-align: left;
+  vertical-align: top;
+}
+
+.note-editor .ProseMirror th {
+  background: var(--note-head);
+  font-weight: 700;
+}
+
+.note-editor .ProseMirror :is(th, td)[style*="center"] {
+  text-align: center;
+}
+
+.note-editor .ProseMirror :is(th, td)[style*="right"] {
+  text-align: right;
+}
+
+.note-editor .ProseMirror .selectedCell::after {
+  position: absolute;
+  inset: 0;
+  background: #a8a5ff33;
+  content: "";
+  pointer-events: none;
+}
+
+.note-editor .ProseMirror hr {
+  height: 16px;
+  border: 0;
+  background: linear-gradient(var(--note-rule), var(--note-rule)) center / 100% 1px no-repeat;
+}
+
+/* A picture is drawn by its words. */
+.note-editor .ProseMirror [data-picture] {
+  color: var(--note-muted);
+}
+
+.note-editor .ProseMirror .ProseMirror-selectednode {
+  outline: 2px solid var(--sb-accent);
 }
 
 .snippet-dialog [role="alert"] {

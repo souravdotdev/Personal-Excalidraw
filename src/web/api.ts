@@ -300,12 +300,11 @@ export async function deleteSavedSnippet(id: string): Promise<void> {
 }
 
 /** A code snippet's picture, as SVG source. */
-export async function renderCode(code: RenderCodeRequest, signal?: AbortSignal): Promise<string> {
+export async function renderCode(code: RenderCodeRequest): Promise<string> {
   const response = await request("/api/snippets/code", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(code),
-    signal,
   });
   return response.text();
 }

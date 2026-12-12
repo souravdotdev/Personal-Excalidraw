@@ -148,10 +148,11 @@ are.
 
 **Code snippet**, in the editor's menu (top left), adds highlighted code to the
 drawing as a clean card. Pick the language from the list (27 of them, from Bash
-to YAML, or plain text) and a dark (the default) or light style; the preview
-follows what you type. Indentation and spacing are kept exactly (a tab is four
-columns), lines longer than 120 characters wrap, and a snippet holds up to 1,000
-lines. The card is a picture with its font (JetBrains Mono) inside it, so it looks
+to YAML, or plain text) and a dark (the default) or light style. You write the
+code highlighted as you type, in the card's colours; what you type or paste is
+exactly the code, Tab indents, and long lines scroll. Indentation and spacing are
+kept (a tab is four columns), lines longer than 120 characters wrap on the card,
+and a snippet holds up to 1,000 lines. The card is a picture with its font (JetBrains Mono) inside it, so it looks
 the same on every machine and in exports, and you move, resize, copy, delete and
 undo it like any picture. Its code is kept in the drawing.
 
@@ -161,19 +162,34 @@ an ordinary picture still crops it. A view-only tab can't add or edit snippets.
 
 ## Notes
 
-**Note**, in the editor's menu, adds a short Markdown note as a clean card:
-headings (in Excalidraw's hand-drawn font), bold, italic, bullet and numbered
-lists, inline code, block quotes and tables, wrapped at a reading width, on a
-light card (or a dark one). The preview follows what you type. Select a note and
-press **Edit**, or double-click it, to change it; applying is one undo step. Raw
-HTML is shown as the text you typed and does nothing. A note is a picture with its fonts inside it, so it
-looks the same on every machine and in exports, and its Markdown is kept in the
-drawing.
+**Note**, in the editor's menu, adds a short note as a clean card: headings, bold, italic, bullet, numbered and task lists,
+inline code, code blocks, block quotes, tables and dividers, wrapped at a reading
+width, on a light card (or a dark one) that keeps those colours whether the
+canvas is light or dark, as code snippets do. You write it as rich text, in an editor
+that looks like the card. Markdown typing shortcuts work (`# `, `- `, `1. `,
+`[ ] `, `> `), as do Cmd+B and Cmd+I, and Tab and Shift+Tab nest list items.
+Pasted Markdown turns into formatted text.
 
-The fonts are Excalifont (headings), Nunito (text) and JetBrains Mono (code),
-all under the SIL Open Font License 1.1. A note carries them for Latin
-(accented letters included), Cyrillic and, in code, Greek; headings and code
-snippets carry Latin only. Other characters (arrows, box drawing, most maths
+A toolbar above the text does the same without any Markdown: headings (1 to 3),
+bold, italic, strikethrough, inline code, bulleted, numbered and task lists,
+quote, code block, table and divider. It shows which of them apply where the
+cursor is, and greys out what can't be used there. In a table it also adds a row
+below or a column to the right, and deletes a row, a column or the table. The
+header row stays, as a Markdown table needs one, and a cell holds one line. From
+the keyboard, Alt+F10 goes from the text to the toolbar, and the arrow keys move
+along it.
+
+A note is kept as Markdown, in the drawing. Applying one you didn't change leaves
+it exactly as it was; after an edit its Markdown may be laid out differently (a
+table padded, `*` bullets written as `-`), but says the same. Raw HTML is shown as
+the text you typed and does nothing. Select a note and press **Edit**, or
+double-click it, to change it; applying is one undo step. A note is a picture with
+its fonts inside it, so it looks the same on every machine and in exports.
+
+The fonts are Nunito (headings and text) and JetBrains Mono (code),
+both under the SIL Open Font License 1.1. A note carries them for Latin
+(accented letters included), Cyrillic and, in code, Greek; code snippets carry
+Latin only. Other characters (arrows, box drawing, most maths
 symbols, Chinese, Japanese, Korean, emoji) are drawn in whatever font the
 viewer's machine has, so they can look different elsewhere. Their licences are in
 [assets/fonts](assets/fonts) and are served beside the fonts at
@@ -183,8 +199,8 @@ viewer's machine has, so they can look different elsewhere. Their licences are i
 
 **Snippets**, next to **Icons** at the top right, keeps the code snippets and
 notes you reuse. Write a new one there (**New code snippet**, **New note**), or
-select one in a drawing and press **Save to Snippets** above it. Each shows a
-preview and its name; the search box finds them by name and by what they say.
+select one in a drawing and press **Save to Snippets** above it. Each shows its
+picture and its name; the search box finds them by name and by what they say.
 One click inserts a copy into the drawing. The **…** menu edits, renames or
 deletes one (deleting asks first). Editing a saved snippet never changes the
 copies already in drawings.

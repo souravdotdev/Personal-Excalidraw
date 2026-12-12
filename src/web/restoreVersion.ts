@@ -2,6 +2,7 @@
 import { bumpVersion, CaptureUpdateAction, loadFromBlob, newElementWith } from "@excalidraw/excalidraw";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import { keepColours } from "./snippets";
 
 /**
  * Replaces what the editor shows with the drawing `content`, as one undo
@@ -23,7 +24,7 @@ export async function showVersion(api: ExcalidrawImperativeAPI, content: string)
     .map((element) => (element.isDeleted ? element : newElementWith(element, { isDeleted: true })));
 
   // Before the elements point at them, so that no picture shows as missing.
-  if (files) api.addFiles(Object.values(files));
+  if (files) api.addFiles(Object.values(keepColours(elements, files)));
   api.updateScene({
     elements: [...restored, ...gone],
     appState: { viewBackgroundColor: appState.viewBackgroundColor, selectedElementIds: {}, selectedGroupIds: {} },

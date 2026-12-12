@@ -1,8 +1,8 @@
 import { rm } from "node:fs/promises";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { join } from "node:path";
 import { drawingWith } from "./api";
-import { drawRectangle, entry, expectOpen, openApp, openDrawing, saveStatus, sidebar } from "./editor";
+import { drawRectangle, entry, expectOpen, focusEditor, openApp, openDrawing, saveStatus, sidebar } from "./editor";
 import { DEFAULT_DRAWING, expect, test, type App } from "./fixtures";
 import { breakSaving } from "./saving-failure";
 
@@ -145,6 +145,100 @@ test("the sidebar can be hidden, which gives the editor its room, and shown agai
   await expect(showSidebar(page)).toHaveCount(0);
   await expect.poll(() => canvasWidth(page)).toBe(withSidebar);
   await expectOpen(page, DEFAULT_DRAWING);
+});
+
+const menuButton = (page: Page) => page.locator(".main-menu-trigger");
+
+test("the button that shows the sidebar is level with the menu button and its size", async ({ page, app }) => {
+  await app.write(DEFAULT_DRAWING, drawingWith("a"));
+  await openApp(page, app);
+
+  await hideSidebar(page).click();
+
+  // Polled: the sidebar button grows into place.
+  await expect
+    .poll(async () => {
+      const menu = (await menuButton(page).boundingBox())!;
+      const show = (await showSidebar(page).boundingBox())!;
+      return {
+        top: show.y - menu.y,
+        gap: show.x - (menu.x + menu.width),
+        width: show.width - menu.width,
+        height: show.height - menu.height,
+      };
+    })
+    .toEqual({ top: 0, gap: 8, width: 0, height: 0 });
+});
+
+/** How a corner button is painted, apart from where it is. */
+const look = (button: Locator) =>
+  button.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return {
+      radius: style.borderRadius,
+      surface: style.backgroundColor,
+      border: style.borderTopWidth,
+      outline: style.boxShadow,
+      glyph: style.color,
+    };
+  });
+
+/** Waits for the show-sidebar button to look like the menu button, both at rest and then both hovered. */
+async function expectPair(page: Page) {
+  const looks: Record<string, unknown>[] = [];
+  for (const hovered of [false, true]) {
+    const menu = menuButton(page);
+    const show = showSidebar(page);
+    await (hovered ? menu.hover() : page.mouse.move(900, 500));
+    // Polled: the colours fade from one to the next.
+    let expected: Record<string, unknown> = {};
+    await expect
+      .poll(async () => {
+        const next = await look(menu);
+        const settled = JSON.stringify(next) === JSON.stringify(expected);
+        expected = next;
+        return settled;
+      })
+      .toBe(true);
+    if (hovered) await show.hover();
+    await expect.poll(() => look(show)).toEqual(expected);
+    looks.push(expected);
+  }
+  return looks;
+}
+
+test("the two corner buttons look alike in the light theme and in the dark", async ({ page, app }) => {
+  await app.write(DEFAULT_DRAWING, drawingWith("a"));
+  await openApp(page, app);
+  await hideSidebar(page).click();
+
+  const light = await expectPair(page);
+  await focusEditor(page);
+  await page.keyboard.press("Alt+Shift+D");
+  await expect(page.locator(".excalidraw.theme--dark")).toBeVisible();
+  const dark = await expectPair(page);
+
+  expect(dark).not.toEqual(light);
+});
+
+test("with no editor open, the show-sidebar button keeps its place and its light look", async ({ page, app }) => {
+  await app.write(DEFAULT_DRAWING, drawingWith("a"));
+  await app.write("Broken.excalidraw", "{");
+  await openApp(page, app);
+  await hideSidebar(page).click();
+  // The dark theme, to see that none of it is left behind.
+  await focusEditor(page);
+  await page.keyboard.press("Alt+Shift+D");
+  await expect(page.locator(".excalidraw.theme--dark")).toBeVisible();
+  await showSidebar(page).click();
+  await entry(page, "Broken.excalidraw").click();
+  await expect(page.getByRole("heading", { name: "Couldn't open Broken.excalidraw" })).toBeVisible();
+
+  await hideSidebar(page).click();
+  await page.mouse.move(900, 500);
+
+  await expect.poll(() => showSidebar(page).boundingBox()).toEqual({ x: 60, y: 16, width: 36, height: 36 });
+  await expect.poll(() => look(showSidebar(page))).toMatchObject({ surface: "rgb(236, 236, 244)", glyph: "rgb(27, 27, 31)" });
 });
 
 test("a hidden sidebar can't be reached with the keyboard", async ({ page, app }) => {

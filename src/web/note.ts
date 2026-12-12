@@ -6,9 +6,9 @@
  * it is, and links and pictures as their words.
  */
 import { Lexer, type Token, type Tokens } from "marked";
-import { MAX_CHARACTERS, MAX_LINES, type NoteSource, type SnippetTheme } from "../shared/snippet";
+import { DARK_CARD, MAX_CHARACTERS, MAX_LINES, type NoteSource, type SnippetTheme } from "../shared/snippet";
 
-type Face = "heading" | "regular" | "bold" | "italic" | "boldItalic" | "mono";
+type Face = "regular" | "bold" | "italic" | "boldItalic" | "mono";
 
 /** One script's part of a face: the characters it holds, as a CSS unicode-range, and the font, as base64 woff2. */
 interface FontPart {
@@ -30,7 +30,6 @@ function covers(range: string, used: Set<number>): boolean {
 
 /** How each face is named and described, in the page and in the picture. */
 const FACES: Record<Face, { family: string; weight: number; style: "normal" | "italic" }> = {
-  heading: { family: "Note Excalifont", weight: 400, style: "normal" },
   regular: { family: "Note Nunito", weight: 400, style: "normal" },
   bold: { family: "Note Nunito", weight: 700, style: "normal" },
   italic: { family: "Note Nunito", weight: 400, style: "italic" },
@@ -51,7 +50,7 @@ const COLOURS: Record<SnippetTheme, Record<"card" | "border" | "text" | "muted" 
     link: "#4a47b1",
   },
   dark: {
-    card: "#232329",
+    card: DARK_CARD.picture,
     border: "#3a3a44",
     text: "#e3e3e8",
     muted: "#a1a1ad",
@@ -78,14 +77,53 @@ const HEADINGS = [
 const MONO_SCALE = 0.88;
 const BLOCK_GAP = 10;
 const LIST_INDENT = 22;
+/** Between the items of a tight list. */
+const ITEM_GAP = 3;
+/** A little air above a heading that follows something. */
+const HEADING_AIR = 4;
+/** The corners of the tint behind inline code, and behind a block of it. */
+const CODE_RADIUS = 4;
+const CODE_BLOCK_RADIUS = 6;
 const QUOTE_INDENT = 16;
 const CELL_X = 10;
 const CELL_Y = 6;
 
+/** The card's look, as CSS variables for the editor that is meant to look like it. */
+export function cardVariables(theme: SnippetTheme): Record<`--note-${string}`, string> {
+  const colours = COLOURS[theme];
+  const px = (size: number) => `${size}px`;
+  return {
+    ...Object.fromEntries(Object.entries(colours).map(([name, colour]) => [`--note-${name}`, colour])),
+    ...Object.fromEntries(
+      HEADINGS.flatMap(({ size, line }, index) => [
+        [`--note-h${index + 1}-size`, px(size)],
+        [`--note-h${index + 1}-line`, px(line)],
+      ]),
+    ),
+    ...(theme === "dark" ? { "--note-card": DARK_CARD.seen } : {}),
+    "--note-body-font": `"${FACES.regular.family}", sans-serif`,
+    "--note-mono-font": `"${FACES.mono.family}", monospace`,
+    "--note-size": px(BODY.size),
+    "--note-line": px(BODY.line),
+    "--note-mono-size": px(Math.round(BODY.size * MONO_SCALE * 2) / 2),
+    "--note-mono-scale": String(MONO_SCALE),
+    "--note-padding": px(PADDING),
+    "--note-gap": px(BLOCK_GAP),
+    "--note-list-indent": px(LIST_INDENT),
+    "--note-item-gap": px(ITEM_GAP),
+    "--note-heading-air": px(HEADING_AIR),
+    "--note-code-radius": px(CODE_RADIUS),
+    "--note-code-block-radius": px(CODE_BLOCK_RADIUS),
+    "--note-quote-indent": px(QUOTE_INDENT),
+    "--note-cell-x": px(CELL_X),
+    "--note-cell-y": px(CELL_Y),
+  };
+}
+
 let fonts: Promise<NoteFonts> | undefined;
 
-/** Fetches the fonts once, and loads them into the page for measuring. */
-function loadFonts(): Promise<NoteFonts> {
+/** Fetches the fonts once, and loads them into the page for measuring and writing. */
+export function loadFonts(): Promise<NoteFonts> {
   return (fonts ??= (async () => {
     const response = await fetch("/fonts/note/fonts.json");
     if (!response.ok) throw new Error("The note fonts couldn't be loaded.");
@@ -158,8 +196,7 @@ const decode = (text: string) =>
 
 /** The face for text that is bold and/or italic in a run of `base`. */
 function emphasised(base: Style, change: { bold?: boolean; italic?: boolean }): Style {
-  // Headings have one face: the hand-drawn one.
-  if (base.face === "heading" || base.face === "mono") return base;
+  if (base.face === "mono") return base;
   const bold = change.bold || base.face === "bold" || base.face === "boldItalic";
   const italic = change.italic || base.face === "italic" || base.face === "boldItalic";
   return { ...base, face: bold ? (italic ? "boldItalic" : "bold") : italic ? "italic" : "regular" };
@@ -354,9 +391,8 @@ class Layout {
     switch (token.type) {
       case "heading": {
         const { size, line } = HEADINGS[Math.min(token.depth, HEADINGS.length) - 1];
-        const style: Style = { face: "heading", size, colour: colours.heading };
-        // A little air above a heading that follows something.
-        return this.paragraph(runsOf(token.tokens, style, colours), x, y + (y > 0 ? 4 : 0), width, line);
+        const style: Style = { face: "bold", size, colour: colours.heading };
+        return this.paragraph(runsOf(token.tokens, style, colours), x, y + (y > 0 ? HEADING_AIR : 0), width, line);
       }
       case "paragraph":
       case "text":
@@ -400,7 +436,7 @@ class Layout {
   list(list: Tokens.List, x: number, y: number, width: number, base: Style, depth = 0) {
     const start = typeof list.start === "number" ? list.start : 1;
     list.items.forEach((item, index) => {
-      if (index > 0) y += list.loose ? BLOCK_GAP : 3;
+      if (index > 0) y += list.loose ? BLOCK_GAP : ITEM_GAP;
       const marker = list.ordered ? `${start + index}.` : depth === 0 ? "•" : "–";
       const prefix = item.task ? (item.checked ? "[x] " : "[ ] ") : "";
       const markerStyle: Style = { ...base, colour: list.ordered ? base.colour : this.colours.muted };
@@ -409,7 +445,7 @@ class Layout {
       const indent = Math.max(LIST_INDENT, list.ordered ? measure(`${start + list.items.length - 1}.`, base) + 8 : 0);
       for (const token of item.tokens) {
         if (token.type === "space") continue;
-        if (!first) y += list.loose ? BLOCK_GAP : 3;
+        if (!first) y += list.loose ? BLOCK_GAP : ITEM_GAP;
         if (token.type === "list") {
           y = this.list(token as Tokens.List, x + indent, y, width - indent, base, depth + 1);
         } else if (first && prefix) {
@@ -442,7 +478,7 @@ class Layout {
     const index = this.shapes.length;
     const bottom = this.lines(lines, x + CELL_X, y + CELL_Y, lineHeight) + CELL_Y;
     const boxWidth = Number.isFinite(width) ? width : this.right - x + CELL_X;
-    this.shapes.splice(index, 0, { kind: "rect", x, y, width: boxWidth, height, fill: this.colours.code, radius: 6 });
+    this.shapes.splice(index, 0, { kind: "rect", x, y, width: boxWidth, height, fill: this.colours.code, radius: CODE_BLOCK_RADIUS });
     this.right = Math.max(this.right, x + boxWidth);
     return bottom;
   }
@@ -520,7 +556,7 @@ function fit(natural: number[], room: number): number[] {
 
 const escape = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
-const CLASSES: Record<Face, string> = { heading: "h", regular: "r", bold: "b", italic: "i", boldItalic: "bi", mono: "m" };
+const CLASSES: Record<Face, string> = { regular: "r", bold: "b", italic: "i", boldItalic: "bi", mono: "m" };
 
 /** Checks a note the way the user would put it right. */
 function check(source: string) {
@@ -568,7 +604,7 @@ export async function renderNote({ source, theme }: NoteSource): Promise<string>
       const baseline = at(shape.y + shape.lineHeight / 2 + style.size * 0.35);
       if (style.boxed) {
         extras.push(
-          `<rect x="${+(x - 3).toFixed(2)}" y="${+(baseline - style.size * 0.95).toFixed(2)}" width="${+(piece.width + 6).toFixed(2)}" height="${+(style.size * 1.3).toFixed(2)}" rx="4" fill="${colours.code}"/>`,
+          `<rect x="${+(x - 3).toFixed(2)}" y="${+(baseline - style.size * 0.95).toFixed(2)}" width="${+(piece.width + 6).toFixed(2)}" height="${+(style.size * 1.3).toFixed(2)}" rx="${CODE_RADIUS}" fill="${colours.code}"/>`,
         );
       }
       if (style.strike) {
@@ -595,7 +631,7 @@ export async function renderNote({ source, theme }: NoteSource): Promise<string>
     });
   const classRules = (Object.keys(FACES) as Face[]).map((face) => {
     const { family, weight, style } = FACES[face];
-    const fallback = face === "mono" ? "monospace" : face === "heading" ? "cursive" : "sans-serif";
+    const fallback = face === "mono" ? "monospace" : "sans-serif";
     return `.${CLASSES[face]}{font-family:"${family}",${fallback};font-weight:${weight};font-style:${style}}`;
   });
 
