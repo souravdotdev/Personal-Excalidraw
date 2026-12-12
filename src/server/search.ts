@@ -10,15 +10,80 @@ import type { Store } from "./store";
 /** At most this many results are returned. */
 const LIMIT = 50;
 
+/** How many drawings are read at the same time while the index catches up. */
+const READERS = 8;
+
+const collator = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
+
 /** Lower case, without accents: "Café" and "cafe" are the same word. */
 const normalise = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 const words = (query: string) => normalise(query).split(/\s+/).filter(Boolean);
 
+/** How much of a long line is shown either side of the word that matched. */
+const BEFORE = 40;
+const AFTER = 60;
+
+interface Line {
+  text: string;
+  normalised: string;
+  /** For each character of `normalised`, where it came from in `text`. */
+  origins: number[];
+}
+
 interface Entry {
   stamp: string;
   name: string;
   folder: string;
+  lines: Line[];
+  /** Everything there is to match words against: the name and every line. */
+  haystack: string;
+}
+
+function lineOf(text: string): Line {
+  let normalised = "";
+  const origins: number[] = [];
+  for (let i = 0; i < text.length; ) {
+    const char = String.fromCodePoint(text.codePointAt(i)!);
+    for (const _ of normalise(char)) origins.push(i);
+    normalised += normalise(char);
+    i += char.length;
+  }
+  return { text, normalised, origins };
+}
+
+/** The lines of text in a drawing: its text elements that haven't been deleted. */
+function linesIn(content: string): Line[] {
+  try {
+    const { elements } = JSON.parse(content);
+    return (elements as { type?: unknown; isDeleted?: unknown; text?: unknown; originalText?: unknown }[])
+      .filter((element) => element.type === "text" && !element.isDeleted)
+      .flatMap((element) => {
+        const text = typeof element.originalText === "string" ? element.originalText : element.text;
+        return typeof text === "string" ? text.split(/\r?\n/) : [];
+      })
+      .map((text) => text.trim())
+      .filter(Boolean)
+      .map(lineOf);
+  } catch {
+    return [];
+  }
+}
+
+/** The first line with one of the words in it, shortened around the hit. */
+function excerpt(lines: Line[], typed: string[]): string | undefined {
+  for (const word of typed) {
+    for (const line of lines) {
+      const at = line.normalised.indexOf(word);
+      if (at < 0) continue;
+      if (line.text.length <= BEFORE + AFTER) return line.text;
+      const hit = line.origins[at];
+      const start = Math.max(0, hit - BEFORE);
+      const end = Math.min(line.text.length, hit + AFTER);
+      return `${start > 0 ? "…" : ""}${line.text.slice(start, end).trim()}${end < line.text.length ? "…" : ""}`;
+    }
+  }
+  return undefined;
 }
 
 const drawingsIn = (nodes: TreeNode[]): { path: string; name: string }[] =>
@@ -76,14 +141,24 @@ export function createSearch(store: Store) {
     const drawings = drawingsIn(await store.tree());
     const present = new Set(drawings.map((drawing) => drawing.path));
     for (const path of index.keys()) if (!present.has(path)) index.delete(path);
-    await Promise.all(
-      drawings.map(async ({ path, name }) => {
-        const stamp = await store.stamp(path).catch(() => null);
-        if (stamp === null) return index.delete(path);
-        if (index.get(path)?.stamp === stamp) return;
-        index.set(path, { stamp, name, folder: parentOf(path) });
-      }),
-    );
+    // A few at a time, so that a folder of large drawings isn't all in memory at once.
+    const waiting = [...drawings];
+    const worker = async () => {
+      for (let next = waiting.shift(); next; next = waiting.shift()) await refresh(next.path, next.name);
+    };
+    await Promise.all(Array.from({ length: READERS }, worker));
+  }
+
+  async function refresh(path: string, name: string) {
+    const stamp = await store.stamp(path).catch(() => null);
+    if (stamp === null) return index.delete(path);
+    if (index.get(path)?.stamp === stamp) return;
+    // Read after the stamp: if it changes in between, the next search reads it again.
+    // A damaged drawing can still be found by its name.
+    const content = await store.read(path).then((read) => read.content, () => "");
+    const lines = linesIn(content);
+    const haystack = [normalise(name), ...lines.map((line) => line.normalised)].join("\n");
+    index.set(path, { stamp, name, folder: parentOf(path), lines, haystack });
   }
 
   function catchUp() {
@@ -95,19 +170,21 @@ export function createSearch(store: Store) {
     async search(query: string): Promise<SearchResult[]> {
       await catchUp();
       const typed = words(query);
-      const results: (SearchResult & { score: number })[] = [];
+      const byName: (SearchResult & { score: number })[] = [];
+      const byContent: SearchResult[] = [];
       for (const [path, entry] of index) {
-        const name = normalise(entry.name);
-        const scores = typed.map((word) => nameScore(word, name));
+        const found = { path, name: entry.name, folder: entry.folder };
+        const scores = typed.map((word) => nameScore(word, normalise(entry.name)));
         if (scores.every((score) => score > 0)) {
-          const score = scores.reduce((sum, score) => sum + score, 0);
-          results.push({ path, name: entry.name, folder: entry.folder, match: "name", score });
+          byName.push({ ...found, match: "name", score: scores.reduce((sum, score) => sum + score, 0) });
+        } else if (typed.every((word) => entry.haystack.includes(word))) {
+          byContent.push({ ...found, match: "content", excerpt: excerpt(entry.lines, typed) });
         }
       }
-      return results
-        .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
-        .slice(0, LIMIT)
-        .map(({ score: _, ...result }) => result);
+      const alphabetically = (a: SearchResult, b: SearchResult) => collator.compare(a.name, b.name) || collator.compare(a.path, b.path);
+      byName.sort((a, b) => b.score - a.score || alphabetically(a, b));
+      byContent.sort(alphabetically);
+      return [...byName.map(({ score: _, ...result }) => result), ...byContent].slice(0, LIMIT);
     },
   };
 }
