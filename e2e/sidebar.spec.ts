@@ -221,6 +221,26 @@ test("the two corner buttons look alike in the light theme and in the dark", asy
   expect(dark).not.toEqual(light);
 });
 
+test("with no editor open, the show-sidebar button keeps its place and its light look", async ({ page, app }) => {
+  await app.write(DEFAULT_DRAWING, drawingWith("a"));
+  await app.write("Broken.excalidraw", "{");
+  await openApp(page, app);
+  await hideSidebar(page).click();
+  // The dark theme, to see that none of it is left behind.
+  await focusEditor(page);
+  await page.keyboard.press("Alt+Shift+D");
+  await expect(page.locator(".excalidraw.theme--dark")).toBeVisible();
+  await showSidebar(page).click();
+  await entry(page, "Broken.excalidraw").click();
+  await expect(page.getByRole("heading", { name: "Couldn't open Broken.excalidraw" })).toBeVisible();
+
+  await hideSidebar(page).click();
+  await page.mouse.move(900, 500);
+
+  await expect.poll(() => showSidebar(page).boundingBox()).toEqual({ x: 60, y: 16, width: 36, height: 36 });
+  await expect.poll(() => look(showSidebar(page))).toMatchObject({ surface: "rgb(236, 236, 244)", glyph: "rgb(27, 27, 31)" });
+});
+
 test("a hidden sidebar can't be reached with the keyboard", async ({ page, app }) => {
   await app.write(DEFAULT_DRAWING, drawingWith("a"));
   await openApp(page, app);
