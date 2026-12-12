@@ -20,6 +20,10 @@ Where deleted **Drawings**, deleted **Folders** and **Pre-edit copies** wait unt
 **Pre-edit copy**:
 A **Drawing** as it was before Claude changed it, kept in the **Trash**. It is not a version history.
 
+**Quick switcher**:
+The Cmd+P dialog for opening a **Drawing**, found by its name or by the words inside it.
+_Avoid_: Command palette, search dialog
+
 **Icon**:
 A ready-made logo or symbol the user inserts into a **Drawing**.
 
