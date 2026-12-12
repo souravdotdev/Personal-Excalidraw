@@ -1,6 +1,6 @@
 /**
  * The Icons the panel leads with before anything is typed, in this order; all
- * the others follow. Edit freely: one entry per brand, preferably the symbol
+ * the others follow. Edit freely: one entry per brand, preferably the mark
  * without its name. An id is "<set>:<name>", or a shape from
  * assets/libraries/names.json as "<category>:<name-with-hyphens>". An id that
  * no set has is skipped.

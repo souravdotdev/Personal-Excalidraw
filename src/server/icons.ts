@@ -60,9 +60,9 @@ const wordsOf = (text: string) => text.toLowerCase().split(/[^a-z0-9]+/).filter(
 function rankName(words: string[], query: string[]): number | null {
   const name = words.join("");
   const typed = query.join("");
-  // "x-icon" is the symbol of x without its wordmark, which suits a diagram best.
-  const isSymbol = words.at(-1) === "icon";
-  if (isSymbol && words.slice(0, -1).join("") === typed) return 0;
+  // "x-icon" is x's mark without its wordmark, which suits a diagram best.
+  const isMark = words.at(-1) === "icon";
+  if (isMark && words.slice(0, -1).join("") === typed) return 0;
   if (name === typed) return 1;
   if (name.startsWith(typed)) return 2;
   if (words.some((_, i) => words.slice(i).join("").startsWith(typed))) return 3;
@@ -104,7 +104,7 @@ function bestFirst(entries: Entry[], typed: string[]): Entry[] {
     })
     .sort(
       (a, b) =>
-        // The symbol and the plain name count as equally close, so sets stay in order.
+        // The mark and the plain name count as equally close, so sets stay in order.
         Math.max(a.score, 1) - Math.max(b.score, 1) ||
         a.entry.setOrder - b.entry.setOrder ||
         a.score - b.score ||
