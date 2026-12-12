@@ -1195,6 +1195,12 @@ main:has(.excalidraw.theme--dark) .sidebar-show {
   padding: 4px 6px;
 }
 
+.app-dialog .note-toolbar button[aria-pressed="true"] {
+  border-color: var(--sb-accent);
+  background: var(--sb-active);
+  color: var(--sb-accent);
+}
+
 /* A note is written on its card: the colours, type and reading width come from
    the card's drawing, as variables. Long notes scroll. */
 .note-editor {

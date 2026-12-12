@@ -192,3 +192,55 @@ test("a heading in a list and an empty quote come back as they were written", as
   expect(source).toContain("- ## Listed");
   await expect.poll(() => sourceOf(app)).toBe("- ## Listed\n\n> said");
 });
+
+/** The names of the buttons that show as applying where the cursor is. */
+const pressed = (page: Page) =>
+  toolbar(page)
+    .getByRole("button", { pressed: true })
+    .evaluateAll((buttons) => buttons.map((button) => button.getAttribute("aria-label")));
+
+test("the toolbar shows which formats apply where the cursor is", async ({ page, app }) => {
+  const box = await writeNote(page, app);
+  await paste(
+    box,
+    "## Head\n\n**bold** *slanted* ~~gone~~ `code`\n\n1. outer\n   - inner\n\n> - [ ] task\n\n```\nblock\n```\n\n| a |\n|---|\n| 1 |",
+  );
+
+  for (const [text, names] of [
+    ["Head", ["Heading 2"]],
+    ["bold", ["Bold"]],
+    ["slanted", ["Italic"]],
+    ["gone", ["Strikethrough"]],
+    ["code", ["Inline code"]],
+    ["outer", ["Numbered list"]],
+    // The list it is in, not the one around that.
+    ["inner", ["Bulleted list"]],
+    ["task", ["Task list", "Quote"]],
+    ["block", ["Code block"]],
+    ["1", ["Table"]],
+  ] as const) {
+    await box.getByText(text, { exact: true }).click();
+    await expect.poll(() => pressed(page), text).toEqual(names);
+  }
+  // Turned on for what is typed next.
+  await box.getByText("outer").click();
+  await page.keyboard.press("End");
+  await press(page, "Bold");
+  await expect(button(page, "Bold")).toHaveAttribute("aria-pressed", "true");
+});
+
+test("a button is unavailable where it would do nothing", async ({ page, app }) => {
+  const box = await writeNote(page, app);
+  await paste(box, "```\nblock\n```\n\n- [ ] task\n\n- ## listed\n\nplain");
+  const unavailable = async (text: string, names: string[]) => {
+    await box.getByText(text, { exact: true }).click();
+    for (const name of names) await expect(button(page, name), `${name} in ${text}`).toBeDisabled();
+  };
+
+  await unavailable("block", ["Bold", "Italic", "Strikethrough", "Inline code"]);
+  // A task starts with its words, and a task list holds no headings.
+  await unavailable("task", ["Quote"]);
+  await unavailable("listed", ["Task list"]);
+  await box.getByText("plain").click();
+  for (const name of await toolbar(page).getByRole("button").all()) await expect(name).toBeEnabled();
+});

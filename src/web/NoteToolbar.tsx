@@ -22,6 +22,8 @@ interface Tool {
   /** What the button shows; `name` is what it is called. */
   face: ReactNode;
   run: (chain: ChainedCommands) => ChainedCommands;
+  /** Whether it applies where the cursor is. Left out by what isn't turned on and off. */
+  applies?: (editor: Editor) => boolean;
   /** A block, which a table's cell can't hold: a cell of a Markdown table is one line. */
   block?: boolean;
   /** Where else it can't be used. */
@@ -32,8 +34,21 @@ const heading = (level: 1 | 2 | 3): Tool => ({
   name: `Heading ${level}`,
   face: `H${level}`,
   block: true,
+  applies: (editor) => editor.isActive("heading", { level }),
   run: (chain) => chain.toggleHeading({ level }),
 });
+
+const isOn = (name: string) => (editor: Editor) => editor.isActive(name);
+
+/** Whether the list the cursor is in, the innermost if they are nested, is of this kind. */
+const inList = (kind: string) => (editor: Editor) => {
+  const { $from } = editor.state.selection;
+  for (let depth = $from.depth; depth > 0; depth--) {
+    const { name } = $from.node(depth).type;
+    if (name === "bulletList" || name === "orderedList" || name === "taskList") return name === kind;
+  }
+  return false;
+};
 
 /** Puts a block beside what is selected, not over it. */
 const beside = (chain: ChainedCommands) =>
@@ -45,21 +60,22 @@ const beside = (chain: ChainedCommands) =>
 const GROUPS: Tool[][] = [
   [heading(1), heading(2), heading(3)],
   [
-    { name: "Bold", face: <b>B</b>, run: (chain) => chain.toggleBold() },
-    { name: "Italic", face: <i>I</i>, run: (chain) => chain.toggleItalic() },
-    { name: "Strikethrough", face: <s>S</s>, run: (chain) => chain.toggleStrike() },
-    { name: "Inline code", face: "</>", run: (chain) => chain.toggleCode() },
+    { name: "Bold", applies: isOn("bold"), face: <b>B</b>, run: (chain) => chain.toggleBold() },
+    { name: "Italic", applies: isOn("italic"), face: <i>I</i>, run: (chain) => chain.toggleItalic() },
+    { name: "Strikethrough", applies: isOn("strike"), face: <s>S</s>, run: (chain) => chain.toggleStrike() },
+    { name: "Inline code", applies: isOn("code"), face: "</>", run: (chain) => chain.toggleCode() },
   ],
   [
-    { name: "Bulleted list", face: <BulletListGlyph />, block: true, run: (chain) => chain.toggleBulletList() },
-    { name: "Numbered list", face: <NumberedListGlyph />, block: true, run: (chain) => chain.toggleOrderedList() },
-    { name: "Task list", face: <TaskListGlyph />, block: true, run: (chain) => chain.toggleTaskList() },
+    { name: "Bulleted list", applies: inList("bulletList"), face: <BulletListGlyph />, block: true, run: (chain) => chain.toggleBulletList() },
+    { name: "Numbered list", applies: inList("orderedList"), face: <NumberedListGlyph />, block: true, run: (chain) => chain.toggleOrderedList() },
+    { name: "Task list", applies: inList("taskList"), face: <TaskListGlyph />, block: true, run: (chain) => chain.toggleTaskList() },
   ],
   [
-    { name: "Quote", face: <QuoteGlyph />, block: true, run: (chain) => chain.toggleBlockquote() },
-    { name: "Code block", face: <CodeBlockGlyph />, block: true, run: (chain) => chain.toggleCodeBlock() },
+    { name: "Quote", applies: isOn("blockquote"), face: <QuoteGlyph />, block: true, run: (chain) => chain.toggleBlockquote() },
+    { name: "Code block", applies: isOn("codeBlock"), face: <CodeBlockGlyph />, block: true, run: (chain) => chain.toggleCodeBlock() },
     {
       name: "Table",
+      applies: isOn("table"),
       face: <TableGlyph />,
       block: true,
       run: (chain) => beside(chain).insertTable({ rows: 3, cols: 3, withHeaderRow: true }),
@@ -85,14 +101,19 @@ const TABLE_TOOLS: Tool[] = [
 ];
 
 export function NoteToolbar({ editor }: { editor: Editor }) {
-  const { inTable, disabled } = useEditorState({
+  const { inTable, pressed, disabled } = useEditorState({
     editor,
     selector: ({ editor }) => {
       const inTable = editor.isActive("table");
-      const off = [...GROUPS.flat(), ...TABLE_TOOLS].filter(
-        (tool) => (tool.block && inTable) || tool.unavailable?.(editor),
+      const tools = [...GROUPS.flat(), ...(inTable ? TABLE_TOOLS : [])];
+      const off = tools.filter(
+        (tool) => (tool.block && inTable) || tool.unavailable?.(editor) || !tool.run(editor.can().chain()).run(),
       );
-      return { inTable, disabled: off.map((tool) => tool.name) };
+      return {
+        inTable,
+        pressed: tools.filter((tool) => tool.applies?.(editor)).map((tool) => tool.name),
+        disabled: off.map((tool) => tool.name),
+      };
     },
   });
 
@@ -100,12 +121,13 @@ export function NoteToolbar({ editor }: { editor: Editor }) {
     <div className="note-toolbar" role="toolbar" aria-label="Formatting">
       {(inTable ? [...GROUPS, TABLE_TOOLS] : GROUPS).map((tools, index) => (
         <div key={index} role="group">
-          {tools.map(({ name, face, run }) => (
+          {tools.map(({ name, face, run, applies }) => (
             <button
               key={name}
               type="button"
               aria-label={name}
               title={name}
+              aria-pressed={applies && pressed.includes(name)}
               disabled={disabled.includes(name)}
               // The cursor stays where it is.
               onMouseDown={(event) => event.preventDefault()}
