@@ -20,6 +20,9 @@ Where deleted **Drawings**, deleted **Folders** and **Pre-edit copies** wait unt
 **Pre-edit copy**:
 A **Drawing** as it was before Claude changed it, kept in the **Trash**. It is not a version history.
 
+**Export**:
+An SVG or PNG file of a **Drawing**, written beside it ("Name.excalidraw.svg") only when the user asks. The app never changes it afterwards.
+
 **Icon**:
 A ready-made logo or symbol the user inserts into a **Drawing**.
 

@@ -180,11 +180,13 @@ interface Props {
   viewOnly: boolean;
   /** False once changes made here should no longer be saved. */
   mayEdit: () => boolean;
+  /** The user chose "Export to folder" from the editor's menu. */
+  onExportToFolder: () => void;
   ref?: Ref<EditorHandle>;
 }
 
 /** Edits one drawing. Give it a new `key` to open another. */
-export function Editor({ drawing, onSaveAgain, onConflict, onDiscard, viewOnly, mayEdit, ref }: Props) {
+export function Editor({ drawing, onSaveAgain, onConflict, onDiscard, viewOnly, mayEdit, onExportToFolder, ref }: Props) {
   const [saveState, setSaveState] = useState<SaveState>({ status: "saved" });
   const [removed, setRemoved] = useState(false);
   const [session] = useState(() => createSession(drawing, setSaveState, setRemoved, onConflict, mayEdit));
@@ -222,7 +224,8 @@ export function Editor({ drawing, onSaveAgain, onConflict, onDiscard, viewOnly, 
         viewModeEnabled={viewOnly ? true : undefined}
         renderTopRightUI={() => (viewOnly ? null : <IconSidebarTrigger />)}
       >
-        <LocalMainMenu />
+        {/* Exporting saves the drawing first, which a view-only tab doesn't do. */}
+        <LocalMainMenu onExportToFolder={viewOnly ? undefined : onExportToFolder} />
         {!viewOnly && <IconSidebar api={api} />}
       </Excalidraw>
       {removed ? (

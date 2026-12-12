@@ -18,7 +18,14 @@ import {
 } from "node:fs/promises";
 import { basename, dirname, join, relative, sep } from "node:path";
 import { isPlainName } from "../shared/names";
-import { DRAWING_EXTENSION, type ErrorCode, type TrashEntry, type TreeNode } from "../shared/protocol";
+import {
+  DRAWING_EXTENSION,
+  type ErrorCode,
+  type ExportedFile,
+  type ExportFormat,
+  type TrashEntry,
+  type TreeNode,
+} from "../shared/protocol";
 import { createTrash } from "./trash";
 
 /** The app's own hidden directory inside the drawings folder. */
@@ -602,6 +609,61 @@ export function createStore(root: string) {
         } finally {
           await rm(staged, { force: true });
         }
+      });
+    },
+
+    /** The names of the drawing's exports that are on disk now, whatever they are. */
+    async exportsOf(path: string, formats: readonly ExportFormat[]): Promise<string[]> {
+      const file = await resolveDrawing(path);
+      const found: string[] = [];
+      for (const format of formats) {
+        if (await lstat(`${file}.${format}`).catch(() => null)) found.push(`${basename(file)}.${format}`);
+      }
+      return found;
+    },
+
+    /**
+     * Writes exports beside a drawing: "Plan.excalidraw" gets "Plan.excalidraw.svg"
+     * and so on. Existing files of those names are only replaced if `replace` is
+     * true, and then each in one step. Every target is checked before anything is
+     * written, so a refusal leaves all of them as they were. Exports are ordinary
+     * files from then on: nothing else here ever touches them.
+     */
+    async writeExports(
+      path: string,
+      files: { format: ExportFormat; bytes: Buffer }[],
+      replace: boolean,
+    ): Promise<ExportedFile[]> {
+      const drawing = await resolveDrawing(path);
+      return serialised(async () => {
+        if (!(await stat(drawing).catch(() => null))?.isFile()) {
+          throw new StoreError("not-found", `No drawing at ${path}`);
+        }
+        const targets = files.map(({ format, bytes }) => ({ file: `${drawing}.${format}`, bytes }));
+        for (const { file } of targets) {
+          const info = await lstat(file).catch(() => null);
+          if (!info) continue;
+          const name = basename(file);
+          if (!info.isFile()) {
+            throw new StoreError("exists", `"${name}" is in the way and isn't a file, so nothing was exported`);
+          }
+          if (!replace) throw new StoreError("exists", `"${name}" already exists`);
+        }
+        const staged: string[] = [];
+        try {
+          for (const { bytes } of targets) staged.push(await stage(bytes));
+          for (const [index, { file }] of targets.entries()) {
+            if (replace) await rename(staged[index], file);
+            else await addWithoutOverwriting(staged[index], file);
+          }
+        } catch (error) {
+          if (isErrno(error, "EEXIST")) throw new StoreError("exists", "An export appeared meanwhile, so it wasn't replaced");
+          throw error;
+        } finally {
+          for (const file of staged) await rm(file, { force: true });
+        }
+        await syncDirectory(dirname(drawing));
+        return targets.map(({ file, bytes }) => ({ name: basename(file), size: bytes.length }));
       });
     },
 
