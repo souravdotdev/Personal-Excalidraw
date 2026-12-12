@@ -1,7 +1,17 @@
-import { openApp, saveStatus } from "./editor";
+import { readFile } from "node:fs/promises";
+import { focusEditor, openApp, saveStatus } from "./editor";
 import { expect, test } from "./fixtures";
-import { insertNote, linesOf, pictureOf } from "./snippets";
-import { notes } from "./snippets";
+import {
+  editButton,
+  insertNote,
+  linesOf,
+  markdownBox,
+  noteDialog,
+  notes,
+  pictureOf,
+  screenMapping,
+  snippetDialog,
+} from "./snippets";
 
 const LONG =
   "A queue decouples the producer from the consumer, so that either side can be slow, restart or scale without the other noticing at all.";
@@ -63,4 +73,102 @@ test("a note with a heading, lists and a table is drawn as a tidy card that keep
   expect(note.customData.snippet.width).toBeGreaterThan(300);
   expect(note.customData.snippet.width).toBeLessThanOrEqual(560);
   expect(note.width).toBe(note.customData.snippet.width);
+});
+
+test("a note is edited from its Edit button or a double-click, with a live preview, as one undo step", async ({ page, app }) => {
+  await openApp(page, app);
+  await insertNote(page, { source: "# Cache\n\nKeeps answers close." });
+  await expect.poll(async () => (await notes(app)).length).toBe(1);
+  const [before] = await notes(app);
+
+  await editButton(page).click();
+  await expect(noteDialog(page)).toHaveAccessibleName("Edit note");
+  await expect(markdownBox(page)).toHaveValue("# Cache\n\nKeeps answers close.");
+  const preview = noteDialog(page).getByRole("img", { name: "Preview" });
+  await expect(preview).toBeVisible();
+  const firstPreview = (await preview.getAttribute("src"))!;
+  await markdownBox(page).fill("# Cache\n\nKeeps answers close.\n\n- fast\n- small");
+  // The preview follows what is typed.
+  await expect(preview).not.toHaveAttribute("src", firstPreview);
+  await noteDialog(page).getByRole("button", { name: "Apply" }).click();
+  await expect(noteDialog(page)).toBeHidden();
+
+  await expect.poll(async () => (await notes(app))[0]?.customData.snippet.source).toContain("- small");
+  const [after] = await notes(app);
+  expect(await notes(app)).toHaveLength(1);
+  expect(after.id).toBe(before.id);
+  expect(after.x).toBeCloseTo(before.x);
+  expect(after.y).toBeCloseTo(before.y);
+  expect(after.height).toBeGreaterThan(before.height);
+  expect(words(linesOf(await pictureOf(app, after.fileId)))).toContain("• fast • small");
+
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(async () => (await notes(app))[0]?.fileId).toBe(before.fileId);
+  expect((await notes(app))[0].customData.snippet.source).toBe("# Cache\n\nKeeps answers close.");
+
+  // Double-clicking opens the note, not the code editor and not a crop.
+  const toScreen = await screenMapping(page, before);
+  await focusEditor(page);
+  await page.mouse.dblclick(...toScreen(before.x + before.width / 2, before.y + before.height / 2));
+  await expect(noteDialog(page)).toHaveAccessibleName("Edit note");
+  await expect(snippetDialog(page)).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(noteDialog(page)).toBeHidden();
+  expect((await notes(app))[0].fileId).toBe(before.fileId);
+});
+
+test("raw HTML in a note is drawn as plain text and does nothing", async ({ page, app }) => {
+  const dialogs: string[] = [];
+  page.on("dialog", (dialog) => {
+    dialogs.push(dialog.message());
+    void dialog.dismiss();
+  });
+  await openApp(page, app);
+  const html = '<b>bold?</b> <img src=x onerror="alert(1)"> <script>alert(2)</script>';
+
+  await insertNote(page, { source: `Hello ${html}\n\n<div style="color:red">block</div>` });
+
+  await expect.poll(async () => (await notes(app)).length).toBe(1);
+  const svg = await pictureOf(app, (await notes(app))[0].fileId);
+  const text = words(linesOf(svg));
+  expect(text).toContain(`Hello ${html}`);
+  expect(text).toContain('<div style="color:red">block</div>');
+  // None of it is markup in the picture.
+  expect(svg).not.toMatch(/<(b|img|script|div)\b/);
+  expect(svg).not.toMatch(/<[a-z][^<>]*\son\w+=/i);
+  expect(dialogs).toEqual([]);
+});
+
+test("a note survives a reload, copy, duplicate and export", async ({ page, app, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  // Without the native save dialog, which a test can't operate, the editor downloads the file.
+  await page.addInitScript(() => {
+    delete (window as { showSaveFilePicker?: unknown }).showSaveFilePicker;
+    delete (window as { showOpenFilePicker?: unknown }).showOpenFilePicker;
+  });
+  await openApp(page, app);
+  await insertNote(page, { source: "## Idempotent\n\nSame result **however often** it runs.", theme: "Dark" });
+  await expect.poll(async () => (await notes(app)).length).toBe(1);
+
+  await page.keyboard.press("ControlOrMeta+d");
+  await expect.poll(async () => (await notes(app)).length).toBe(2);
+  await page.keyboard.press("ControlOrMeta+c");
+  await page.mouse.move(400, 650);
+  await page.keyboard.press("ControlOrMeta+v");
+  await expect.poll(async () => (await notes(app)).length).toBe(3);
+  await expect(saveStatus(page)).toHaveText("Saved");
+  for (const note of await notes(app)) {
+    expect(note.customData.snippet).toMatchObject({ kind: "note", theme: "dark", source: expect.stringContaining("Idempotent") });
+  }
+
+  await openApp(page, app);
+  await expect(saveStatus(page)).toHaveText("Saved");
+  expect(await notes(app)).toHaveLength(3);
+  const [note] = await notes(app);
+
+  await page.keyboard.press("ControlOrMeta+Shift+e");
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export to SVG" }).click();
+  const exported = await readFile(await (await download).path(), "utf8");
+  expect(exported).toContain((await app.drawing())!.files[note.fileId].dataURL);
 });
