@@ -1,6 +1,8 @@
-// Writing or changing a Snippet (code or a Note), with a preview of its picture.
+// Writing or changing a Snippet: code, with a preview of its picture, or a Note,
+// in an editor that looks like its card.
 import { useEffect, useRef, useState, type KeyboardEvent, type SyntheticEvent } from "react";
 import { LANGUAGES, SNIPPET_THEMES, type CodeSource, type Language, type Snippet, type SnippetTheme } from "../shared/snippet";
+import { NoteEditor } from "./NoteEditor";
 import { drawCode, drawNote, type SnippetPicture } from "./snippets";
 
 /** How long typing has to pause before the preview is drawn again. */
@@ -64,6 +66,8 @@ export function SnippetDialog({ kind, initial, name: initialName, onApply, onClo
   }, []);
 
   useEffect(() => {
+    // A note's editor is its own preview.
+    if (kind === "note") return;
     if (!code.source.trim()) {
       setPreview(undefined);
       setError(undefined);
@@ -88,7 +92,11 @@ export function SnippetDialog({ kind, initial, name: initialName, onApply, onClo
     };
   }, [kind, code]);
 
-  const update = (change: Partial<Draft>) => setCode((current) => ({ ...current, ...change }));
+  const update = (change: Partial<Draft>) => {
+    setCode((current) => ({ ...current, ...change }));
+    // What was wrong with a note may not be any more; code's preview says so itself.
+    if (kind === "note") setError(undefined);
+  };
 
   async function apply() {
     setBusy(true);
@@ -147,19 +155,17 @@ export function SnippetDialog({ kind, initial, name: initialName, onApply, onClo
         </label>
       )}
       <div className="snippet-fields">
-        {kind === "code" ? (
-        <label className="snippet-language">
-          <span>Language</span>
-          <select value={code.language} onChange={(e) => update({ language: e.target.value as Language })}>
-            {LANGUAGES.map((language) => (
-              <option key={language.id} value={language.id}>
-                {language.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        ) : (
-          <span className="snippet-hint">Markdown: headings, lists, tables, **bold**, *italic*, `code`</span>
+        {kind === "code" && (
+          <label className="snippet-language">
+            <span>Language</span>
+            <select value={code.language} onChange={(e) => update({ language: e.target.value as Language })}>
+              {LANGUAGES.map((language) => (
+                <option key={language.id} value={language.id}>
+                  {language.name}
+                </option>
+              ))}
+            </select>
+          </label>
         )}
         <div className="snippet-theme" role="radiogroup" aria-label="Theme">
           {SNIPPET_THEMES.map((theme) => (
@@ -176,26 +182,37 @@ export function SnippetDialog({ kind, initial, name: initialName, onApply, onClo
           ))}
         </div>
       </div>
-      <textarea
-        className="snippet-source"
-        aria-label={kind === "note" ? "Markdown" : "Code"}
-        autoFocus={!naming || editing}
-        spellCheck={false}
-        autoCapitalize="off"
-        autoCorrect="off"
-        wrap={kind === "note" ? "soft" : "off"}
-        placeholder={kind === "note" ? "# A heading\n\nWrite a short note in Markdown" : "Paste or type code"}
-        value={code.source}
-        onChange={(e) => update({ source: e.target.value })}
-        onKeyDown={indent}
-      />
-      <div className="snippet-preview" data-stale={shown !== undefined && !sameCode(shown.code, code)}>
-        {shown ? (
-          <img src={shown.picture.file.dataURL} alt="Preview" />
-        ) : (
-          <span>{code.source.trim() ? "Drawing preview…" : "The preview shows here."}</span>
-        )}
-      </div>
+      {kind === "note" ? (
+        <NoteEditor
+          source={code.source}
+          theme={code.theme}
+          autoFocus={!naming || editing}
+          onChange={(source) => update({ source })}
+        />
+      ) : (
+        <>
+          <textarea
+            className="snippet-source"
+            aria-label="Code"
+            autoFocus={!naming || editing}
+            spellCheck={false}
+            autoCapitalize="off"
+            autoCorrect="off"
+            wrap="off"
+            placeholder="Paste or type code"
+            value={code.source}
+            onChange={(e) => update({ source: e.target.value })}
+            onKeyDown={indent}
+          />
+          <div className="snippet-preview" data-stale={shown !== undefined && !sameCode(shown.code, code)}>
+            {shown ? (
+              <img src={shown.picture.file.dataURL} alt="Preview" />
+            ) : (
+              <span>{code.source.trim() ? "Drawing preview…" : "The preview shows here."}</span>
+            )}
+          </div>
+        </>
+      )}
       {error && <p role="alert">{error}</p>}
       <footer>
         <button className="primary" disabled={busy || !code.source.trim() || (naming && !name.trim())} onClick={apply}>

@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import type { App } from "./fixtures";
 
 /** The live image elements in the drawing's file. */
@@ -63,10 +63,20 @@ export async function newNote(page: Page) {
   await expect(noteDialog(page)).toBeVisible();
 }
 
+/** Replaces what is in an editor by pasting over it, as text from elsewhere arrives. */
+export async function paste(box: Locator, text: string) {
+  await box.press("ControlOrMeta+a");
+  await box.evaluate((element, text) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", text);
+    element.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+  }, text);
+}
+
 /** Writes a note in the dialog and inserts it. */
 export async function insertNote(page: Page, { source, theme }: { source: string; theme?: "Dark" | "Light" }) {
   await newNote(page);
-  await markdownBox(page).fill(source);
+  await paste(markdownBox(page), source);
   if (theme) await noteDialog(page).getByRole("radio", { name: theme }).check();
   await noteDialog(page).getByRole("button", { name: "Insert" }).click();
   await expect(noteDialog(page)).toBeHidden();
