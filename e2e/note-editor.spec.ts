@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { FROM_APP } from "./api";
-import { openApp } from "./editor";
+import { openApp, saveStatus } from "./editor";
 import { expect, test, type App } from "./fixtures";
 import { markdownBox, newNote, noteDialog, notes, paste } from "./snippets";
 
@@ -60,4 +60,222 @@ test("a note shows as rich text where it is written, and applying it untouched k
   await noteDialog(page).getByRole("button", { name: "Apply" }).click();
   await expect(noteDialog(page)).toBeHidden();
   expect(await sourceOf(app)).toBe(UNTIDY);
+});
+
+/** Everything Markdown and the card can show that a careless editor would lose. */
+const DELICATE = [
+  "Intro",
+  "",
+  "| Name | Price | Note |",
+  "| :--- | ----: | :--: |",
+  "| `a\\|b` | 10    | <br> |",
+  "",
+  "- one",
+  "  - two",
+  "    1. three",
+  "- [ ] open",
+  "- [x] done",
+  "",
+  'See [the docs](https://example.com/a_b "Docs") and [this][ref], in snake_case.',
+  "",
+  "![a cat](cat.png) [![badge](badge.png)](https://example.com)",
+  "",
+  'Hello <b>bold?</b> <img src=x onerror="alert(1)"> &amp;lt;',
+  "",
+  "<div>",
+  "*not italic* a_b",
+  "</div>",
+  "",
+  "````",
+  "```",
+  "````",
+  "",
+  "\\# not a heading",
+  "",
+  "[ref]: https://example.com/ref",
+].join("\n");
+
+test("editing a note loses none of its table, lists, links, pictures or HTML", async ({ page, app }) => {
+  const dialogs: string[] = [];
+  page.on("dialog", (dialog) => {
+    dialogs.push(dialog.message());
+    void dialog.dismiss();
+  });
+  await editKept(page, app, DELICATE);
+  const box = markdownBox(page);
+  // HTML is text in the editor too, and none of it is an element.
+  await expect(box).toContainText('Hello <b>bold?</b> <img src=x onerror="alert(1)">');
+  await expect(box.locator("b, img[src], div[style]")).toHaveCount(0);
+
+  await box.getByText("Intro").click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" added");
+  await apply(page, app);
+
+  const source = await sourceOf(app);
+  for (const line of [
+    "Intro added",
+    "| :---",
+    "`a\\|b`",
+    "<br>",
+    "- one\n  - two\n    1. three",
+    "- [ ] open\n- [x] done",
+    '[the docs](https://example.com/a_b "Docs")',
+    "[this](https://example.com/ref)",
+    "snake_case",
+    "![a cat](cat.png) [![badge](badge.png)](https://example.com)",
+    'Hello <b>bold?</b> <img src=x onerror="alert(1)"> &amp;lt;',
+    "<div>\n*not italic* a_b\n</div>",
+    "````\n```\n````",
+    "\\# not a heading",
+    "[ref]: https://example.com/ref",
+  ]) {
+    expect(source).toContain(line);
+  }
+  // The columns keep their alignment.
+  expect(source).toMatch(/\| :-+ \| -+: \| :-+: \|/);
+  expect(dialogs).toEqual([]);
+});
+
+/** Opens a new note and returns the box it is written in, once it has the cursor. */
+async function write(page: Page, app: App) {
+  await openApp(page, app);
+  await newNote(page);
+  await expect(markdownBox(page)).toBeFocused();
+  return markdownBox(page);
+}
+
+async function insert(page: Page, app: App) {
+  await noteDialog(page).getByRole("button", { name: "Insert" }).click();
+  await expect(noteDialog(page)).toBeHidden();
+  await expect.poll(async () => (await notes(app)).length).toBe(1);
+  return sourceOf(app);
+}
+
+test("Markdown shortcuts and the usual keys format as they are typed", async ({ page, app }) => {
+  const box = await write(page, app);
+  const type = (text: string) => page.keyboard.type(text);
+  const press = (key: string) => page.keyboard.press(key);
+
+  await type("# Title");
+  await press("Enter");
+  await press("ControlOrMeta+b");
+  await type("bold");
+  await press("ControlOrMeta+b");
+  await type(" ");
+  await press("ControlOrMeta+i");
+  await type("slanted");
+  await press("ControlOrMeta+i");
+  // Markdown has no underline.
+  await press("ControlOrMeta+u");
+  await type(" plain");
+  await press("Enter");
+  await type("- first");
+  await press("Enter");
+  await press("Tab");
+  await type("nested");
+  await press("Enter");
+  await press("Shift+Tab");
+  await type("second");
+  await press("Enter");
+  await press("Enter");
+  await type("[ ] ship it");
+
+  await expect(box.getByRole("heading", { level: 1, name: "Title" })).toBeVisible();
+  await expect(box.locator("u")).toHaveCount(0);
+  await box.getByRole("checkbox").check();
+
+  expect(await insert(page, app)).toBe(
+    // The bullets and the task are one list in Markdown.
+    ["# Title", "**bold** *slanted* plain", "- first\n  - nested\n- second\n- [x] ship it"].join("\n\n"),
+  );
+});
+
+test("pasted Markdown turns into formatted text", async ({ page, app }) => {
+  const box = await write(page, app);
+  const markdown = [
+    "## Heading",
+    "> quoted",
+    "```\nlet a = 1;\n```",
+    "---",
+    "| a   | b   |\n| --- | --- |\n| 1   | 2   |",
+    "- [x] done",
+  ].join("\n\n");
+
+  await paste(box, markdown);
+
+  await expect(box.getByRole("heading", { level: 2, name: "Heading" })).toBeVisible();
+  await expect(box.locator("blockquote")).toHaveText("quoted");
+  await expect(box.locator("pre")).toHaveText("let a = 1;");
+  await expect(box.getByRole("separator")).toBeVisible();
+  await expect(box.getByRole("table")).toBeVisible();
+  await expect(box.getByRole("checkbox")).toBeChecked();
+  expect(await insert(page, app)).toBe(markdown);
+});
+
+test("the editor keeps its keys, undo and clipboard from the drawing, and its links closed", async ({ page, app, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const box = await write(page, app);
+
+  await page.keyboard.type("r o ");
+  await paste(box, "[a link](https://example.com/away)");
+  await box.getByText("a link").click();
+  await box.getByText("a link").click({ modifiers: ["ControlOrMeta"] });
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("ControlOrMeta+c");
+  await page.keyboard.press("ControlOrMeta+v");
+  await page.keyboard.press("ControlOrMeta+z");
+  await page.keyboard.press("ControlOrMeta+z");
+  await page.keyboard.press("Delete");
+  expect(context.pages()).toHaveLength(1);
+  expect(page.url()).toContain(app.url);
+
+  await page.keyboard.press("Escape");
+  await expect(noteDialog(page)).toBeHidden();
+  await expect(saveStatus(page)).toHaveText("Saved");
+  expect((await app.drawing())?.elements ?? []).toEqual([]);
+});
+
+test("an empty note can't be inserted, and one that is too long is reported and kept", async ({ page, app }) => {
+  const box = await write(page, app);
+  const insertButton = noteDialog(page).getByRole("button", { name: "Insert" });
+  await expect(insertButton).toBeDisabled();
+  await page.keyboard.type("x");
+  await expect(insertButton).toBeEnabled();
+  await page.keyboard.press("Backspace");
+  await expect(insertButton).toBeDisabled();
+
+  await paste(box, Array.from({ length: 600 }, (_, index) => `line ${index}`).join("\n\n"));
+  await insertButton.click();
+
+  await expect(noteDialog(page).getByRole("alert")).toContainText("too long");
+  await expect(box).toContainText("line 599");
+  expect((await app.drawing())?.elements ?? []).toEqual([]);
+});
+
+test("the writing surface follows the card's theme, inside a dark dialog", async ({ page, app }) => {
+  const box = await write(page, app);
+  const surface = () => box.evaluate((element) => getComputedStyle(element.parentElement!.parentElement!).backgroundColor);
+  const dialog = () => noteDialog(page).evaluate((element) => getComputedStyle(element).backgroundColor);
+  const around = await dialog();
+
+  // The card's own colours.
+  expect(await surface()).toBe("rgb(255, 255, 255)");
+  await noteDialog(page).getByRole("radio", { name: "Dark" }).check();
+  expect(await surface()).toBe("rgb(35, 35, 41)");
+  expect(await dialog()).toBe(around);
+});
+
+test("writing a note breaks none of the app's content security policy", async ({ page, app }) => {
+  await page.addInitScript(() => {
+    const seen: string[] = ((window as { violations?: string[] }).violations = []);
+    document.addEventListener("securitypolicyviolation", (event) => seen.push(`${event.violatedDirective} ${event.blockedURI}`));
+  });
+  const box = await write(page, app);
+
+  await paste(box, DELICATE);
+  await paste(box, "# H\n\n| a |\n|---|\n| 1 |\n\n![x](https://example.com/x.png)\n\n<img src=https://example.com/y.png>");
+  await insert(page, app);
+
+  expect(await page.evaluate(() => (window as { violations?: string[] }).violations)).toEqual([]);
 });
