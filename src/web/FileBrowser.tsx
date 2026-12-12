@@ -41,17 +41,26 @@ export function FileBrowser({ tree, folder, openPath, actions, viewOnly, shown, 
   const [error, setError] = useState<string>();
   /** What is being dragged. */
   const [dragged, setDragged] = useState<string>();
+  /** The folder a drop would go into now, highlighted; "" is the top level. */
+  const [target, setTarget] = useState<string>();
 
   /** Whether what is being dragged can be dropped into `folder` ("" for the top level). */
-  const accepts = (folder: string) =>
-    dragged !== undefined && folder !== parentOf(dragged) && !isWithin(folder, dragged);
+  const accepts = (folder: string | undefined): folder is string =>
+    dragged !== undefined && folder !== undefined && folder !== parentOf(dragged) && !isWithin(folder, dragged);
 
-  /** Lets a drop into `folder` happen, if it's allowed. */
-  function allowDrop(event: DragEvent, folder: string) {
+  /** Lets a drop into `folder` happen, if it's allowed; `undefined` is nowhere. */
+  function dragOver(event: DragEvent, folder: string | undefined) {
     event.stopPropagation();
-    if (!accepts(folder)) return;
+    const allowed = accepts(folder);
+    setTarget(allowed ? folder : undefined);
+    if (!allowed) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = "move";
+  }
+
+  function endDrag() {
+    setDragged(undefined);
+    setTarget(undefined);
   }
 
   /** Moves what is being dragged into `folder` ("" for the top level). */
@@ -59,7 +68,7 @@ export function FileBrowser({ tree, folder, openPath, actions, viewOnly, shown, 
     event.stopPropagation();
     event.preventDefault();
     const path = dragged;
-    setDragged(undefined);
+    endDrag();
     if (path === undefined || !accepts(folder)) return;
     void perform(() => actions.moveInto(path, folder));
   }
@@ -179,9 +188,10 @@ export function FileBrowser({ tree, folder, openPath, actions, viewOnly, shown, 
                   e.dataTransfer.setData("text/plain", node.path);
                   setDragged(node.path);
                 }}
-                onDragEnd={() => setDragged(undefined)}
-                onDragOver={(e) => (node.type === "folder" ? allowDrop(e, node.path) : e.stopPropagation())}
+                onDragEnd={endDrag}
+                onDragOver={(e) => dragOver(e, node.type === "folder" ? node.path : undefined)}
                 onDrop={(e) => (node.type === "folder" ? drop(e, node.path) : e.stopPropagation())}
+                data-drop-target={target === node.path || undefined}
               >
                 {node.type === "folder" ? (
                   <button
@@ -254,7 +264,16 @@ export function FileBrowser({ tree, folder, openPath, actions, viewOnly, shown, 
       )}
       {error && <p role="alert">{error}</p>}
       {!viewOnly && newForms("")}
-      <div className="file-tree" onDragOver={(e) => allowDrop(e, "")} onDrop={(e) => drop(e, "")}>
+      <div
+        className="file-tree"
+        onDragOver={(e) => dragOver(e, "")}
+        onDragLeave={(e) => {
+          // Left the sidebar's tree altogether, rather than moved within it.
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setTarget(undefined);
+        }}
+        onDrop={(e) => drop(e, "")}
+        data-drop-target={target === "" || undefined}
+      >
         {list(tree)}
       </div>
       {!viewOnly && <TrashButton actions={actions} />}
