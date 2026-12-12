@@ -18,7 +18,14 @@ The one folder on the user's Mac that holds everything the app knows about, the 
 Where deleted **Drawings**, deleted **Folders** and **Pre-edit copies** wait until the user empties it.
 
 **Pre-edit copy**:
-A **Drawing** as it was before Claude changed it, kept in the **Trash**. It is not a version history.
+A **Drawing** as it was before Claude changed it, kept in the **Trash**. It is not a **Version**.
+
+**Version**:
+An earlier state of a **Drawing**, kept automatically in its **History**.
+_Avoid_: Snapshot, revision, backup
+
+**History**:
+All kept **Versions** of the **Drawings** in one **Drawings folder**.
 
 **Icon**:
 A ready-made logo or symbol the user inserts into a **Drawing**.

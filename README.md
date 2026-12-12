@@ -70,6 +70,22 @@ next to it as "Name (conflict …)" and the version from disk is opened.
 If a drawing can't be saved at all, you can download your version or discard
 the changes.
 
+## History
+
+The app keeps earlier versions of your drawings by itself: one a couple of
+minutes after you stop editing, at least every ten minutes while you keep going,
+straight after a rename, move, delete or restore, and when you switch folders or
+the app stops. Press **History** at the top right of the editor to see the open
+drawing's versions, newest first, and preview one. Previewing never changes the
+drawing.
+
+The history is a private git repository in `.excalidraw-app/history.git`, inside
+your drawings folder. It holds only drawings (no exports, other files or app
+data), and if your drawings folder is inside a git repository of your own, that
+repository gets no commits and ignores the app's hidden folder. If the history
+can't be kept, a notice says so and your drawings are still saved. See
+[docs/adr/0005-history-is-a-private-git-repository.md](docs/adr/0005-history-is-a-private-git-repository.md).
+
 ## Shapes and your library
 
 The system design and wireframe shapes come from MIT-licensed community
