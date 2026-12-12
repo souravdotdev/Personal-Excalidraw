@@ -1,19 +1,13 @@
 // "Export to folder": SVG and PNG files of a drawing, written beside it when the user asks.
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { ExportedFile, ExportFormat } from "../shared/protocol";
+import { EXPORT_FORMATS, type ExportedFile, type ExportFormat } from "../shared/protocol";
+import { formatSize } from "../shared/text";
 import { readExports } from "./api";
 import { DEFAULT_EXPORT, type ExportOptions } from "./exportFiles";
 import { drawingName, fileName } from "./paths";
 import type { Actions } from "./workspace";
 
 const SCALES = [1, 2, 3, 4];
-
-/** A size in bytes, as people read it: "812 B", "14.2 KB". */
-function formatSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 interface Props {
   /** The drawing to export. */
@@ -36,8 +30,8 @@ export function ExportDialog({ path, actions, onClose }: Props) {
   function toggle(format: ExportFormat, on: boolean) {
     setOptions((last) => ({
       ...last,
-      // Kept in a fixed order, SVG first.
-      formats: (["svg", "png"] as const).filter((f) => (f === format ? on : last.formats.includes(f))),
+      // Kept in a fixed order, as EXPORT_FORMATS lists them.
+      formats: EXPORT_FORMATS.filter((f) => (f === format ? on : last.formats.includes(f))),
     }));
   }
 

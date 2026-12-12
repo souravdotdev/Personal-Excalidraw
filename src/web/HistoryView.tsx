@@ -4,6 +4,7 @@ import { exportToSvg, loadFromBlob } from "@excalidraw/excalidraw";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { HistoryStatus, Version } from "../shared/protocol";
+import { formatSize } from "../shared/text";
 import { readHistoryStatus, readVersion, readVersions, tidyHistory } from "./api";
 import { HistoryGlyph } from "./glyphs";
 import { drawingName } from "./paths";
@@ -191,8 +192,6 @@ export function HistoryButton({ path, restore }: { path: string; restore?: Resto
   );
 }
 
-/** A size on disk, the way people say it. */
-const megabytes = (bytes: number) => `${(bytes / 1e6).toFixed(bytes < 10e6 ? 1 : 0)} MB`;
 
 type TidyState = { kind: "offer" } | { kind: "tidying" } | { kind: "done"; message: string };
 
@@ -218,7 +217,7 @@ function LargeHistoryNotice({
     try {
       const status = await tidyHistory();
       if (status.large) {
-        setState({ kind: "done", message: `Tidied, but version history still takes up ${megabytes(status.large.bytes)}.` });
+        setState({ kind: "done", message: `Tidied, but version history still takes up ${formatSize(status.large.bytes)}.` });
       }
       onTidied(status);
     } catch (error) {
@@ -233,7 +232,7 @@ function LargeHistoryNotice({
         <span>{state.message}</span>
       ) : (
         <>
-          <span>Version history is taking up {megabytes(bytes)}. Tidying packs it tightly and keeps every version.</span>
+          <span>Version history is taking up {formatSize(bytes)}. Tidying packs it tightly and keeps every version.</span>
           {!viewOnly && (
             <button onClick={tidy} disabled={state.kind === "tidying"}>
               {state.kind === "tidying" ? "Tidying…" : "Tidy history"}

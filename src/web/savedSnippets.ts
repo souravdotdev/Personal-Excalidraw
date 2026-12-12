@@ -1,6 +1,7 @@
 // The Snippets panel's collection, seen from the page: drawing a saved
 // snippet's picture, finding one, and hearing when the collection changes.
 import type { SavedSnippet, Snippet } from "../shared/snippet";
+import { fold } from "../shared/text";
 import { createSavedSnippet } from "./api";
 import { drawCode, drawNote, type SnippetPicture } from "./snippets";
 
@@ -36,8 +37,6 @@ export function pictureOf(saved: SavedSnippet): Promise<SnippetPicture> {
 export function rememberPicture(saved: Pick<SavedSnippet, "kind" | "source" | "language" | "theme">, picture: SnippetPicture) {
   pictures.set(keyOf(saved), Promise.resolve(picture));
 }
-
-const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 /** Whether every word of the search is in the snippet's name or in what it says. */
 export function matches(saved: SavedSnippet, query: string): boolean {

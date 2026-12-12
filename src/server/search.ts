@@ -5,6 +5,7 @@
 // modification time or size changed, which is checked on every search, because
 // file events don't cross Docker on macOS. Images are never kept.
 import type { SearchResult } from "../shared/protocol";
+import { fold } from "../shared/text";
 import type { Store } from "./store";
 
 /** At most this many results are returned. */
@@ -15,10 +16,7 @@ const READERS = 8;
 
 const collator = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
 
-/** Lower case, without accents: "Café" and "cafe" are the same word. */
-const normalise = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-
-const words = (query: string) => normalise(query).split(/\s+/).filter(Boolean);
+const words = (query: string) => fold(query).split(/\s+/).filter(Boolean);
 
 /** How much of a long line is shown either side of the word that matched. */
 const BEFORE = 40;
@@ -48,8 +46,8 @@ function lineOf(text: string): Line {
   const origins: number[] = [];
   for (let i = 0; i < text.length; ) {
     const char = String.fromCodePoint(text.codePointAt(i)!);
-    for (const _ of normalise(char)) origins.push(i);
-    normalised += normalise(char);
+    for (const _ of fold(char)) origins.push(i);
+    normalised += fold(char);
     i += char.length;
   }
   return { text, normalised, origins };
@@ -164,7 +162,7 @@ export function createSearch(store: Store) {
     // A damaged drawing can still be found by its name.
     const content = await store.read(path).then((read) => read.content, () => "");
     const lines = linesIn(content);
-    const normalisedName = normalise(name);
+    const normalisedName = fold(name);
     const haystack = [normalisedName, ...lines.map((line) => line.normalised)].join("\n");
     index.set(path, { stamp, name, normalisedName, folder: parentOf(path), lines, haystack });
   }
