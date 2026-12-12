@@ -152,11 +152,12 @@ body {
   transform: scale(0.97);
 }
 
-/* Shown again from the editor's corner, next to its own menu. */
+/* Shown again from the editor's corner, level with its own menu button: 16px in
+   like that one, which is 36px wide, and 8px past it. */
 .sidebar-show {
   position: absolute;
-  top: 12px;
-  left: 64px;
+  top: 16px;
+  left: 60px;
   z-index: 5;
   width: 36px;
   height: 36px;

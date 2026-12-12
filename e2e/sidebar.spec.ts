@@ -147,6 +147,29 @@ test("the sidebar can be hidden, which gives the editor its room, and shown agai
   await expectOpen(page, DEFAULT_DRAWING);
 });
 
+const menuButton = (page: Page) => page.locator(".main-menu-trigger");
+
+test("the button that shows the sidebar is level with the menu button and its size", async ({ page, app }) => {
+  await app.write(DEFAULT_DRAWING, drawingWith("a"));
+  await openApp(page, app);
+
+  await hideSidebar(page).click();
+
+  // Polled: the sidebar button grows into place.
+  await expect
+    .poll(async () => {
+      const menu = (await menuButton(page).boundingBox())!;
+      const show = (await showSidebar(page).boundingBox())!;
+      return {
+        top: show.y - menu.y,
+        gap: show.x - (menu.x + menu.width),
+        width: show.width - menu.width,
+        height: show.height - menu.height,
+      };
+    })
+    .toEqual({ top: 0, gap: 8, width: 0, height: 0 });
+});
+
 test("a hidden sidebar can't be reached with the keyboard", async ({ page, app }) => {
   await app.write(DEFAULT_DRAWING, drawingWith("a"));
   await openApp(page, app);
