@@ -31,6 +31,12 @@
  * GET  /api/drawings-folder  DrawingsFolder, the folder in use
  * PUT  /api/drawings-folder  { path }: use another folder, live; remembered across restarts
  *      The four above need the X-Excalidraw-App header, and take absolute paths.
+ * GET  /api/history?path=…   { versions: Version[] }, the drawing's kept Versions, newest first,
+ *      following it across renames and moves
+ * GET  /api/history/version?path=…&id=…  the drawing's content as it was in that Version
+ * GET  /api/history/status  HistoryStatus: whether the history is working
+ *      These three need the X-Excalidraw-App header. If the history can't be used they
+ *      answer 503 with a message fit to show; saving goes on regardless.
  * GET  /api/search?q=…       { results: SearchResult[] }, drawings in the folder in use
  *      whose name or text matches every word, names first; at most 50. Needs the
  *      X-Excalidraw-App header.
@@ -121,6 +127,21 @@ export interface TrashEntry {
   reason: "deleted" | "before-ai-edit";
   /** ISO 8601. */
   trashedAt: string;
+}
+
+/** An earlier state of a drawing, kept in its history. */
+export interface Version {
+  id: string;
+  /** When it was kept, ISO 8601. */
+  date: string;
+  /** Where the drawing was then, relative to the drawings folder. */
+  path: string;
+}
+
+/** Whether versions are being kept. */
+export interface HistoryStatus {
+  /** Why not, fit to show; absent while the history works. */
+  problem?: string;
 }
 
 export interface IconCategory {

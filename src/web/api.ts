@@ -8,6 +8,7 @@ import type {
   ExportFormat,
   ExportRequest,
   FolderListing,
+  HistoryStatus,
   IconCategory,
   IconSearchResult,
   IconShape,
@@ -15,6 +16,7 @@ import type {
   SearchResult,
   TrashEntry,
   TreeNode,
+  Version,
   WriteResult,
 } from "../shared/protocol";
 
@@ -204,6 +206,23 @@ export async function selectDrawingsFolder(path: string): Promise<DrawingsFolder
     body: JSON.stringify({ path }),
   });
   return response.json();
+}
+
+/** Whether versions of the drawings are being kept. */
+export async function readHistoryStatus(): Promise<HistoryStatus> {
+  return (await request("/api/history/status", { cache: "no-store", signal: AbortSignal.timeout(10_000) })).json();
+}
+
+/** The kept Versions of a drawing, newest first. */
+export async function readVersions(path: string): Promise<Version[]> {
+  const response = await request(`/api/history?path=${encodeURIComponent(path)}`, { cache: "no-store" });
+  return (await response.json()).versions;
+}
+
+/** The drawing's content as it was in one Version. */
+export async function readVersion(path: string, id: string): Promise<string> {
+  const query = `path=${encodeURIComponent(path)}&id=${encodeURIComponent(id)}`;
+  return (await request(`/api/history/version?${query}`, { cache: "no-store" })).text();
 }
 
 /** The sub-folders of a folder inside the browsable area; names only. */

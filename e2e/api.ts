@@ -96,5 +96,27 @@ export const makeFolder = (app: App, parent: unknown, name: unknown) =>
 export const getDrawingsFolder = (app: App, headers: Record<string, string> = FROM_APP) =>
   fetch(`${app.url}/api/drawings-folder`, { headers });
 
-export const setDrawingsFolder = (app: App, path: unknown) =>
+/** The kept Versions of a drawing, newest first. */
+export async function getVersions(app: App, path = DEFAULT_DRAWING): Promise<{ id: string; date: string; path: string }[]> {
+  const response = await fetch(`${app.url}/api/history?path=${encodeURIComponent(path)}`, { headers: FROM_APP });
+  if (!response.ok) throw new Error(`History: ${response.status} ${await response.text()}`);
+  return (await response.json()).versions;
+}
+
+/**
+ * Creates a drawing once the history has kept whatever it found when the
+ * folder was opened, so that a test knows which versions to expect. (History
+ * requests wait their turn behind that.)
+ */
+export async function create(app: App, content: string, path = DEFAULT_DRAWING) {
+  await getVersions(app, path);
+  const response = await createDrawing(app, content, path);
+  if (!response.ok) throw new Error(`Create: ${response.status} ${await response.text()}`);
+}
+
+/** The content of one kept Version of a drawing. */
+export const getVersion = (app: App, path: string, id: string, headers: Record<string, string> = FROM_APP) =>
+  fetch(`${app.url}/api/history/version?path=${encodeURIComponent(path)}&id=${encodeURIComponent(id)}`, { headers });
+
+export const setDrawingsFolder =(app: App, path: unknown) =>
   fetch(`${app.url}/api/drawings-folder`, { method: "PUT", headers: json, body: JSON.stringify({ path }) });
