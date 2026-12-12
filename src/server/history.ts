@@ -15,6 +15,9 @@ const APP_DIR = ".excalidraw-app";
 /** How long a changed drawing stays quiet before a version is kept. */
 const QUIET_MS = Number(process.env.HISTORY_QUIET_MS ?? 2 * 60_000);
 
+/** The longest a change waits to be kept while editing goes on. */
+const LONGEST_MS = Number(process.env.HISTORY_MAX_MS ?? 10 * 60_000);
+
 /** Left out of the history, in gitignore syntax. */
 const EXCLUDED = [`/${APP_DIR}/`, "*.excalidraw.svg", "*.excalidraw.png"];
 
@@ -121,11 +124,15 @@ export function createHistory(root: string) {
     await git(["commit", "--quiet", "--no-verify", "-m", message]);
   }
 
+  /** Runs out once changes have been quiet for a while. */
   let quietTimer: NodeJS.Timeout | undefined;
+  /** Runs out a while after the first change not yet kept, however busy things are. */
+  let longestTimer: NodeJS.Timeout | undefined;
 
   function record(message: string) {
     clearTimeout(quietTimer);
-    quietTimer = undefined;
+    clearTimeout(longestTimer);
+    quietTimer = longestTimer = undefined;
     return serialised(() => commit(message)).catch((error) => console.error("History:", error.message));
   }
 
@@ -134,6 +141,7 @@ export function createHistory(root: string) {
     changed() {
       clearTimeout(quietTimer);
       quietTimer = setTimeout(() => void record("Edited"), QUIET_MS);
+      longestTimer ??= setTimeout(() => void record("Edited"), LONGEST_MS);
     },
 
     /** The versions of a drawing, newest first, following it across renames and moves. */
