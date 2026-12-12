@@ -39,6 +39,16 @@ export function FileBrowser({ tree, folder, openPath, actions, viewOnly, shown, 
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const [panel, setPanel] = useState<Panel>();
   const [error, setError] = useState<string>();
+  /** What is being dragged. */
+  const [dragged, setDragged] = useState<string>();
+
+  /** Moves what is being dragged into `folder` ("" for the top level). */
+  function drop(folder: string) {
+    const path = dragged;
+    setDragged(undefined);
+    if (path === undefined) return;
+    void perform(() => actions.moveInto(path, folder));
+  }
 
   async function perform(action: () => Promise<void>) {
     setError(undefined);
@@ -147,7 +157,26 @@ export function FileBrowser({ tree, folder, openPath, actions, viewOnly, shown, 
           const menuShown = panel?.path === node.path && panel.mode === "menu";
           return (
             <li key={node.path} data-path={node.path}>
-              <div className="entry">
+              <div
+                className="entry"
+                draggable={!viewOnly}
+                onDragStart={(e) => {
+                  e.dataTransfer.effectAllowed = "move";
+                  e.dataTransfer.setData("text/plain", node.path);
+                  setDragged(node.path);
+                }}
+                onDragEnd={() => setDragged(undefined)}
+                onDragOver={(e) => {
+                  if (node.type !== "folder" || dragged === undefined) return;
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = "move";
+                }}
+                onDrop={(e) => {
+                  if (node.type !== "folder") return;
+                  e.preventDefault();
+                  drop(node.path);
+                }}
+              >
                 {node.type === "folder" ? (
                   <button
                     className="entry-name"
