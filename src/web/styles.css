@@ -894,7 +894,7 @@ body {
   }
 }
 
-/* The quick switcher: the trash dialog's look, near the top like a command palette. */
+/* The quick switcher: the shared dialog look, near the top of the window. */
 .switcher {
   width: min(600px, calc(100vw - 32px));
   max-height: min(520px, calc(100vh - 24vh));
