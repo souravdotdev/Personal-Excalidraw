@@ -3,13 +3,19 @@
 // and puts it in the editor with a single `updateScene`, which makes it one
 // undo step. See the spike notes for why each workaround is here.
 import { convertToExcalidrawElements, newElementWith } from "@excalidraw/excalidraw";
-import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
+import type { ExcalidrawArrowElement, ExcalidrawElement, ExcalidrawTextElement } from "@excalidraw/excalidraw/element/types";
 import type { BinaryFileData } from "@excalidraw/excalidraw/types";
 import type { DrawingEdit, EditResult, ElementChange, ElementSpec } from "../shared/protocol";
 import { edgePoint, GAP, isLabel, LABEL_OF, toElementsAmong } from "./claudeRequests";
 import type { IconAsset } from "./iconAssets";
 
-type El = ExcalidrawElement & Record<string, any>;
+/**
+ * Any kind of element, with the properties that only some kinds have, read
+ * here where the id or the surroundings say which kind it is.
+ */
+type El = ExcalidrawElement &
+  Partial<Pick<ExcalidrawTextElement, "fontSize" | "fontFamily" | "textAlign" | "verticalAlign" | "text" | "originalText">> &
+  Partial<Pick<ExcalidrawArrowElement, "points" | "startBinding" | "endBinding">>;
 
 /** `newElementWith` for the loosely typed elements used here. */
 const changed = (element: El, patch: Record<string, unknown>) => newElementWith(element, patch as never) as El;
@@ -112,7 +118,7 @@ function rerouteArrows(byId: Map<string, El>, moved: ReadonlySet<string>) {
       endBinding: end ? { ...arrow.endBinding, focus: 0, gap: GAP } : arrow.endBinding,
     }));
     const label = boundTextOf(arrow, byId);
-    if (label) setLabel(byId, arrow.id, label.originalText);
+    if (label) setLabel(byId, arrow.id, label.originalText!);
   }
 }
 
@@ -152,17 +158,17 @@ function check(byId: Map<string, El>, { update = [], remove = [] }: DrawingEdit)
 }
 
 /**
- * The elements after `edit`, with what changed. `scene` is every element of
+ * The elements after `edit`, with what changed. `existing` is every element of
  * the drawing, deleted ones too. Throws if the edit can't be made, in which
  * case nothing is to be applied. Fonts must be loaded first.
  */
 export function planEdit(
-  scene: readonly ExcalidrawElement[],
+  existing: readonly ExcalidrawElement[],
   edit: DrawingEdit,
   assets?: ReadonlyMap<ElementSpec, IconAsset>,
 ): { elements: El[]; files: BinaryFileData[] } & Omit<EditResult, "path" | "saved"> {
   const { add = [], update = [], remove = [] } = edit;
-  const byId = new Map((scene as readonly El[]).map((element) => [element.id, element]));
+  const byId = new Map((existing as readonly El[]).map((element) => [element.id, element]));
   check(byId, edit);
 
   // Remove: a soft delete that takes labels along and unhooks arrows.
@@ -182,8 +188,8 @@ export function planEdit(
     if (element.boundElements?.some((bound: { id: string }) => removing.has(bound.id))) {
       patch.boundElements = element.boundElements.filter((bound: { id: string }) => !removing.has(bound.id));
     }
-    if (removing.has(element.startBinding?.elementId)) patch.startBinding = null;
-    if (removing.has(element.endBinding?.elementId)) patch.endBinding = null;
+    if (removing.has(element.startBinding?.elementId ?? "")) patch.startBinding = null;
+    if (removing.has(element.endBinding?.elementId ?? "")) patch.endBinding = null;
     if (Object.keys(patch).length > 0) byId.set(id, changed(element, patch));
   }
 
@@ -229,10 +235,10 @@ function applyChange(byId: Map<string, El>, change: ElementChange, moved: Set<st
   } else if (label !== undefined) {
     setLabel(byId, id, label, fontSize === undefined ? {} : { fontSize });
   } else if (boundLabel && fontSize !== undefined) {
-    setLabel(byId, id, boundLabel.originalText, { fontSize });
+    setLabel(byId, id, boundLabel.originalText!, { fontSize });
   } else if (boundLabel && GEOMETRY.some((key) => byId.get(id)![key] !== before[key])) {
     // Resized or moved: lay the label out again.
-    setLabel(byId, id, boundLabel.originalText);
+    setLabel(byId, id, boundLabel.originalText!);
   }
   if (GEOMETRY.some((key) => byId.get(id)![key] !== before[key])) moved.add(id);
 }

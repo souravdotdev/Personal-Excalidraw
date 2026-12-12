@@ -5,7 +5,7 @@ import { useEffect, useImperativeHandle, useState, type Ref } from "react";
 import { ApiError, createDrawing, ensureFolder, saveDrawing } from "./api";
 import { createAutosave } from "./autosave";
 import { IconSidebar, IconSidebarTrigger } from "./IconSidebar";
-import { library } from "./library";
+import { libraryOptions } from "./library";
 import { LocalMainMenu, localOnlyProps } from "./localOnly";
 import { drawingName, parentOf } from "./paths";
 import { RemovedNotice } from "./RemovedNotice";
@@ -193,7 +193,7 @@ export function Editor({ drawing, onSaveAgain, onConflict, onDiscard, viewOnly, 
 
   useImperativeHandle(ref, () => session, [session]);
   useEffect(() => session.stop, [session]);
-  useHandleLibrary({ excalidrawAPI: api, ...library });
+  useHandleLibrary({ excalidrawAPI: api, ...libraryOptions });
 
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {

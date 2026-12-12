@@ -278,7 +278,7 @@ export function toElementsAmong(
 /** Claude gets pictures no larger than this, in pixels along the longer side. */
 const MAX_PICTURE_SIDE = 1600;
 
-interface Scene {
+interface DrawingContent {
   elements: readonly ExcalidrawElement[];
   files: BinaryFiles;
   background: string;
@@ -288,7 +288,7 @@ interface Scene {
  * What a drawing looks like now: as the open editor has it, unsaved changes
  * included, or else as it is on disk. Nothing is opened.
  */
-async function sceneOf({ editor, openPath }: ClaudeWorkspace, path: string): Promise<Scene> {
+async function contentOf({ editor, openPath }: ClaudeWorkspace, path: string): Promise<DrawingContent> {
   const api = openPath() === path ? editor()?.api() : null;
   if (api) {
     return { elements: api.getSceneElements(), files: api.getFiles(), background: api.getAppState().viewBackgroundColor };
@@ -343,7 +343,7 @@ async function editorOf(workspace: ClaudeWorkspace, path: string, replacing: Edi
     return workspace.openPath() === path && !!editor && editor !== replacing && !!editor.api();
   };
   if (!(await until(ready, 5000))) throw new Error("The drawing couldn't be opened. Nothing was changed.");
-  // The scene is filled in just after the editor starts.
+  // The drawing's content is filled in just after the editor starts.
   await new Promise((resolve) => setTimeout(resolve, 100));
   return workspace.editor()!;
 }
@@ -412,7 +412,7 @@ export function createClaudeRequests(workspace: ClaudeWorkspace): ClaudeHandlers
     }),
 
     screenshot_drawing: ({ path, elementIds }) => workspace.inTurn(async () => {
-      const { elements, files, background } = await sceneOf(workspace, path);
+      const { elements, files, background } = await contentOf(workspace, path);
       const shown = elementIds ? pick(elements, elementIds) : elements;
       if (shown.length === 0) throw new Error("There is nothing to show: the drawing is empty.");
       await loadFonts();
