@@ -41,11 +41,12 @@ a line such as `APP_PORT=4000` to that file and run `./start.sh` again. Plain
 
 Chrome can install the app as a desktop app called **CalidrawX**, with its own icon
 and a window without tabs or an address bar. It shows the same drawings as a browser
-tab, and installing it sends nothing outside your Mac.
+tab. The app itself sends nothing outside your Mac when you install it, but if Chrome
+Sync is on, Chrome may save the installed app's name and address to your Google account.
 
 1. Open <http://localhost:3777> in Chrome and choose **⋮ > Cast, save, and share >
    Install CalidrawX…** (or the install button in the address bar). CalidrawX is then
-   in Launchpad and Spotlight, and you can keep it in the Dock.
+   in Spotlight and among your other apps, and you can keep it in the Dock.
 2. To have it ready when you log in, let OrbStack start at login: turn that on in
    OrbStack's settings, or run this once:
 
@@ -57,6 +58,8 @@ tab, and installing it sends nothing outside your Mac.
    `docker compose down`; then run `./start.sh` again.
 
 Once it is installed, apply updates with `./start.sh --no-open` (see the commands above).
+If CalidrawX is open, then reload its window with **Cmd+R**: until you do, it keeps
+running the old version.
 
 The installed app belongs to the address it was installed from, port included. If
 you change `APP_PORT`, remove CalidrawX and install it again from the new address.
@@ -296,12 +299,12 @@ draw a new one, change an existing one (add, change and remove elements) and
 take a picture of a drawing to check how it looks, using your existing Claude
 plan. They can't delete, move or rename anything. A new drawing never replaces
 one: asking for a path that is taken fails.
-The app has to be running, and open in a browser tab: the tab does the drawing.
-Without one, Claude is told to ask you to open the app. If it can't reach the
-tab (for example because the browser has put it to sleep), bring the tab to the
-front. Claude doesn't switch drawings while you're drawing or typing; it is told
-to try again in a moment. `./start.sh` prints these instructions with the right
-values for your Mac.
+The app has to be running, and open in a browser tab or the CalidrawX window: that
+tab or window does the drawing. Without one, Claude is told to ask you to open the
+app. If Claude can't reach it (for example because the browser has put it to
+sleep), bring the tab or window to the front. Claude doesn't switch drawings while
+you're drawing or typing; it is told to try again in a moment. `./start.sh` prints
+these instructions with the right values for your Mac.
 
 ### Claude Code
 
