@@ -32,6 +32,30 @@ The chosen path is stored in `.env`, which git ignores. To use another port, add
 a line such as `APP_PORT=4000` to that file and run `./start.sh` again. Plain
 `docker compose up -d` works too, with no changes to `.env`.
 
+## Desktop app
+
+Chrome can install the app as a desktop app called **CalidrawX**, with its own icon
+and a window without tabs or an address bar. It shows the same drawings as a browser
+tab, and installing it sends nothing outside your Mac.
+
+1. Open <http://localhost:3777> in Chrome and choose **⋮ > Cast, save, and share >
+   Install CalidrawX…** (or the install button in the address bar). CalidrawX is then
+   in Launchpad and Spotlight, and you can keep it in the Dock.
+2. To have it ready when you log in, let OrbStack start at login: turn that on in
+   OrbStack's settings, or run this once:
+
+   ```sh
+   orbctl config set app.start_at_login true
+   ```
+
+   The app comes back with OrbStack, unless you stopped it with
+   `docker compose down`; then run `./start.sh` again.
+
+The installed app belongs to the address it was installed from, port included. If
+you change `APP_PORT`, remove CalidrawX and install it again from the new address.
+
+The icon is the Excalidraw mark from [Devicon](https://devicon.dev/) (MIT), recoloured.
+
 ## Choosing the drawings folder in the app
 
 The button above the file tree shows the folder your drawings are in. Press it to
