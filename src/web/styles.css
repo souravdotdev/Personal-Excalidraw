@@ -2028,17 +2028,17 @@ main:has(.excalidraw-container:not(.theme--dark)) .sidebar-show {
   z-index: 4;
   padding: 4px 10px;
   border-radius: 8px;
-  background: #fff;
-  box-shadow: 0 0 0 1px #0002;
-  color: #555;
+  background: var(--sb-raised);
+  box-shadow: 0 0 0 1px var(--sb-border-strong);
+  color: var(--sb-muted);
   font-size: 12px;
   white-space: nowrap;
   pointer-events: none;
 }
 
 .save-status[data-status="failed"] {
-  background: #ffe3e3;
-  color: #a61e1e;
+  background: #3b1f22;
+  color: var(--sb-danger);
 }
 
 .icons {

@@ -1,7 +1,7 @@
 // The app is dark from the start: the page and the canvas.
 import type { Page } from "@playwright/test";
 import { drawingWith } from "./api";
-import { openApp, openDrawing } from "./editor";
+import { openApp, openDrawing, saveStatus } from "./editor";
 import { DEFAULT_DRAWING, expect, test } from "./fixtures";
 
 const CANVAS = "rgb(18, 18, 18)";
@@ -14,6 +14,8 @@ test("every drawing opens on a dark canvas", async ({ page, app }) => {
 
   await openApp(page, app);
   await expect(darkEditor(page)).toBeVisible();
+  // The badge on the canvas, too.
+  await expect(saveStatus(page)).toHaveCSS("background-color", "rgb(31, 31, 35)");
 
   await openDrawing(page, "Other.excalidraw");
   await expect(darkEditor(page)).toBeVisible();
