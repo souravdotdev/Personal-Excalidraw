@@ -29,9 +29,9 @@ restarts, unless you stopped it.
 | Choose the folder to start with | `./start.sh --choose-folder` |
 | Stop | `docker compose down` |
 
-Use `--no-open` if you have installed the app: only the tab or window opened last
-can edit, so a new browser tab would make the app window view-only. It can be
-combined with `--choose-folder`, in either order.
+Use `--no-open` if you have [installed the app](#desktop-app): only the tab or window
+opened last can edit, so a new browser tab would make the app window view-only. It can
+be combined with `--choose-folder`, in either order.
 
 The chosen path is stored in `.env`, which git ignores. To use another port, add
 a line such as `APP_PORT=4000` to that file and run `./start.sh` again. Plain
@@ -55,6 +55,8 @@ tab, and installing it sends nothing outside your Mac.
 
    The app comes back with OrbStack, unless you stopped it with
    `docker compose down`; then run `./start.sh` again.
+
+Once it is installed, apply updates with `./start.sh --no-open` (see the commands above).
 
 The installed app belongs to the address it was installed from, port included. If
 you change `APP_PORT`, remove CalidrawX and install it again from the new address.
