@@ -212,24 +212,25 @@ test("the two corner buttons look alike in the light theme and in the dark", asy
   await openApp(page, app);
   await hideSidebar(page).click();
 
-  const light = await expectPair(page);
-  await focusEditor(page);
-  await page.keyboard.press("Alt+Shift+D");
   await expect(page.locator(".excalidraw.theme--dark")).toBeVisible();
   const dark = await expectPair(page);
+  await focusEditor(page);
+  await page.keyboard.press("Alt+Shift+D");
+  await expect(page.locator(".excalidraw.theme--dark")).toHaveCount(0);
+  const light = await expectPair(page);
 
   expect(dark).not.toEqual(light);
 });
 
-test("with no editor open, the show-sidebar button keeps its place and its light look", async ({ page, app }) => {
+test("with no editor open, the show-sidebar button keeps its place and its dark look", async ({ page, app }) => {
   await app.write(DEFAULT_DRAWING, drawingWith("a"));
   await app.write("Broken.excalidraw", "{");
   await openApp(page, app);
   await hideSidebar(page).click();
-  // The dark theme, to see that none of it is left behind.
+  // The light theme, to see that none of it is left behind.
   await focusEditor(page);
   await page.keyboard.press("Alt+Shift+D");
-  await expect(page.locator(".excalidraw.theme--dark")).toBeVisible();
+  await expect(page.locator(".excalidraw.theme--dark")).toHaveCount(0);
   await showSidebar(page).click();
   await entry(page, "Broken.excalidraw").click();
   await expect(page.getByRole("heading", { name: "Couldn't open Broken.excalidraw" })).toBeVisible();
@@ -238,7 +239,7 @@ test("with no editor open, the show-sidebar button keeps its place and its light
   await page.mouse.move(900, 500);
 
   await expect.poll(() => showSidebar(page).boundingBox()).toEqual({ x: 60, y: 16, width: 36, height: 36 });
-  await expect.poll(() => look(showSidebar(page))).toMatchObject({ surface: "rgb(236, 236, 244)", glyph: "rgb(27, 27, 31)" });
+  await expect.poll(() => look(showSidebar(page))).toMatchObject({ surface: "rgb(35, 35, 41)", glyph: "rgb(227, 227, 232)" });
 });
 
 test("a hidden sidebar can't be reached with the keyboard", async ({ page, app }) => {

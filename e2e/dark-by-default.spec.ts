@@ -1,0 +1,46 @@
+// The app is dark from the start: the page and the canvas.
+import type { Page } from "@playwright/test";
+import { drawingWith } from "./api";
+import { openApp, openDrawing } from "./editor";
+import { DEFAULT_DRAWING, expect, test } from "./fixtures";
+
+const CANVAS = "rgb(18, 18, 18)";
+const darkEditor = (page: Page) => page.locator(".excalidraw.theme--dark");
+const toggleCanvasTheme = (page: Page) => page.keyboard.press("Alt+Shift+D");
+
+test("every drawing opens on a dark canvas", async ({ page, app }) => {
+  await app.write(DEFAULT_DRAWING, drawingWith("a"));
+  await app.write("Other.excalidraw", drawingWith("b"));
+
+  await openApp(page, app);
+  await expect(darkEditor(page)).toBeVisible();
+
+  await openDrawing(page, "Other.excalidraw");
+  await expect(darkEditor(page)).toBeVisible();
+});
+
+test("the editor and the page around it are never light while the app opens", async ({ page, app }) => {
+  await page.addInitScript(() => {
+    const seen = ((window as { lightSeen?: string[] }).lightSeen = [] as string[]);
+    new MutationObserver(() => {
+      const editor = document.querySelector(".excalidraw");
+      if (editor && !editor.classList.contains("theme--dark")) seen.push(editor.className);
+    }).observe(document, { subtree: true, childList: true, attributes: true });
+  });
+
+  await openApp(page, app);
+
+  expect(await page.evaluate(() => (window as { lightSeen?: string[] }).lightSeen)).toEqual([]);
+  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(CANVAS);
+});
+
+test("the canvas can still be made light, and then dark again", async ({ page, app }) => {
+  await openApp(page, app);
+
+  await toggleCanvasTheme(page);
+  await expect(darkEditor(page)).toHaveCount(0);
+
+  await page.getByTestId("main-menu-trigger").click();
+  await page.getByTestId("toggle-dark-mode").click();
+  await expect(darkEditor(page)).toBeVisible();
+});

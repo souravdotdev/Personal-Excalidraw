@@ -1,6 +1,6 @@
 import { Excalidraw, serializeAsJSON, useHandleLibrary } from "@excalidraw/excalidraw";
 import type { ImportedDataState } from "@excalidraw/excalidraw/data/types";
-import type { ExcalidrawImperativeAPI, ExcalidrawProps } from "@excalidraw/excalidraw/types";
+import type { AppState, ExcalidrawImperativeAPI, ExcalidrawProps } from "@excalidraw/excalidraw/types";
 import { useCallback, useEffect, useImperativeHandle, useState, type Ref } from "react";
 import type { Snippet } from "../shared/snippet";
 import { ApiError, createDrawing, ensureFolder, saveDrawing } from "./api";
@@ -166,9 +166,10 @@ function createSession(
 
 /**
  * No "Open" in the menu and no Cmd+O: it would load a file over this drawing.
- * Files come in by being dragged in, as new drawings.
+ * Files come in by being dragged in, as new drawings. Giving the editor a theme
+ * would take away its own switch between light and dark, so that is asked for.
  */
-const UI_OPTIONS = { canvasActions: { loadScene: false } };
+const UI_OPTIONS = { canvasActions: { loadScene: false, toggleTheme: true } };
 
 const toFile = ([elements, appState, files]: Scene) => [elements, appState, files, "local"] as const;
 
@@ -206,6 +207,8 @@ export function Editor({ drawing, onSaveAgain, onConflict, onDiscard, viewOnly, 
   const [removed, setRemoved] = useState(false);
   const [session] = useState(() => createSession(drawing, setSaveState, setRemoved, onConflict, mayEdit));
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null);
+  /** Every drawing opens dark. Follows the editor's own switch from there. */
+  const [theme, setTheme] = useState<AppState["theme"]>("dark");
   /** The snippet dialog, when shown, and what it does with the picture. */
   const [snippetDialog, setSnippetDialog] = useState<SnippetDialogRequest>();
   const editSnippet = useCallback(
@@ -243,7 +246,11 @@ export function Editor({ drawing, onSaveAgain, onConflict, onDiscard, viewOnly, 
         UIOptions={UI_OPTIONS}
         initialData={initialData}
         name={name}
-        onChange={session.onChange}
+        theme={theme}
+        onChange={(elements, appState, files) => {
+          setTheme(appState.theme);
+          session.onChange(elements, appState, files);
+        }}
         excalidrawAPI={(next) => {
           session.setApi(next);
           setApi(next);

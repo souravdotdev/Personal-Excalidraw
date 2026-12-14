@@ -24,13 +24,13 @@ test("tiles follow the editor's theme, showing each icon as the canvas draws it"
   await openApp(page, app);
   await openIcons(page);
   await searchBox(page).fill("github");
-  await expectTile(page, "github (SVG Logos)", LIGHT);
-
-  await switchTheme(page);
   await expectTile(page, "github (SVG Logos)", DARK);
 
   await switchTheme(page);
   await expectTile(page, "github (SVG Logos)", LIGHT);
+
+  await switchTheme(page);
+  await expectTile(page, "github (SVG Logos)", DARK);
 });
 
 /** WCAG contrast of the element's text against the background of its tile. */
@@ -54,8 +54,8 @@ test("shape thumbnails and Iconify results get the same tiles, with a readable l
   const shape = "load balancer (System design)";
   const fetched = "narwhal (Material Design Icons, from Iconify, Apache 2.0)";
 
-  for (const look of [LIGHT, DARK]) {
-    if (look === DARK) await switchTheme(page);
+  for (const look of [DARK, LIGHT]) {
+    if (look === LIGHT) await switchTheme(page);
     await searchBox(page).fill("load balancer");
     await expectTile(page, shape, look);
     await searchBox(page).fill("narwhal");
@@ -72,8 +72,8 @@ test("the tile about to be inserted is marked, by pointer and by keyboard, in bo
   const tile = insertButton(page, "github (SVG Logos)");
   const border = () => tile.evaluate((element) => getComputedStyle(element).borderTopColor);
 
-  for (const look of [LIGHT, DARK]) {
-    if (look === DARK) await switchTheme(page);
+  for (const look of [DARK, LIGHT]) {
+    if (look === LIGHT) await switchTheme(page);
     await expect(tile).toHaveCSS("background-color", look.tile);
     await searchBox(page).hover();
     await searchBox(page).focus();
