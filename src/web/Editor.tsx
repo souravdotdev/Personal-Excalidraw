@@ -260,7 +260,7 @@ export function Editor({ drawing, onSaveAgain, onConflict, onDiscard, viewOnly, 
         renderTopRightUI={() => (
           <>
             {/* Only looks, so a view-only tab has it too. */}
-            <HistoryButton path={drawing.path} restore={viewOnly ? undefined : restore} />
+            <HistoryButton path={drawing.path} theme={theme} restore={viewOnly ? undefined : restore} />
             {!viewOnly && <SnippetsSidebarTrigger />}
             {!viewOnly && <IconSidebarTrigger />}
           </>

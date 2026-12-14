@@ -1,6 +1,6 @@
-// The app is dark from the start: the page and the canvas.
+// The app is dark from the start: the page, the canvas and the History preview.
 import type { Page } from "@playwright/test";
-import { drawingWith } from "./api";
+import { create, drawingWith, move } from "./api";
 import { openApp, openDrawing, saveStatus } from "./editor";
 import { DEFAULT_DRAWING, expect, test } from "./fixtures";
 
@@ -45,4 +45,24 @@ test("the canvas can still be made light, and then dark again", async ({ page, a
   await page.getByTestId("main-menu-trigger").click();
   await page.getByTestId("toggle-dark-mode").click();
   await expect(darkEditor(page)).toBeVisible();
+});
+
+test("the History preview shows a version as the canvas does, dark or light", async ({ page, app }) => {
+  await create(app, drawingWith("a"), "a.excalidraw");
+  // A rename keeps a version at once.
+  await move(app, "a.excalidraw", DEFAULT_DRAWING);
+  await openApp(page, app);
+  const history = page.getByRole("dialog", { name: "History" });
+  const picture = history.getByRole("img", { name: /^Preview/ });
+
+  await page.getByRole("button", { name: "History" }).click();
+  await expect(picture).toHaveCSS("background-color", CANVAS);
+  await expect(picture.locator("svg")).toHaveAttribute("filter", /invert/);
+  await page.keyboard.press("Escape");
+  await expect(history).toBeHidden();
+
+  await toggleCanvasTheme(page);
+  await page.getByRole("button", { name: "History" }).click();
+  await expect(picture).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(picture.locator("svg")).not.toHaveAttribute("filter", /invert/);
 });

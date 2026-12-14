@@ -1696,13 +1696,17 @@ main:has(.excalidraw-container:not(.theme--dark)) .sidebar-show {
   min-height: 0;
 }
 
-/* Drawings are made on a light canvas, so the preview is one too. */
+/* The preview looks like the canvas it was opened from. */
 .history-picture {
   flex: 1;
   min-height: 0;
   padding: 12px;
   border-radius: 8px;
   background: #fff;
+}
+
+.history-picture[data-theme="dark"] {
+  background: #121212;
 }
 
 .history-picture svg {
