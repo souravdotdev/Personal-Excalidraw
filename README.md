@@ -93,6 +93,15 @@ sees only that folder. The folder you start with has to be inside it. See
 Choosing your home folder itself makes the app list everything in it, which is
 slow if it holds a lot.
 
+## Dark and light
+
+Everything is dark: each drawing opens on a dark canvas, and new code snippets and
+notes start as dark cards. The switch in the editor's menu (or **Shift+Option+D**)
+makes the canvas light until you open another drawing or reload, and the History
+preview follows it. This changes only how drawings are shown, not their files.
+Files written by **Export to folder** keep a light background, so that they read on
+any page.
+
 ## Finding a drawing
 
 Press **Cmd+P** (**Ctrl+P** elsewhere), or the magnifying glass at the top of the
@@ -198,7 +207,7 @@ an ordinary picture still crops it. A view-only tab can't add or edit snippets.
 
 **Note**, in the editor's menu, adds a short note as a clean card: headings, bold, italic, bullet, numbered and task lists,
 inline code, code blocks, block quotes, tables and dividers, wrapped at a reading
-width, on a light card (or a dark one) that keeps those colours whether the
+width, on a dark card (or a light one) that keeps those colours whether the
 canvas is light or dark, as code snippets do. You write it as rich text, in an editor
 that looks like the card. Markdown typing shortcuts work (`# `, `- `, `1. `,
 `[ ] `, `> `), as do Cmd+B and Cmd+I, and Tab and Shift+Tab nest list items.
