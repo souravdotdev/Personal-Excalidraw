@@ -99,7 +99,7 @@ async function ink(page: Page, area: { x: number; y: number; width: number; heig
   return { ...found, top: area.y + found.top };
 }
 
-test("an inserted symbol can be seen on a light and on a dark canvas", async ({ page, app }) => {
+test("an inserted symbol can be seen on a dark and on a light canvas", async ({ page, app }) => {
   await openApp(page, app);
   await openIcons(page);
   await searchBox(page).fill("webhook");
@@ -110,12 +110,12 @@ test("an inserted symbol can be seen on a light and on a dark canvas", async ({ 
   await expect(page.getByText("Stroke", { exact: true })).toBeHidden();
   // Clear of the sidebars and the toolbar.
   const middle = { x: 500, y: 150, width: 450, height: 500 };
-  const onLight = await ink(page, middle);
+  const onDark = await ink(page, middle);
   // The top of what was added is the symbol; its name is further down.
-  const symbol = { ...middle, y: onLight.top - 4, height: 70 };
+  const symbol = { ...middle, y: onDark.top - 4, height: 70 };
 
-  for (const theme of ["light", "dark"]) {
-    if (theme === "dark") await page.keyboard.press("Shift+Alt+D");
+  for (const theme of ["dark", "light"]) {
+    if (theme === "light") await page.keyboard.press("Shift+Alt+D");
     await expect.poll(async () => (await ink(page, symbol)).pixels, { message: theme }).toBeGreaterThan(150);
     const { background } = await ink(page, symbol);
     expect(background > 128, `${theme} canvas`).toBe(theme === "light");

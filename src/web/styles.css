@@ -5,7 +5,10 @@ body,
   height: 100%;
 }
 
+/* As dark as the canvas, so that nothing flashes white while a drawing opens. */
 body {
+  background: #121212;
+  color: var(--sb-text);
   font-family: system-ui, sans-serif;
 }
 
@@ -156,13 +159,13 @@ body {
    in like that one, which is 36px wide, and 8px past it, and painted like it.
    The editor keeps its colours to itself, so they're repeated here, from
    @excalidraw/excalidraw 0.18.1; e2e/sidebar.spec.ts compares the two. With no
-   editor open, the page is light. */
+   editor open, the page is dark. */
 .sidebar-show {
-  --corner-surface: #ececf4;
-  --corner-hover: #f1f0ff;
-  --corner-ring: #fff;
-  --corner-pressed-ring: #4440bf;
-  --corner-glyph: #1b1b1f;
+  --corner-surface: #232329;
+  --corner-hover: #363541;
+  --corner-ring: #121212;
+  --corner-pressed-ring: #d0ccff;
+  --corner-glyph: #e3e3e8;
   position: absolute;
   top: 16px;
   left: 60px;
@@ -186,12 +189,12 @@ body {
   }
 }
 
-main:has(.excalidraw.theme--dark) .sidebar-show {
-  --corner-surface: #232329;
-  --corner-hover: #363541;
-  --corner-ring: #121212;
-  --corner-pressed-ring: #d0ccff;
-  --corner-glyph: #e3e3e8;
+main:has(.excalidraw-container:not(.theme--dark)) .sidebar-show {
+  --corner-surface: #ececf4;
+  --corner-hover: #f1f0ff;
+  --corner-ring: #fff;
+  --corner-pressed-ring: #4440bf;
+  --corner-glyph: #1b1b1f;
 }
 
 .sidebar-show:active {
@@ -1693,13 +1696,17 @@ main:has(.excalidraw.theme--dark) .sidebar-show {
   min-height: 0;
 }
 
-/* Drawings are made on a light canvas, so the preview is one too. */
+/* The preview looks like the canvas it was opened from. */
 .history-picture {
   flex: 1;
   min-height: 0;
   padding: 12px;
   border-radius: 8px;
   background: #fff;
+}
+
+.history-picture[data-theme="dark"] {
+  background: #121212;
 }
 
 .history-picture svg {
@@ -2025,17 +2032,17 @@ main:has(.excalidraw.theme--dark) .sidebar-show {
   z-index: 4;
   padding: 4px 10px;
   border-radius: 8px;
-  background: #fff;
-  box-shadow: 0 0 0 1px #0002;
-  color: #555;
+  background: var(--sb-raised);
+  box-shadow: 0 0 0 1px var(--sb-border-strong);
+  color: var(--sb-muted);
   font-size: 12px;
   white-space: nowrap;
   pointer-events: none;
 }
 
 .save-status[data-status="failed"] {
-  background: #ffe3e3;
-  color: #a61e1e;
+  background: #3b1f22;
+  color: var(--sb-danger);
 }
 
 .icons {

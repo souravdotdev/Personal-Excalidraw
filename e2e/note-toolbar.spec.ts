@@ -311,7 +311,7 @@ test("the toolbar is worked from the keyboard, without leaving the place in the 
   await key("Shift+Tab");
   await expect(button(page, "Heading 1")).toBeFocused();
   await key("Shift+Tab");
-  await expect(noteDialog(page).getByRole("radio", { name: "Light" })).toBeFocused();
+  await expect(noteDialog(page).getByRole("radio", { name: "Dark" })).toBeFocused();
   await key("Tab");
   await key("Tab");
   await expect(box).toBeFocused();

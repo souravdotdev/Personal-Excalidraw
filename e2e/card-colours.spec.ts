@@ -32,18 +32,19 @@ const toggleCanvasTheme = (page: Page) => page.keyboard.press("Alt+Shift+D");
 
 for (const kind of ["note", "code"] as const) {
   for (const theme of ["Dark", "Light"] as const) {
-    test(`a ${theme.toLowerCase()} ${kind} card is ${theme.toLowerCase()} on a light canvas and on a dark one`, async ({ page, app }) => {
+    test(`a ${theme.toLowerCase()} ${kind} card is ${theme.toLowerCase()} on a dark canvas and on a light one`, async ({ page, app }) => {
       await openApp(page, app);
       const insert = kind === "note" ? insertNote : insertSnippet;
       await insert(page, { source: "x", theme });
       await expect.poll(async () => (await snippets(app)).length).toBe(1);
-      await expectColour(page, app, theme);
-
-      await toggleCanvasTheme(page);
       await expect(page.locator(".excalidraw.theme--dark")).toBeVisible();
       await expectColour(page, app, theme);
       // A dark card sits on the dark canvas as the same colour.
       if (theme === "Dark") expect(await brightness(page, app)).toBe(await brightness(page, app, { outside: true }));
+
+      await toggleCanvasTheme(page);
+      await expect(page.locator(".excalidraw.theme--dark")).toHaveCount(0);
+      await expectColour(page, app, theme);
     });
   }
 }
@@ -63,7 +64,6 @@ test("a card saved before this fix shows its own colours on a dark canvas, and o
   await page.goto("about:blank");
   await app.write(DEFAULT_DRAWING, JSON.stringify(drawing));
   await openApp(page, app);
-  await toggleCanvasTheme(page);
 
   await expectColour(page, app, "Dark");
   expect(await brightness(page, app)).toBe(await brightness(page, app, { outside: true }));

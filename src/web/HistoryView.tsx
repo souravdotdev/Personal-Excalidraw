@@ -1,6 +1,7 @@
 // The version history of the drawings: the History dialog for the open
 // drawing, and a notice when versions aren't being kept.
 import { exportToSvg, loadFromBlob } from "@excalidraw/excalidraw";
+import type { AppState } from "@excalidraw/excalidraw/types";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { HistoryStatus, Version } from "../shared/protocol";
@@ -8,19 +9,22 @@ import { formatSize } from "../shared/text";
 import { readHistoryStatus, readVersion, readVersions, tidyHistory } from "./api";
 import { HistoryGlyph } from "./glyphs";
 import { drawingName } from "./paths";
+import { keepColours } from "./snippets";
+
+type Theme = AppState["theme"];
 
 /** How often the server is asked whether the history works. */
 const STATUS_POLL_MS = 5000;
 
 const when = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "medium" });
 
-/** A picture of a drawing's content, drawn by the editor's own export. */
-async function picture(content: string): Promise<SVGSVGElement> {
+/** A picture of a drawing's content as the canvas shows it, drawn by the editor's own export. */
+async function picture(content: string, theme: Theme): Promise<SVGSVGElement> {
   const { elements, appState, files } = await loadFromBlob(new Blob([content], { type: "application/json" }), null, null);
   const svg = await exportToSvg({
     elements: elements.filter((element) => !element.isDeleted),
-    appState: { ...appState, exportBackground: true },
-    files: files ?? null,
+    appState: { ...appState, exportBackground: true, exportWithDarkMode: theme === "dark" },
+    files: files && keepColours(elements, files),
   });
   // Fits the preview, whatever the drawing's size.
   svg.removeAttribute("width");
@@ -38,7 +42,7 @@ export interface Restore {
 }
 
 /** Shows one version's picture, without touching the open drawing. */
-function Preview({ path, version }: { path: string; version: Version }) {
+function Preview({ path, version, theme }: { path: string; version: Version; theme: Theme }) {
   const holder = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string>();
 
@@ -46,7 +50,7 @@ function Preview({ path, version }: { path: string; version: Version }) {
     let current = true;
     setError(undefined);
     readVersion(path, version.id)
-      .then(picture)
+      .then((content) => picture(content, theme))
       .then(
         (svg) => current && holder.current?.replaceChildren(svg),
         (failure: Error) => {
@@ -58,13 +62,14 @@ function Preview({ path, version }: { path: string; version: Version }) {
     return () => {
       current = false;
     };
-  }, [path, version.id]);
+  }, [path, version.id, theme]);
 
   return (
     <div className="history-preview">
       <div
         ref={holder}
         className="history-picture"
+        data-theme={theme}
         role="img"
         aria-label={`Preview of the version from ${when.format(new Date(version.date))}`}
       />
@@ -73,7 +78,7 @@ function Preview({ path, version }: { path: string; version: Version }) {
   );
 }
 
-function HistoryDialog({ path, restore, onClose }: { path: string; restore?: Restore; onClose: () => void }) {
+function HistoryDialog({ path, theme, restore, onClose }: { path: string; theme: Theme; restore?: Restore; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [versions, setVersions] = useState<Version[]>();
   const [selected, setSelected] = useState<string>();
@@ -148,7 +153,7 @@ function HistoryDialog({ path, restore, onClose }: { path: string; restore?: Res
           </ul>
           {shown && (
             <div className="history-shown">
-              <Preview path={path} version={shown} />
+              <Preview path={path} version={shown} theme={theme} />
               {restore && (
                 <footer className="history-actions">
                   <button disabled={busy} onClick={() => act(restore.asCopy)}>
@@ -168,8 +173,8 @@ function HistoryDialog({ path, restore, onClose }: { path: string; restore?: Res
   );
 }
 
-/** Opens the open drawing's history. */
-export function HistoryButton({ path, restore }: { path: string; restore?: Restore }) {
+/** Opens the open drawing's history, previewed in the canvas's `theme`. */
+export function HistoryButton({ path, theme, restore }: { path: string; theme: Theme; restore?: Restore }) {
   const [shown, setShown] = useState(false);
   return (
     <>
@@ -180,6 +185,7 @@ export function HistoryButton({ path, restore }: { path: string; restore?: Resto
       {shown && (
         <HistoryDialog
           path={path}
+          theme={theme}
           restore={restore}
           onClose={() => {
             setShown(false);

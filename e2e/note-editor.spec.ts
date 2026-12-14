@@ -317,9 +317,9 @@ test("the writing surface follows the card's theme, inside a dark dialog", async
   const around = await dialog();
 
   // The card's own colours.
-  expect(await surfaceOf(box)).toBe("rgb(255, 255, 255)");
-  await noteDialog(page).getByRole("radio", { name: "Dark" }).check();
   expect(await surfaceOf(box)).toBe("rgb(18, 18, 18)");
+  await noteDialog(page).getByRole("radio", { name: "Light" }).check();
+  expect(await surfaceOf(box)).toBe("rgb(255, 255, 255)");
   expect(await dialog()).toBe(around);
 });
 

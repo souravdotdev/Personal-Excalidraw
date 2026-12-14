@@ -11,8 +11,7 @@ type Draft = CodeSource;
 
 const NEW: Record<Snippet["kind"], Draft> = {
   code: { source: "", language: "typescript", theme: "dark" },
-  // A note reads like paper by default.
-  note: { source: "", language: "markdown", theme: "light" },
+  note: { source: "", language: "markdown", theme: "dark" },
 };
 
 const draw = (kind: Snippet["kind"], { source, language, theme }: Draft) =>
