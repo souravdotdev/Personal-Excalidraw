@@ -1,7 +1,16 @@
 /** What Chrome reads to install the app on the Mac as CalidrawX. */
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { openApp } from "./editor";
 import { expect, test } from "./fixtures";
+
+/** What a `<link>` of the page points to, once it has loaded as the given type. */
+async function linkedFile(link: Locator, contentType: string) {
+  const url = await link.evaluate((element: HTMLLinkElement) => element.href);
+  const response = await link.page().request.get(url);
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-type"]).toContain(contentType);
+  return { url, response };
+}
 
 test("the page is called CalidrawX, and a browser tab shows its icon", async ({ page, app }) => {
   await openApp(page, app);
@@ -9,17 +18,12 @@ test("the page is called CalidrawX, and a browser tab shows its icon", async ({ 
   await expect(page).toHaveTitle("CalidrawX");
   const favicon = page.locator('link[rel="icon"]');
   await expect(favicon).toHaveAttribute("type", "image/svg+xml");
-  const response = await page.request.get(await favicon.evaluate((link: HTMLLinkElement) => link.href));
-  expect(response.status()).toBe(200);
-  expect(response.headers()["content-type"]).toContain("image/svg+xml");
+  await linkedFile(favicon, "image/svg+xml");
 });
 
 /** The manifest the page links, as the app serves it. */
 async function linkedManifest(page: Page) {
-  const url = await page.locator('link[rel="manifest"]').evaluate((link: HTMLLinkElement) => link.href);
-  const response = await page.request.get(url);
-  expect(response.status()).toBe(200);
-  expect(response.headers()["content-type"]).toContain("application/manifest+json");
+  const { url, response } = await linkedFile(page.locator('link[rel="manifest"]'), "application/manifest+json");
   return { url, manifest: await response.json() };
 }
 
