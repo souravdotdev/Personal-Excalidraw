@@ -41,7 +41,8 @@ a line such as `APP_PORT=4000` to that file and run `./start.sh` again. Plain
 
 Chrome can install the app as a desktop app called **CalidrawX**, with its own icon
 and a window without tabs or an address bar. It shows the same drawings as a browser
-tab, and installing it sends nothing outside your Mac.
+tab. The app itself sends nothing outside your Mac when you install it, but if Chrome
+Sync is on, Chrome may save the installed app's name and address to your Google account.
 
 1. Open <http://localhost:3777> in Chrome and choose **⋮ > Cast, save, and share >
    Install CalidrawX…** (or the install button in the address bar). CalidrawX is then
