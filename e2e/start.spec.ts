@@ -184,6 +184,54 @@ test("--choose-folder switches to a different folder, which is then remembered",
   await expectDrawingsIn(launcher, second, "Still-second.excalidraw");
 });
 
+test("--no-open starts the app and says where it is, without opening the browser", async ({ launcher }) => {
+  const drawings = await launcher.folder("Drawings");
+  await launcher.willChoose(drawings);
+
+  const { output } = await succeeds(launcher.start(["--no-open"]));
+
+  expect(output).toContain(`Personal Excalidraw is running at ${launcher.url}`);
+  expect(output).toContain(`claude mcp add --transport http --scope user excalidraw ${launcher.url}/mcp`);
+  expect(output).toContain('"mcpServers"');
+  await expectDrawingsIn(launcher, drawings);
+  expect(await launcher.opened()).toEqual([]);
+});
+
+for (const options of [["--no-open", "--choose-folder"], ["--choose-folder", "--no-open"]]) {
+  test(`${options.join(" ")} asks for a folder and doesn't open the browser`, async ({ launcher }) => {
+    await launcher.willChoose(await launcher.folder("First"));
+    await succeeds(launcher.start(["--no-open"]));
+
+    const second = await launcher.folder("Second");
+    await launcher.willChoose(second);
+    await succeeds(launcher.start(options));
+
+    expect(await launcher.dialogs()).toBe(2);
+    await expectDrawingsIn(launcher, second);
+    expect(await launcher.opened()).toEqual([]);
+  });
+}
+
+for (const options of [
+  ["--no-opne"],
+  ["--no-open", "--unknown"],
+  ["--no-open", "--no-open"],
+  ["--choose-folder", "--choose-folder"],
+  ["--choose-folder", "--no-open", "--choose-folder"],
+]) {
+  test(`refuses ${options.join(" ")} and says which options there are`, async ({ launcher }) => {
+    await launcher.willChoose(await launcher.folder("Drawings"));
+
+    const run = await launcher.start(options);
+
+    expect(run.code).toBe(2);
+    expect(run.output.trim()).toBe("Usage: ./start.sh [--choose-folder] [--no-open]");
+    expect(await launcher.dialogs()).toBe(0);
+    expect(await containers(launcher)).toBe("");
+    expect(await launcher.opened()).toEqual([]);
+  });
+}
+
 test("says that the folder can be changed in the app", async ({ launcher }) => {
   await launcher.willChoose(await launcher.folder("Drawings"));
 
