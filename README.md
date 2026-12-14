@@ -57,6 +57,8 @@ tab, and installing it sends nothing outside your Mac.
    `docker compose down`; then run `./start.sh` again.
 
 Once it is installed, apply updates with `./start.sh --no-open` (see the commands above).
+If CalidrawX is open, then reload its window with **Cmd+R**: until you do, it keeps
+running the old version.
 
 The installed app belongs to the address it was installed from, port included. If
 you change `APP_PORT`, remove CalidrawX and install it again from the new address.
