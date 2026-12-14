@@ -1,18 +1,24 @@
 #!/usr/bin/env bash
-# Starts Personal Excalidraw and opens it in the browser.
+# Starts Personal Excalidraw and opens it in the browser (unless told --no-open).
 set -euo pipefail
 cd "$(dirname "$0")"
 
-usage="Usage: ./start.sh [--choose-folder]"
+usage="Usage: ./start.sh [--choose-folder] [--no-open]"
+refuse() {
+  echo "$usage" >&2
+  exit 2
+}
+
 choose=false
-case "$*" in
-  "") ;;
-  --choose-folder) choose=true ;;
-  *)
-    echo "$usage" >&2
-    exit 2
-    ;;
-esac
+open_browser=true
+for option in "$@"; do
+  # Each option counts once, so a repeated one is refused like an unknown one.
+  case "$option" in
+    --choose-folder) ! $choose || refuse; choose=true ;;
+    --no-open) $open_browser || refuse; open_browser=false ;;
+    *) refuse ;;
+  esac
+done
 
 fail() {
   echo "$1" >&2
@@ -132,4 +138,6 @@ Claude Desktop: open Settings > Developer > Edit Config, add this, then restart 
 
 EOF
 
-open "$url" || echo "Open that address in your browser."
+if $open_browser; then
+  open "$url" || echo "Open that address in your browser."
+fi
