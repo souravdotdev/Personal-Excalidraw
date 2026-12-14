@@ -25,8 +25,13 @@ restarts, unless you stopped it.
 | To | Run |
 | --- | --- |
 | Start, or apply an update | `./start.sh` |
+| Apply an update without opening a browser tab | `./start.sh --no-open` |
 | Choose the folder to start with | `./start.sh --choose-folder` |
 | Stop | `docker compose down` |
+
+Use `--no-open` if you have installed the app: only the tab or window opened last
+can edit, so a new browser tab would make the app window view-only. It can be
+combined with `--choose-folder`, in either order.
 
 The chosen path is stored in `.env`, which git ignores. To use another port, add
 a line such as `APP_PORT=4000` to that file and run `./start.sh` again. Plain
