@@ -1,8 +1,9 @@
-// The app is dark from the start: the page, the canvas and the History preview.
+// The app is dark from the start: the page, the canvas, a new Note and the History preview.
 import type { Page } from "@playwright/test";
 import { create, drawingWith, move } from "./api";
 import { openApp, openDrawing, saveStatus } from "./editor";
 import { DEFAULT_DRAWING, expect, test } from "./fixtures";
+import { markdownBox, newNote, noteDialog, surfaceOf } from "./snippets";
 
 const CANVAS = "rgb(18, 18, 18)";
 const darkEditor = (page: Page) => page.locator(".excalidraw.theme--dark");
@@ -45,6 +46,17 @@ test("the canvas can still be made light, and then dark again", async ({ page, a
   await page.getByTestId("main-menu-trigger").click();
   await page.getByTestId("toggle-dark-mode").click();
   await expect(darkEditor(page)).toBeVisible();
+});
+
+test("a new note is dark, and can be made light", async ({ page, app }) => {
+  await openApp(page, app);
+  await newNote(page);
+
+  await expect(noteDialog(page).getByRole("radio", { name: "Dark" })).toBeChecked();
+  expect(await surfaceOf(markdownBox(page))).toBe(CANVAS);
+
+  await noteDialog(page).getByRole("radio", { name: "Light" }).check();
+  expect(await surfaceOf(markdownBox(page))).toBe("rgb(255, 255, 255)");
 });
 
 test("the History preview shows a version as the canvas does, dark or light", async ({ page, app }) => {
