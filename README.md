@@ -46,7 +46,7 @@ Sync is on, Chrome may save the installed app's name and address to your Google 
 
 1. Open <http://localhost:3777> in Chrome and choose **⋮ > Cast, save, and share >
    Install CalidrawX…** (or the install button in the address bar). CalidrawX is then
-   in Launchpad and Spotlight, and you can keep it in the Dock.
+   in Spotlight and among your other apps, and you can keep it in the Dock.
 2. To have it ready when you log in, let OrbStack start at login: turn that on in
    OrbStack's settings, or run this once:
 
