@@ -299,12 +299,12 @@ draw a new one, change an existing one (add, change and remove elements) and
 take a picture of a drawing to check how it looks, using your existing Claude
 plan. They can't delete, move or rename anything. A new drawing never replaces
 one: asking for a path that is taken fails.
-The app has to be running, and open in a browser tab: the tab does the drawing.
-Without one, Claude is told to ask you to open the app. If it can't reach the
-tab (for example because the browser has put it to sleep), bring the tab to the
-front. Claude doesn't switch drawings while you're drawing or typing; it is told
-to try again in a moment. `./start.sh` prints these instructions with the right
-values for your Mac.
+The app has to be running, and open in a browser tab or the CalidrawX window: that
+tab or window does the drawing. Without one, Claude is told to ask you to open the
+app. If Claude can't reach it (for example because the browser has put it to
+sleep), bring the tab or window to the front. Claude doesn't switch drawings while
+you're drawing or typing; it is told to try again in a moment. `./start.sh` prints
+these instructions with the right values for your Mac.
 
 ### Claude Code
 
