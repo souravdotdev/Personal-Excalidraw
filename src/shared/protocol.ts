@@ -66,7 +66,9 @@ export type ErrorCode =
   | "stale"
   | "damaged"
   | "missing-base"
-  | "unreachable";
+  | "unreachable"
+  /** The drawings folder itself is missing, not just something in it. */
+  | "no-drawings-folder";
 
 export interface ErrorBody {
   error: ErrorCode;
@@ -198,6 +200,8 @@ export interface FolderListing {
   /** The folder above, or null at the root. */
   parent: string | null;
   folders: { name: string; path: string }[];
+  /** The drawings folder, when it is gone and the nearest folder above it is listed instead. */
+  missing?: string;
 }
 
 // The tab bridge. Each tab keeps a WebSocket open. One tab at a time is the

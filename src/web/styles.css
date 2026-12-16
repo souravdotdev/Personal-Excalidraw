@@ -794,6 +794,11 @@ main:has(.excalidraw-container:not(.theme--dark)) .sidebar-show {
   color: var(--sb-muted);
 }
 
+.folder-dialog [role="status"] {
+  margin: 0 0 12px;
+  color: var(--sb-muted);
+}
+
 .folder-dialog footer {
   align-items: center;
   justify-content: space-between;

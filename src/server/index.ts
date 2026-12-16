@@ -48,6 +48,8 @@ const STATUS: Record<ErrorCode, ContentfulStatusCode> = {
   damaged: 422,
   "missing-base": 428,
   unreachable: 502,
+  // Not 404, which the app takes to mean that the one drawing was removed.
+  "no-drawings-folder": 503,
 };
 
 const app = new Hono();

@@ -102,6 +102,21 @@ export async function createFolders({ root: rootOption, initial, settingsDir, on
     return found;
   }
 
+  /**
+   * The drawings folder or, when it is gone, the nearest folder above it, so
+   * that there is always somewhere to choose another one from.
+   */
+  async function nearestFolder() {
+    for (let at = path; ; at = dirname(at)) {
+      try {
+        return await existingFolder(at);
+      } catch (error) {
+        const gone = error instanceof StoreError && error.code === "not-found";
+        if (!gone || at === root) throw error;
+      }
+    }
+  }
+
   async function readChoice(): Promise<string | undefined> {
     try {
       const chosen = JSON.parse(await readFile(settingsFile, "utf8"))?.drawingsFolder;
@@ -157,8 +172,10 @@ export async function createFolders({ root: rootOption, initial, settingsDir, on
     history,
     describe,
 
+    /** The folders in `requested` or, if none is given, where the drawings are. */
     async list(requested: unknown): Promise<FolderListing> {
-      const { path: at, real } = await existingFolder(requested ?? path);
+      const { path: at, real } = requested === undefined ? await nearestFolder() : await existingFolder(requested);
+      const missing = requested === undefined && at !== path ? { missing: path } : {};
       const folders: FolderListing["folders"] = [];
       for (const entry of await readdir(real, { withFileTypes: true })) {
         if (!isPlainName(entry.name)) continue;
@@ -173,7 +190,7 @@ export async function createFolders({ root: rootOption, initial, settingsDir, on
         folders.push({ name: entry.name, path: child });
       }
       folders.sort((a, b) => byName.compare(a.name, b.name));
-      return { path: at, root, parent: at === root ? null : dirname(at), folders };
+      return { path: at, root, parent: at === root ? null : dirname(at), folders, ...missing };
     },
 
     async create(parent: unknown, name: unknown): Promise<{ path: string }> {

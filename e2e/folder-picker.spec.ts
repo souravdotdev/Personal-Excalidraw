@@ -1,5 +1,5 @@
 // Choosing the folder drawings are kept in, from the app.
-import { mkdir, readdir, rm, symlink } from "node:fs/promises";
+import { access, mkdir, readdir, rename, rm, symlink } from "node:fs/promises";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import {
@@ -41,6 +41,16 @@ async function otherFolder(app: App, name = "Other", drawing = "Existing.excalid
   await mkdir(join(app.home, name), { recursive: true });
   await app.write(join("..", name, drawing), drawingWith("existing"));
   return join(app.home, name);
+}
+
+/** Resolves once the app sees that a folder is gone, which Docker tells it a moment late. */
+const seenGone = (app: App, path: string) => expect.poll(async () => (await browse(app, path)).status).toBe(404);
+
+/** Renames a drawings folder in use, once the app has finished setting up its history there. */
+async function renameInUse(app: App, from: string, to: string) {
+  await expect.poll(() => access(join(from, ".excalidraw-app", ".gitignore")).then(() => true, () => false)).toBe(true);
+  await rename(from, to);
+  await seenGone(app, from);
 }
 
 test("the dialog lists the sub-folders where the drawings are, and hides dot-folders and files", async ({ page, app }) => {
@@ -166,7 +176,7 @@ test("the choice survives a restart of the container", async ({ page, app }) => 
 test("a chosen folder that is gone falls back to the starting folder, and says so", async ({ page, app }) => {
   const other = await otherFolder(app);
   await setDrawingsFolder(app, other);
-  await rm(other, { recursive: true });
+  await renameInUse(app, other, join(app.home, "Elsewhere"));
 
   await app.restart();
 
@@ -179,6 +189,45 @@ test("a chosen folder that is gone falls back to the starting folder, and says s
   await expect(folderButton(page)).toContainText("Drawings");
   await notice.getByRole("button", { name: "Dismiss" }).click();
   await expect(notice).toBeHidden();
+});
+
+test("a drawings folder renamed while the app runs is named in the error, and can be chosen again", async ({ page, app }) => {
+  await app.write(DEFAULT_DRAWING, drawingWith("a"));
+  await openApp(page, app);
+  await expect(saveStatus(page)).toHaveText("Saved");
+  await renameInUse(app, app.dir, join(app.home, "Renamed"));
+
+  await sidebar(page).getByRole("button", { name: "New folder" }).click();
+  await sidebar(page).getByRole("textbox", { name: "Name" }).fill("DBMS");
+  await sidebar(page).getByRole("textbox", { name: "Name" }).press("Enter");
+  await expect(sidebar(page).getByRole("alert")).toContainText(`Your drawings folder, ${app.dir}, is no longer there`);
+
+  await openDialog(page);
+  await expect(dialog(page).getByRole("status")).toContainText(app.dir);
+  await expect.poll(() => names(page)).toEqual(["Renamed"]);
+  await enter(page, "Renamed");
+  await expect(dialog(page).getByRole("status")).toBeHidden();
+  await useThisFolder(page).click();
+
+  await expect(folderButton(page)).toContainText("Renamed");
+  await expectOpen(page, DEFAULT_DRAWING);
+  // Nothing was made where the folder used to be.
+  expect(await readdir(app.home)).toEqual(["Renamed"]);
+});
+
+test("the app opened without its drawings folder says which one is gone, and another can be chosen", async ({ page, app }) => {
+  await otherFolder(app);
+  await renameInUse(app, app.dir, join(app.home, "Renamed"));
+  await page.goto(app.url);
+
+  // The history may have an alert of its own.
+  const alert = page.getByRole("main").getByRole("alert").filter({ hasText: "Couldn't open your drawings" });
+  await expect(alert).toContainText(`Your drawings folder, ${app.dir}, is no longer there`);
+  await openDialog(page);
+  await enter(page, "Other");
+  await useThisFolder(page).click();
+
+  await expectOpen(page, "Existing.excalidraw");
 });
 
 test("a second tab follows the switch", async ({ page: first, app }) => {
@@ -277,6 +326,27 @@ test("browsing starts where the drawings are and shows the root", async ({ app }
 
   expect(listing).toEqual({ path: app.dir, root: app.home, parent: app.home, folders: [] });
   expect((await (await browse(app, app.home)).json()).parent).toBeNull();
+});
+
+test("browsing starts at the nearest folder above when the drawings folder is gone", async ({ app }) => {
+  const deep = join(app.home, "Work", "Boards");
+  await mkdir(deep, { recursive: true });
+  await setDrawingsFolder(app, deep);
+
+  await renameInUse(app, deep, join(app.home, "Elsewhere"));
+  expect(await (await browse(app)).json()).toEqual({
+    path: join(app.home, "Work"),
+    root: app.home,
+    parent: app.home,
+    folders: [],
+    missing: deep,
+  });
+
+  await rm(join(app.home, "Work"), { recursive: true });
+  await seenGone(app, join(app.home, "Work"));
+  expect(await (await browse(app)).json()).toMatchObject({ path: app.home, parent: null, missing: deep });
+  // A folder asked for by name is still not swapped for another.
+  expect((await browse(app, deep)).status).toBe(404);
 });
 
 test("folders are listed by name, and only names", async ({ app }) => {

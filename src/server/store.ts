@@ -7,6 +7,7 @@ import {
   lstat,
   mkdir,
   open,
+  opendir,
   readdir,
   readFile,
   realpath,
@@ -118,6 +119,23 @@ const VERSION_WAIT_MS = 5000;
 export function createStore(root: string, history?: HistoryEvents) {
   const trash = createTrash(join(root, APP_DIR, "trash"));
 
+  /**
+   * The real path of the drawings folder. Opened rather than just looked up,
+   * because a folder removed on the Mac can linger in the lookups Docker caches.
+   */
+  async function findRoot(): Promise<string> {
+    try {
+      await (await opendir(root)).close();
+      return await realpath(root);
+    } catch (error) {
+      if (!isErrno(error, "ENOENT") && !isErrno(error, "ENOTDIR")) throw error;
+      throw new StoreError(
+        "no-drawings-folder",
+        `Your drawings folder, ${root}, is no longer there. Put it back, or choose another one.`,
+      );
+    }
+  }
+
   /** Settles when the last change queued so far is done. */
   let queue: Promise<unknown> = Promise.resolve();
 
@@ -157,7 +175,7 @@ export function createStore(root: string, history?: HistoryEvents) {
     // covers ".", ".." and hidden names.
     if (!segments.every(isPlainName)) throw invalid();
 
-    const realRoot = await realpath(root);
+    const realRoot = await findRoot();
     let current = realRoot;
     for (const [index, segment] of segments.entries()) {
       const next = join(current, segment);
@@ -242,7 +260,7 @@ export function createStore(root: string, history?: HistoryEvents) {
   async function resolveEntry(path: string): Promise<string> {
     await resolvePath(path);
     const slash = path.lastIndexOf("/");
-    const parent = slash < 0 ? await realpath(root) : await resolvePath(path.slice(0, slash));
+    const parent = slash < 0 ? await findRoot() : await resolvePath(path.slice(0, slash));
     return join(parent, path.slice(slash + 1));
   }
 
@@ -323,7 +341,7 @@ export function createStore(root: string, history?: HistoryEvents) {
    * is missing. `parent` is relative to the drawings folder.
    */
   async function recreateFolder(parent: string): Promise<string> {
-    if (parent === "") return realpath(root);
+    if (parent === "") return findRoot();
     try {
       const folder = await resolvePath(parent);
       await mkdir(folder, { recursive: true });
@@ -498,7 +516,7 @@ export function createStore(root: string, history?: HistoryEvents) {
 
     /** Everything the user can see in the drawings folder. */
     async tree(): Promise<TreeNode[]> {
-      const realRoot = await realpath(root);
+      const realRoot = await findRoot();
       return listFolder(realRoot, "", [realRoot]);
     },
 
@@ -508,7 +526,7 @@ export function createStore(root: string, history?: HistoryEvents) {
      * meanwhile is left out.
      */
     async drawingStamps(): Promise<{ path: string; name: string; stamp: string }[]> {
-      const realRoot = await realpath(root);
+      const realRoot = await findRoot();
       const files = new Map<string, string>();
       await listFolder(realRoot, "", [realRoot], files);
       const stamped = await Promise.all(

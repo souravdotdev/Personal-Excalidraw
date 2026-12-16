@@ -83,6 +83,10 @@ folder used when nothing has been chosen in the app yet, or when the chosen fold
 has gone (the app then says so and uses the starting folder). Choosing a different
 folder doesn't move or delete anything in the old one.
 
+If the folder is renamed, moved or deleted while the app runs, the app says which
+folder is gone. Put it back, or press the folder button: the dialog then starts at
+the nearest folder above it that is still there.
+
 **What the app can see.** To let you browse, Docker gives the app your whole home
 folder, read and write, at the same path as on your Mac. The app lists only folder
 names there and reads and writes drawings only in the folder in use, but it could

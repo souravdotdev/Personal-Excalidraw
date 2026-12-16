@@ -59,7 +59,7 @@ function FolderDialog({ folder, actions, onClose }: { folder: DrawingsFolder; ac
 
   useEffect(() => {
     dialog.current!.showModal();
-    void go(folder.path);
+    void go();
   }, []);
 
   async function create(name: string) {
@@ -117,6 +117,9 @@ function FolderDialog({ folder, actions, onClose }: { folder: DrawingsFolder; ac
             </button>
           </div>
           {creating && <NewFolderForm onCreate={create} onCancel={() => setCreating(false)} />}
+          {listing.missing && (
+            <p role="status">Your drawings folder, {listing.missing}, is no longer there. Choose another one.</p>
+          )}
           {error && <p role="alert">{error}</p>}
           <div className="folder-scroll">
           <ul className="folder-list" aria-label="Folders">
