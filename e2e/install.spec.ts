@@ -65,3 +65,14 @@ test("every icon the app installs with is an image of the size it states", async
     expect((await page.request.get(icon)).headers()["content-type"], src).toBe(type);
   }
 });
+
+test("the app opens as it is after an update, not as a browser kept it", async ({ page, app }) => {
+  await openApp(page, app);
+
+  // Files that keep their name from one version to the next.
+  for (const path of ["/", "/local-fonts.js", "/manifest.webmanifest", "/icon.svg"]) {
+    const response = await page.request.get(app.url + path);
+    expect(response.status(), path).toBe(200);
+    expect(response.headers()["cache-control"], path).toBe("no-store");
+  }
+});

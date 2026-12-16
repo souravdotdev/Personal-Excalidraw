@@ -317,7 +317,18 @@ app.post("/api/tool/:name", async (c) => {
   return c.json(await runTool(c.req.param("name"), args, context()));
 });
 
-app.use("/*", serveStatic({ root: "./dist/web" }));
+// Told nothing, a browser guesses how long it may keep the page, and an installed
+// app then opens the old one after an update. The built files in /assets are
+// named after their content, so a kept one is never out of date.
+app.use(
+  "/*",
+  serveStatic({
+    root: "./dist/web",
+    onFound: (_path, c) => {
+      if (!c.req.path.startsWith("/assets/")) c.header("Cache-Control", "no-store");
+    },
+  }),
+);
 
 const server = serve({ fetch: app.fetch, port }, () => console.log(`Listening on port ${port}`));
 warmUp();
